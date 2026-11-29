@@ -232,3 +232,25 @@ func TestBrowserClient_Screenshot(t *testing.T) {
 		t.Errorf("screenshot does not look like PNG: %x", png[:8])
 	}
 }
+
+// Before, the timeout was never reached when the element never appeared: it
+// waited until the browser context ended
+func TestBrowserClient_WaitForTextTimesOutOnAMissingElement(t *testing.T) {
+	c, cleanup := newTestClient(t)
+	defer cleanup()
+
+	srv := fixtureServer()
+	defer srv.Close()
+	if err := c.Navigate(reachableFixtureURL(t, srv)+"/", 10*time.Second); err != nil {
+		t.Fatalf("Navigate: %v", err)
+	}
+
+	began := time.Now()
+	err := c.WaitForText(`[data-testid="never-there"]`, "anything", 2*time.Second)
+	if err == nil {
+		t.Fatal("want a timeout error")
+	}
+	if took := time.Since(began); took > 4*time.Second {
+		t.Errorf("took %v with a 2s timeout", took)
+	}
+}

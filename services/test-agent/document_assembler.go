@@ -98,9 +98,18 @@ func AssembleDbDocument(log *DatabaseLogMessage) map[string]interface{} {
 		"success":      log.Success,
 		"data":         data,
 		"rowsAffected": rowsAffected,
-		"error":        log.Error,
+		"error":        queryError(log.Error),
 		"duration":     duration,
 	}
+}
+
+// queryError is a query's error message, or null when it succeeded. Before,
+// a successful query's error was "", so `notExists` on it failed.
+func queryError(message string) interface{} {
+	if message == "" {
+		return nil
+	}
+	return message
 }
 
 // FindDirectRequestLog finds the HTTP log for the step's own action.

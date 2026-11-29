@@ -205,7 +205,7 @@ func assembleDbLogList(dbLogs []DatabaseLogMessage, stepExec StepExecution) ([]i
 			"result": map[string]interface{}{
 				"success":      l.Success,
 				"rowsAffected": ptrInt64ToFloat(l.RowsAffected),
-				"error":        l.Error,
+				"error":        queryError(l.Error),
 			},
 		}
 		result = append(result, entry)

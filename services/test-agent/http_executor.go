@@ -348,7 +348,7 @@ func (e *TestExecutor) executeDbQueryStep(ctx context.Context, action StepAction
 		"success":      result.Success,
 		"data":         data,
 		"rowsAffected": result.RowsAffected,
-		"error":        result.Error,
+		"error":        queryError(result.Error),
 		"duration":     result.Duration,
 	}
 

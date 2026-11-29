@@ -144,7 +144,14 @@ func (c *BrowserClient) WaitForText(sel, want string, timeout time.Duration) err
 	}
 	deadline := time.Now().Add(timeout)
 	for {
-		got, err := c.Text(sel, 0)
+		// Each read gets only the time that's left. Before, it got none (0,
+		// which means no limit): an element that never appeared was waited
+		// for until the run ended, and the timeout was never reached.
+		remaining := time.Until(deadline)
+		if remaining <= 0 {
+			return fmt.Errorf("waitForText timeout: %q never had text %q", sel, want)
+		}
+		got, err := c.Text(sel, remaining)
 		if err == nil && strings.Contains(strings.TrimSpace(got), want) {
 			return nil
 		}
