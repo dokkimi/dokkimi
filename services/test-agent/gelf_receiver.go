@@ -3,9 +3,11 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log"
+	"net"
 	"net/http"
 	"strings"
 	"time"
@@ -22,7 +24,7 @@ const gelfPort = 12201
 // and appends them to the step log buffer. It also forwards console logs
 // to Control Tower for storage (dump/inspect).
 type GelfReceiver struct {
-	reader          *gelf.Reader
+	reader          *gelfReader
 	logBuffer       *StepLogBuffer
 	controlTowerURL string
 	instanceID      string
@@ -42,7 +44,7 @@ func NewGelfReceiver(
 	serviceItemIDs map[string]string,
 ) (*GelfReceiver, error) {
 	addr := fmt.Sprintf("0.0.0.0:%d", gelfPort)
-	reader, err := gelf.NewReader(addr)
+	reader, err := newGelfReader(addr)
 	if err != nil {
 		return nil, fmt.Errorf("failed to start GELF listener on %s: %w", addr, err)
 	}
@@ -66,10 +68,11 @@ func NewGelfReceiver(
 	return gr, nil
 }
 
-// Close signals Run() to stop. Run() closes forwardCh on exit,
-// which drains the forward workers.
+// Close stops Run(), which closes forwardCh on exit, draining the forward
+// workers. Closing the socket ends a read that is waiting.
 func (gr *GelfReceiver) Close() {
 	close(gr.done)
+	gr.reader.Close()
 }
 
 // Run reads GELF messages in a loop. Call from a goroutine.
@@ -86,44 +89,55 @@ func (gr *GelfReceiver) Run() {
 
 		msg, err := gr.reader.ReadMessage()
 		if err != nil {
-			if strings.Contains(err.Error(), "use of closed network connection") {
+			if errors.Is(err, net.ErrClosed) {
 				return
 			}
 			log.Printf("[GelfReceiver] Read error: %v", err)
 			continue
 		}
+		gr.handle(msg)
+	}
+}
 
-		serviceName := stringFromExtra(msg.Extra, "_tag")
-		if serviceName == "" {
-			serviceName = stringFromExtra(msg.Extra, "_container_name")
+// handle adds one console line to the step's logs and forwards it. A panic
+// here loses that line, not the test agent.
+func (gr *GelfReceiver) handle(msg *gelf.Message) {
+	defer func() {
+		if r := recover(); r != nil {
+			log.Printf("[GelfReceiver] Dropped a log line: %v", r)
 		}
+	}()
 
-		source := stringFromExtra(msg.Extra, "_source")
-		if source == "" {
-			if msg.Level <= 3 {
-				source = "stderr"
-			} else {
-				source = "stdout"
-			}
+	serviceName := stringFromExtra(msg.Extra, "_tag")
+	if serviceName == "" {
+		serviceName = stringFromExtra(msg.Extra, "_container_name")
+	}
+
+	source := stringFromExtra(msg.Extra, "_source")
+	if source == "" {
+		if msg.Level <= 3 {
+			source = "stderr"
+		} else {
+			source = "stdout"
 		}
+	}
 
-		logLine := msg.Short
-		level := parseLogLevel(logLine)
+	logLine := msg.Short
+	level := parseLogLevel(logLine)
 
-		consoleLog := ConsoleLogMessage{
-			Service:   serviceName,
-			Source:    source,
-			Message:   logLine,
-			Timestamp: msg.TimeUnix,
-			Level:     level,
-		}
+	consoleLog := ConsoleLogMessage{
+		Service:   serviceName,
+		Source:    source,
+		Message:   logLine,
+		Timestamp: msg.TimeUnix,
+		Level:     level,
+	}
 
-		gr.logBuffer.AddConsoleLog(consoleLog)
+	gr.logBuffer.AddConsoleLog(consoleLog)
 
-		select {
-		case gr.forwardCh <- consoleLog:
-		default:
-		}
+	select {
+	case gr.forwardCh <- consoleLog:
+	default:
 	}
 }
 
