@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"fmt"
+	"math"
 	"strconv"
 	"strings"
 	"time"
@@ -492,34 +493,41 @@ func (c *BrowserClient) SelectorScreenshot(sel string, timeout time.Duration) ([
 	return buf, nil
 }
 
-// ElementBounds returns the bounding box of the first element matching sel,
-// in CSS pixels. Used by ignoreRegions to capture DOM coordinates at
-// screenshot time so the visual-match diff can mask those areas later.
-func (c *BrowserClient) ElementBounds(sel string, timeout time.Duration) (x, y, w, h float64, err error) {
-	var nodes []*cdp.Node
-	err = c.run(
-		timeout,
+// ElementBounds returns the border box of the first element matching sel, in
+// CSS pixels, measured from the top-left of the image it will mask: the
+// document for a full-page screenshot, or the element matching within for a
+// selector screenshot. Used by ignoreRegions.
+func (c *BrowserClient) ElementBounds(sel, within string, timeout time.Duration) (x, y, w, h float64, err error) {
+	// Each rect is measured from the document, as chromedp measures the crop
+	// of a selector screenshot
+	rectJS := func(s string) string {
+		return fmt.Sprintf(`(function(){ var e = document.querySelector(%s); if (!e) return null;
+  var r = e.getBoundingClientRect(), d = document.documentElement.getBoundingClientRect();
+  return {x: r.left - d.left, y: r.top - d.top, width: r.width, height: r.height}; })()`, jsStringLiteral(s))
+	}
+	var rect, origin *struct{ X, Y, Width, Height float64 }
+	actions := []chromedp.Action{
 		chromedp.WaitVisible(sel, chromedp.ByQuery),
-		chromedp.Nodes(sel, &nodes, chromedp.ByQuery),
-		chromedp.ActionFunc(func(ctx context.Context) error {
-			if len(nodes) == 0 {
-				return fmt.Errorf("elementBounds: selector not found: %s", sel)
-			}
-			box, boxErr := dom.GetBoxModel().WithNodeID(nodes[0].NodeID).Do(ctx)
-			if boxErr != nil {
-				return fmt.Errorf("elementBounds: get box model: %w", boxErr)
-			}
-			if len(box.Content) < 8 {
-				return fmt.Errorf("elementBounds: box model has < 8 points")
-			}
-			// Content quad: [x1,y1, x2,y2, x3,y3, x4,y4] (TL, TR, BR, BL)
-			x = box.Content[0]
-			y = box.Content[1]
-			w = box.Content[2] - box.Content[0]
-			h = box.Content[7] - box.Content[1]
-			return nil
-		}),
-	)
+		chromedp.Evaluate(rectJS(sel), &rect),
+	}
+	if within != "" {
+		actions = append(actions, chromedp.Evaluate(rectJS(within), &origin))
+	}
+	if err = c.run(timeout, actions...); err != nil {
+		return
+	}
+	if rect == nil {
+		return 0, 0, 0, 0, fmt.Errorf("elementBounds: selector not found: %s", sel)
+	}
+	x, y, w, h = rect.X, rect.Y, rect.Width, rect.Height
+	if within != "" {
+		if origin == nil {
+			return 0, 0, 0, 0, fmt.Errorf("elementBounds: selector not found: %s", within)
+		}
+		// chromedp rounds the crop's corner
+		x -= math.Round(origin.X)
+		y -= math.Round(origin.Y)
+	}
 	return
 }
 

@@ -38,7 +38,7 @@ type UIDriver interface {
 	WaitForText(sel, want string, timeout time.Duration) error
 	Screenshot(quality int, timeout time.Duration) ([]byte, error)
 	SelectorScreenshot(sel string, timeout time.Duration) ([]byte, error)
-	ElementBounds(sel string, timeout time.Duration) (x, y, w, h float64, err error)
+	ElementBounds(sel, within string, timeout time.Duration) (x, y, w, h float64, err error)
 	PageHTML(timeout time.Duration) (string, error)
 	ScrollIntoView(sel string, timeout time.Duration) error
 	ScrollWindow(x, y int, timeout time.Duration) error
@@ -319,12 +319,13 @@ func (e *UIStepExecutor) runSubStep(
 		}
 		// Region-scoped capture when selector is set; full page otherwise.
 		var png []byte
+		var shotSel string
 		if sub.Screenshot.Selector != "" {
-			sel, err := e.varCtx.Resolve(sub.Screenshot.Selector)
+			shotSel, err = e.varCtx.Resolve(sub.Screenshot.Selector)
 			if err != nil {
 				return fmt.Errorf("screenshot selector resolve: %w", err)
 			}
-			png, err = driver.SelectorScreenshot(sel, resolveSubStepTimeout(sub))
+			png, err = driver.SelectorScreenshot(shotSel, resolveSubStepTimeout(sub))
 			if err != nil {
 				return fmt.Errorf("screenshot: %w", err)
 			}
@@ -351,7 +352,7 @@ func (e *UIStepExecutor) runSubStep(
 				if resolveErr != nil {
 					return fmt.Errorf("ignoreRegions selector resolve %q: %w", sel, resolveErr)
 				}
-				bx, by, bw, bh, boundsErr := driver.ElementBounds(resolved, 2*time.Second)
+				bx, by, bw, bh, boundsErr := driver.ElementBounds(resolved, shotSel, 2*time.Second)
 				if boundsErr != nil {
 					log.Printf("ignoreRegions: skipping %q (not found or not visible): %v", resolved, boundsErr)
 					continue

@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"image"
+	"image/draw"
 	"image/png"
 	"log"
 	"math"
@@ -109,28 +110,24 @@ func (vm *VisualMatcher) Match(name string, capturePng []byte, match *UIScreensh
 
 	log.Printf("visualMatch %s: fail (diff=%.4f%% threshold=%.4f%%)", name, fraction*100, userThreshold*100)
 
-	diffPng := encodePng(&diffBuf, bBounds.Dx(), bBounds.Dy())
-	if diffPng == nil {
+	// pixmatch writes the diff as a PNG
+	diffPng := diffBuf.Bytes()
+	if len(diffPng) == 0 {
 		diffPng = capturePng
 	}
 	return VisualMatchResult{Verdict: "fail", DiffPng: diffPng}
 }
 
+// toPixmatchImage copies img into the form pixmatch compares, filling PixData
+// and BPC as pixmatch's own loader does. Before, they were left empty, so no
+// pixel was copied and any two images of the same size matched.
 func toPixmatchImage(img image.Image) *pixmatch.Image {
 	b := img.Bounds()
-	pm := pixmatch.NewImage(b.Dx(), b.Dy(), "png")
-	for y := b.Min.Y; y < b.Max.Y; y++ {
-		for x := b.Min.X; x < b.Max.X; x++ {
-			r, g, bv, a := img.At(x, y).RGBA()
-			idx := ((y-b.Min.Y)*b.Dx() + (x - b.Min.X)) * pm.BPC
-			if idx+3 < len(pm.PixData) {
-				pm.PixData[idx] = r >> 8
-				pm.PixData[idx+1] = g >> 8
-				pm.PixData[idx+2] = bv >> 8
-				pm.PixData[idx+3] = a >> 8
-			}
-		}
-	}
+	rgba := image.NewRGBA(image.Rect(0, 0, b.Dx(), b.Dy()))
+	draw.Draw(rgba, rgba.Bounds(), img, b.Min, draw.Src)
+	pm := &pixmatch.Image{Image: rgba, Format: pixmatch.FormatPNG}
+	pm.PixData = pm.Uint32()
+	pm.BPC = pm.BytesPerColor()
 	return pm
 }
 
@@ -155,23 +152,4 @@ func maskRegions(img image.Image, bounds []BoundingBox) image.Image {
 		}
 	}
 	return masked
-}
-
-func encodePng(buf *bytes.Buffer, w, h int) []byte {
-	if buf.Len() == 0 {
-		return nil
-	}
-	// go-pixmatch writes raw RGBA bytes to the output writer; wrap in a PNG.
-	data := buf.Bytes()
-	expectedLen := w * h * 4
-	if len(data) < expectedLen {
-		return nil
-	}
-	out := image.NewRGBA(image.Rect(0, 0, w, h))
-	copy(out.Pix, data[:expectedLen])
-	var pngBuf bytes.Buffer
-	if err := png.Encode(&pngBuf, out); err != nil {
-		return nil
-	}
-	return pngBuf.Bytes()
 }

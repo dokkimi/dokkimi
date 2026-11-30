@@ -69,8 +69,8 @@ func (f *fakeDriver) SelectorScreenshot(sel string, _ time.Duration) ([]byte, er
 	}
 	return f.screenshot, nil
 }
-func (f *fakeDriver) ElementBounds(sel string, _ time.Duration) (float64, float64, float64, float64, error) {
-	f.calls = append(f.calls, driverCall{op: "elementBounds", args: []string{sel}})
+func (f *fakeDriver) ElementBounds(sel, within string, _ time.Duration) (float64, float64, float64, float64, error) {
+	f.calls = append(f.calls, driverCall{op: "elementBounds", args: []string{sel, within}})
 	return 10, 20, 100, 50, nil
 }
 func (f *fakeDriver) PageHTML(_ time.Duration) (string, error) {
@@ -571,7 +571,7 @@ func TestUIExecutor_ScreenshotObjectFormSelectorBoundedCapture(t *testing.T) {
 
 	action := parseAction(t, `{
 		"type":"ui","target":"frontend-svc",
-		"steps":[{"screenshot":{"name":"hero","selector":"#hero","match":{}}}]
+		"steps":[{"screenshot":{"name":"hero","selector":"#hero","match":{"ignoreRegions":[".ad"]}}}]
 	}`)
 	if _, err := exec.Execute(context.Background(), action, "test-step", 0); err != nil {
 		t.Fatalf("unexpected error: %v", err)
@@ -588,6 +588,16 @@ func TestUIExecutor_ScreenshotObjectFormSelectorBoundedCapture(t *testing.T) {
 	}
 	if !sawSelector {
 		t.Errorf("want SelectorScreenshot('#hero') call, got: %+v", d.calls)
+	}
+	// The ignored region is measured from the captured element's corner
+	var sawBounds bool
+	for _, c := range d.calls {
+		if c.op == "elementBounds" && len(c.args) == 2 && c.args[0] == ".ad" && c.args[1] == "#hero" {
+			sawBounds = true
+		}
+	}
+	if !sawBounds {
+		t.Errorf("want ElementBounds('.ad', within '#hero'), got: %+v", d.calls)
 	}
 }
 
