@@ -218,10 +218,13 @@ describe('baseline-upload', () => {
                     type: 'ui',
                     steps: [
                       {
-                        forEach: { items: ['a'], as: 'x' },
-                        steps: [
-                          { screenshot: { name: 'in-group', match: true } },
-                        ],
+                        forEach: {
+                          items: ['a'],
+                          as: 'x',
+                          steps: [
+                            { screenshot: { name: 'in-group', match: true } },
+                          ],
+                        },
                       },
                       { screenshot: { name: 'in-loop', match: true } },
                     ],
