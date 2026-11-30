@@ -10,20 +10,22 @@ import { validateAssertion } from './validate-assertions';
 // Level-based loop body validation (Phase 13)
 // ---------------------------------------------------------------------------
 
-export type LoopLevel = 'test' | 'step' | 'assertion-block';
+export type LoopLevel = 'test' | 'step' | 'assertion-block' | 'ui-group';
 
 /** Maps each level to the set of body keys it allows (besides nested loops). */
 const ALLOWED_BODY_KEYS: Record<LoopLevel, Set<string>> = {
-  test: new Set(), // the steps go next to the loop
+  test: new Set(['steps']),
   step: new Set(['action', 'match', 'assertions', 'extract']),
   'assertion-block': new Set(['match', 'assertions', 'extract']),
+  'ui-group': new Set(['steps']),
 };
 
 /** Maps each level to the next (child) level for nested loops. */
 const CHILD_LEVEL: Record<LoopLevel, LoopLevel | null> = {
   test: null,
   step: 'assertion-block',
-  'assertion-block': null,
+  'assertion-block': 'assertion-block',
+  'ui-group': null,
 };
 
 const LOOP_MODIFIER_KEYS = new Set(['forEach', 'for', 'repeat']);
@@ -37,7 +39,9 @@ const ALL_BODY_CONTENT_KEYS = new Set([
 
 /**
  * Validates the body fields of a loop based on the level at which the loop
- * appears. Called by validateLoopModifiers when a level is specified.
+ * appears. Called by validateLoopModifiers when a level is specified. The
+ * body's content is validated by the caller: a test's steps, a UI group's
+ * sub-steps, an assertion block's body (as a block, nested loops included).
  */
 export function validateLoopBody(
   loopObj: Record<string, unknown>,
@@ -49,38 +53,37 @@ export function validateLoopBody(
 
   // Check for disallowed content keys
   for (const key of Object.keys(loopObj)) {
-    if (level === 'test' && key === 'steps') {
-      err(r, `${ctx}: put "steps" next to the loop, not inside it`);
-    } else if (ALL_BODY_CONTENT_KEYS.has(key) && !allowed.has(key)) {
+    if (ALL_BODY_CONTENT_KEYS.has(key) && !allowed.has(key)) {
       err(r, `${ctx}: "${key}" is not allowed in a ${level}-level loop body`);
     }
   }
 
-  // Validate nested loops recursively
   const childLevel = CHILD_LEVEL[level];
   for (const loopKey of LOOP_MODIFIER_KEYS) {
-    if (loopObj[loopKey] !== undefined) {
-      if (childLevel === null) {
-        err(
-          r,
-          `${ctx}: nested loops are not allowed inside a ${level}-level loop`,
-        );
-      } else {
-        // Recurse into the nested loop's body
-        const nestedLoop = loopObj[loopKey];
-        if (
-          nestedLoop &&
-          typeof nestedLoop === 'object' &&
-          !Array.isArray(nestedLoop)
-        ) {
-          validateLoopBody(
-            nestedLoop as Record<string, unknown>,
-            `${ctx}.${loopKey}`,
-            r,
-            childLevel,
-          );
-        }
-      }
+    if (loopObj[loopKey] === undefined) {
+      continue;
+    }
+    if (childLevel === null) {
+      err(
+        r,
+        `${ctx}: nested loops are not allowed inside a ${level}-level loop`,
+      );
+      continue;
+    }
+    // An assertion block's nested loop is validated with the block
+    const nestedLoop = loopObj[loopKey];
+    if (
+      level === 'step' &&
+      nestedLoop &&
+      typeof nestedLoop === 'object' &&
+      !Array.isArray(nestedLoop)
+    ) {
+      validateLoopBody(
+        nestedLoop as Record<string, unknown>,
+        `${ctx}.${loopKey}`,
+        r,
+        childLevel,
+      );
     }
   }
 }
@@ -180,33 +183,6 @@ export function validateLoopSiblingConflicts(
       err(
         r,
         `${ctx}: "extract" must be inside "${loopKey}" body, not a sibling`,
-      );
-    }
-  }
-}
-
-/**
- * At assertion-block level, `assertions` must be inside the loop body,
- * never as a sibling.
- */
-export function validateBlockLoopSiblingConflicts(
-  block: Record<string, unknown>,
-  ctx: string,
-  r: ValidationResult,
-): void {
-  for (const loopKey of LOOP_MODIFIER_KEYS) {
-    const loopValue = block[loopKey];
-    if (
-      !loopValue ||
-      typeof loopValue !== 'object' ||
-      Array.isArray(loopValue)
-    ) {
-      continue;
-    }
-    if (block.assertions !== undefined) {
-      err(
-        r,
-        `${ctx}: "assertions" must be inside "${loopKey}" body, not a sibling`,
       );
     }
   }

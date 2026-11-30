@@ -103,34 +103,34 @@
       "name": "Test-level forEach with step-level for inside",
       "forEach": {
         "items": "{{seedPostIds}}",
-        "as": "postId"
-      },
-      "steps": [
-        {
-          "name": "Fetch same post 2 times to verify consistency",
-          "for": {
-            "from": 1,
-            "to": 2,
-            "as": "attempt",
-            "assertions": [
-              {
-                "assertions": [
-                  {
-                    "path": "$.response.status",
-                    "operator": "eq",
-                    "value": 200
-                  }
-                ]
-              }
-            ]
-          },
-          "action": {
-            "type": "httpRequest",
-            "method": "GET",
-            "url": "api-service/api/posts/{{postId}}"
+        "as": "postId",
+        "steps": [
+          {
+            "name": "Fetch same post 2 times to verify consistency",
+            "for": {
+              "from": 1,
+              "to": 2,
+              "as": "attempt",
+              "assertions": [
+                {
+                  "assertions": [
+                    {
+                      "path": "$.response.status",
+                      "operator": "eq",
+                      "value": 200
+                    }
+                  ]
+                }
+              ]
+            },
+            "action": {
+              "type": "httpRequest",
+              "method": "GET",
+              "url": "api-service/api/posts/{{postId}}"
+            }
           }
-        }
-      ]
+        ]
+      }
     },
     {
       "name": "for loop with extract — create posts and verify last",

@@ -20,25 +20,22 @@ func TestBlockLoop_InnerVariableShadowsOuter(t *testing.T) {
 		Action: StepAction{Type: "wait"},
 		Assertions: []AssertionBlock{
 			{
+				// The inner loop runs first, then the outer body's assertions
 				ForEach: &ForEachLoop{
 					Items: []interface{}{"a", "b"},
 					As:    "x",
-					Assertions: LoopAssertions{Blocks: []AssertionBlock{
-						{
-							ForEach: &ForEachLoop{
-								Items: []interface{}{"one", "two"},
-								As:    "x",
-								Assertions: LoopAssertions{Flat: []Assertion{
-									{Path: "$.variables.x", Operator: "eq", Value: "{{x}}"},
-									{Path: "$.variables.x", Operator: "ne", Value: "a"},
-									{Path: "$.variables.x", Operator: "ne", Value: "b"},
-								}},
-							},
-						},
-						{Assertions: []Assertion{
+					ForEach: &ForEachLoop{
+						Items: []interface{}{"one", "two"},
+						As:    "x",
+						Assertions: LoopAssertions{Flat: []Assertion{
 							{Path: "$.variables.x", Operator: "eq", Value: "{{x}}"},
-							{Path: "$.variables.x", Operator: "ne", Value: "two"},
+							{Path: "$.variables.x", Operator: "ne", Value: "a"},
+							{Path: "$.variables.x", Operator: "ne", Value: "b"},
 						}},
+					},
+					Assertions: LoopAssertions{Flat: []Assertion{
+						{Path: "$.variables.x", Operator: "eq", Value: "{{x}}"},
+						{Path: "$.variables.x", Operator: "ne", Value: "two"},
 					}},
 				},
 			},

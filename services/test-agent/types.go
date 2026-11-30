@@ -53,6 +53,19 @@ type TestDefinition struct {
 	Repeat         *RepeatLoop            `json:"repeat,omitempty"`
 }
 
+// bodySteps is a test's steps: inside its loop, if it has one
+func (t TestDefinition) bodySteps() []TestStep {
+	switch {
+	case t.ForEach != nil:
+		return t.ForEach.Steps
+	case t.For != nil:
+		return t.For.Steps
+	case t.Repeat != nil:
+		return t.Repeat.Steps
+	}
+	return t.Steps
+}
+
 // TestStep represents a single step: action + extract + assertions
 type TestStep struct {
 	Name          string                 `json:"name,omitempty"`
@@ -92,39 +105,28 @@ func (la *LoopAssertions) UnmarshalJSON(data []byte) error {
 	if len(data) == 0 || string(data) == "null" {
 		return nil
 	}
-	var raw []json.RawMessage
+	var raw []map[string]json.RawMessage
 	if err := json.Unmarshal(data, &raw); err != nil {
 		return err
 	}
-	if len(raw) == 0 {
-		return nil
+	// A list holds blocks or assertions, never both: before, the first entry
+	// decided, and entries of the other kind were silently lost
+	blocks := 0
+	for _, entry := range raw {
+		for _, key := range []string{"assertions", "match", "extract", "forEach", "for", "repeat"} {
+			if _, ok := entry[key]; ok {
+				blocks++
+				break
+			}
+		}
 	}
-	// Detect format by checking first element's keys
-	var probe map[string]json.RawMessage
-	if err := json.Unmarshal(raw[0], &probe); err != nil {
+	switch blocks {
+	case 0:
 		return json.Unmarshal(data, &la.Flat)
-	}
-	// AssertionBlock keys: "assertions", "match", "extract", "forEach", "for", "repeat"
-	if _, ok := probe["assertions"]; ok {
+	case len(raw):
 		return json.Unmarshal(data, &la.Blocks)
 	}
-	if _, ok := probe["match"]; ok {
-		return json.Unmarshal(data, &la.Blocks)
-	}
-	if _, ok := probe["extract"]; ok {
-		return json.Unmarshal(data, &la.Blocks)
-	}
-	if _, ok := probe["forEach"]; ok {
-		return json.Unmarshal(data, &la.Blocks)
-	}
-	if _, ok := probe["for"]; ok {
-		return json.Unmarshal(data, &la.Blocks)
-	}
-	if _, ok := probe["repeat"]; ok {
-		return json.Unmarshal(data, &la.Blocks)
-	}
-	// Otherwise it's flat assertions (has "path", "operator", "count", "type", etc.)
-	return json.Unmarshal(data, &la.Flat)
+	return fmt.Errorf("a loop's assertions mix blocks and assertions")
 }
 
 // ForEachLoop iterates over an array, running the attached object once per item.

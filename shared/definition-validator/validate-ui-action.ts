@@ -72,11 +72,11 @@ function validateUiSubStep(
   const obj = subStep as Record<string, unknown>;
   const keys = Object.keys(obj);
 
-  // Detect sub-step groups: an entry with a loop modifier + "steps" array.
-  const loopKeys = keys.filter(
+  // A sub-step group: a loop with the sub-steps it repeats inside it
+  const loopKeys: string[] = keys.filter(
     (k) => k === 'forEach' || k === 'for' || k === 'repeat',
   );
-  if (loopKeys.length > 0 && obj.steps !== undefined) {
+  if (loopKeys.length > 0) {
     const kindKeys = keys.filter((k) => VALID_UI_SUB_STEP_KEY_SET.has(k));
     if (kindKeys.length > 0) {
       err(
@@ -85,12 +85,24 @@ function validateUiSubStep(
       );
       return;
     }
-    validateLoopModifiers(obj, ctx, r);
-    if (!Array.isArray(obj.steps)) {
-      err(r, `${ctx}: sub-step group "steps" must be an array`);
+    const loopKey = validateLoopModifiers(obj, ctx, r, { level: 'ui-group' });
+    for (const k of keys.filter((k) => !loopKeys.includes(k))) {
+      err(
+        r,
+        k === 'steps' && loopKey
+          ? `${ctx}: put "steps" inside "${loopKey}", not next to it`
+          : `${ctx}: unknown sub-step group key "${k}"`,
+      );
+    }
+    const loop = loopKey ? (obj[loopKey] as Record<string, unknown>) : null;
+    if (!loop || typeof loop !== 'object' || Array.isArray(loop)) {
+      return;
+    }
+    if (!Array.isArray(loop.steps)) {
+      err(r, `${ctx}.${loopKey}: sub-step group needs a "steps" array`);
     } else {
-      for (let i = 0; i < obj.steps.length; i++) {
-        validateUiSubStep(obj.steps[i], `${ctx}.steps[${i}]`, r);
+      for (let i = 0; i < loop.steps.length; i++) {
+        validateUiSubStep(loop.steps[i], `${ctx}.${loopKey}.steps[${i}]`, r);
       }
     }
     return;

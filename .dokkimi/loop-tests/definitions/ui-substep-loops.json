@@ -31,9 +31,18 @@
       "name": "UI forEach sub-step group — create multiple posts",
       "variables": {
         "posts": [
-          { "title": "Loop Post Alpha", "body": "First loop post" },
-          { "title": "Loop Post Beta", "body": "Second loop post" },
-          { "title": "Loop Post Gamma", "body": "Third loop post" }
+          {
+            "title": "Loop Post Alpha",
+            "body": "First loop post"
+          },
+          {
+            "title": "Loop Post Beta",
+            "body": "Second loop post"
+          },
+          {
+            "title": "Loop Post Gamma",
+            "body": "Third loop post"
+          }
         ]
       },
       "steps": [
@@ -43,35 +52,45 @@
             "type": "ui",
             "target": "demo-spa",
             "steps": [
-              { "visit": "/" },
-              { "click": "[data-testid='tab-db']" },
-              { "waitFor": "[data-testid='scenario-db']" },
+              {
+                "visit": "/"
+              },
+              {
+                "click": "[data-testid='tab-db']"
+              },
+              {
+                "waitFor": "[data-testid='scenario-db']"
+              },
               {
                 "forEach": {
                   "items": "{{posts}}",
                   "as": "post",
-                  "delayMs": 500
-                },
-                "steps": [
-                  {
-                    "type": {
-                      "selector": "[data-testid='db-create-title']",
-                      "text": "{{post.title}}"
+                  "delayMs": 500,
+                  "steps": [
+                    {
+                      "type": {
+                        "selector": "[data-testid='db-create-title']",
+                        "text": "{{post.title}}"
+                      }
+                    },
+                    {
+                      "type": {
+                        "selector": "[data-testid='db-create-body']",
+                        "text": "{{post.body}}"
+                      }
+                    },
+                    {
+                      "click": "[data-testid='db-create-submit']"
+                    },
+                    {
+                      "waitFor": "[data-testid='db-create-success']"
                     }
-                  },
-                  {
-                    "type": {
-                      "selector": "[data-testid='db-create-body']",
-                      "text": "{{post.body}}"
-                    }
-                  },
-                  { "click": "[data-testid='db-create-submit']" },
-                  {
-                    "waitFor": "[data-testid='db-create-success']"
-                  }
-                ]
+                  ]
+                }
               },
-              { "screenshot": "after-loop-posts" }
+              {
+                "screenshot": "after-loop-posts"
+              }
             ]
           }
         },
@@ -105,21 +124,33 @@
             "type": "ui",
             "target": "demo-spa",
             "steps": [
-              { "visit": "/" },
+              {
+                "visit": "/"
+              },
               {
                 "for": {
                   "from": 1,
                   "to": 3,
-                  "as": "round"
-                },
-                "steps": [
-                  { "click": "[data-testid='tab-db']" },
-                  { "waitFor": "[data-testid='scenario-db']" },
-                  { "click": "[data-testid='tab-routing']" },
-                  { "waitFor": "[data-testid='scenario-routing']" }
-                ]
+                  "as": "round",
+                  "steps": [
+                    {
+                      "click": "[data-testid='tab-db']"
+                    },
+                    {
+                      "waitFor": "[data-testid='scenario-db']"
+                    },
+                    {
+                      "click": "[data-testid='tab-routing']"
+                    },
+                    {
+                      "waitFor": "[data-testid='scenario-routing']"
+                    }
+                  ]
+                }
               },
-              { "screenshot": "after-tab-toggling" }
+              {
+                "screenshot": "after-tab-toggling"
+              }
             ]
           }
         }
@@ -134,21 +165,33 @@
             "type": "ui",
             "target": "demo-spa",
             "steps": [
-              { "visit": "/" },
-              { "click": "[data-testid='tab-db']" },
-              { "waitFor": "[data-testid='scenario-db']" },
+              {
+                "visit": "/"
+              },
+              {
+                "click": "[data-testid='tab-db']"
+              },
+              {
+                "waitFor": "[data-testid='scenario-db']"
+              },
               {
                 "repeat": {
                   "count": 3,
                   "as": "attempt",
-                  "delayMs": 300
-                },
-                "steps": [
-                  { "click": "[data-testid='db-list-users']" },
-                  { "waitFor": "[data-testid='db-users-list']" }
-                ]
+                  "delayMs": 300,
+                  "steps": [
+                    {
+                      "click": "[data-testid='db-list-users']"
+                    },
+                    {
+                      "waitFor": "[data-testid='db-users-list']"
+                    }
+                  ]
+                }
               },
-              { "screenshot": "after-repeated-list-users" }
+              {
+                "screenshot": "after-repeated-list-users"
+              }
             ]
           }
         }
@@ -166,26 +209,38 @@
             "type": "ui",
             "target": "demo-spa",
             "steps": [
-              { "visit": "/" },
-              { "click": "[data-testid='tab-db']" },
-              { "waitFor": "[data-testid='scenario-db']" },
-              { "click": "[data-testid='db-list-users']" },
-              { "waitFor": "[data-testid='db-users-list']" },
+              {
+                "visit": "/"
+              },
+              {
+                "click": "[data-testid='tab-db']"
+              },
+              {
+                "waitFor": "[data-testid='scenario-db']"
+              },
+              {
+                "click": "[data-testid='db-list-users']"
+              },
+              {
+                "waitFor": "[data-testid='db-users-list']"
+              },
               {
                 "forEach": {
                   "items": "{{expectedUsers}}",
-                  "as": "userName"
-                },
-                "steps": [
-                  {
-                    "waitFor": {
-                      "selector": "[data-testid='db-users-list']",
-                      "text": "{{userName}}"
+                  "as": "userName",
+                  "steps": [
+                    {
+                      "waitFor": {
+                        "selector": "[data-testid='db-users-list']",
+                        "text": "{{userName}}"
+                      }
                     }
-                  }
-                ]
+                  ]
+                }
               },
-              { "screenshot": "all-users-verified" }
+              {
+                "screenshot": "all-users-verified"
+              }
             ]
           }
         }

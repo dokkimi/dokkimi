@@ -469,20 +469,31 @@ export function validateTests(
 
     validateVariablesField(test.variables, ctx, filePath, r, fs);
 
-    // Validate loop modifiers on the test itself.
-    validateLoopModifiers(test, ctx, r, { level: 'test' });
+    // A looped test's steps go inside its loop
+    const loopKey = validateLoopModifiers(test, ctx, r, { level: 'test' });
+    const loop = loopKey ? test[loopKey] : undefined;
+    if (loopKey && test.steps !== undefined) {
+      err(r, `${ctx}: put "steps" inside "${loopKey}", not next to it`);
+    }
+    const body =
+      loop && typeof loop === 'object' && !Array.isArray(loop)
+        ? (loop as Record<string, unknown>)
+        : test;
+    const stepsCtx = body === test ? ctx : `${ctx}.${loopKey}`;
 
-    if (test.steps === undefined) {
-      err(r, `${ctx}: a test needs "steps"`);
-    } else if (!Array.isArray(test.steps)) {
-      err(r, `${ctx}: "steps" must be an array`);
-    } else if (test.steps.length === 0) {
-      err(r, `${ctx}: a test needs at least one step`);
+    if (body.steps === undefined) {
+      if (!(loopKey && test.steps !== undefined)) {
+        err(r, `${stepsCtx}: a test needs "steps"`);
+      }
+    } else if (!Array.isArray(body.steps)) {
+      err(r, `${stepsCtx}: "steps" must be an array`);
+    } else if (body.steps.length === 0) {
+      err(r, `${stepsCtx}: a test needs at least one step`);
     } else {
-      for (let si = 0; si < test.steps.length; si++) {
+      for (let si = 0; si < body.steps.length; si++) {
         validateStep(
-          test.steps[si] as Record<string, unknown>,
-          `${ctx}.steps[${si}]`,
+          body.steps[si] as Record<string, unknown>,
+          `${stepsCtx}.steps[${si}]`,
           r,
         );
       }
@@ -490,12 +501,10 @@ export function validateTests(
       // Warn if test-level repeat has until but the last step is a wait action,
       // since until evaluates against the last step's response (which is nil for wait).
       if (
-        test.repeat !== undefined &&
-        typeof test.repeat === 'object' &&
-        !Array.isArray(test.repeat) &&
-        (test.repeat as Record<string, unknown>).until !== undefined
+        loopKey === 'repeat' &&
+        (loop as Record<string, unknown>).until !== undefined
       ) {
-        const lastStep = test.steps[test.steps.length - 1] as Record<
+        const lastStep = body.steps[body.steps.length - 1] as Record<
           string,
           unknown
         >;

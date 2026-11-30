@@ -410,24 +410,34 @@ function expandSubStepRefs(
       Array.isArray(sub) ||
       !('$ref' in (sub as Record<string, unknown>))
     ) {
-      // A loop group's sub-steps can have refs too
+      // A loop group's sub-steps, inside its loop, can have refs too
       const group = sub as Record<string, unknown>;
+      const loopKey =
+        group && typeof group === 'object'
+          ? LOOP_KEYS.find((key) => group[key] !== undefined)
+          : undefined;
+      const loop = loopKey
+        ? (group[loopKey] as Record<string, unknown>)
+        : undefined;
       if (
-        group &&
-        typeof group === 'object' &&
-        LOOP_KEYS.some((key) => group[key] !== undefined) &&
-        Array.isArray(group.steps)
+        loopKey &&
+        loop &&
+        typeof loop === 'object' &&
+        Array.isArray(loop.steps)
       ) {
         expanded.push({
           ...group,
-          steps: expandSubStepRefs(
-            group.steps,
-            `${ctx}.steps[${i}]`,
-            defFilePath,
-            r,
-            fs,
-            visited,
-          ),
+          [loopKey]: {
+            ...loop,
+            steps: expandSubStepRefs(
+              loop.steps,
+              `${ctx}.steps[${i}].${loopKey}`,
+              defFilePath,
+              r,
+              fs,
+              visited,
+            ),
+          },
         });
         continue;
       }

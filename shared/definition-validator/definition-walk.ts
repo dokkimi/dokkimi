@@ -29,15 +29,16 @@ export function definitionSteps(tests: unknown): DefinitionStep[] {
   }
   let index = 0;
   tests.forEach((test, testIndex) => {
-    const steps = isObject(test) && Array.isArray(test.steps) ? test.steps : [];
+    // A looped test's steps are inside its loop
+    const loopKey = isObject(test)
+      ? LOOP_KEYS.find((key) => isObject(test[key]))
+      : undefined;
+    const body = loopKey ? (test as Obj)[loopKey] : test;
+    const steps = isObject(body) && Array.isArray(body.steps) ? body.steps : [];
+    const prefix = `tests[${testIndex}]${loopKey ? `.${loopKey}` : ''}`;
     steps.forEach((step: unknown, si: number) => {
       if (isObject(step)) {
-        out.push({
-          step,
-          index,
-          testIndex,
-          path: `tests[${testIndex}].steps[${si}]`,
-        });
+        out.push({ step, index, testIndex, path: `${prefix}.steps[${si}]` });
       }
       index++;
     });
@@ -91,9 +92,13 @@ export function uiSubSteps(action: Obj): { sub: Obj; path: string }[] {
         return;
       }
       const path = `${prefix}.steps[${i}]`;
-      // A loop group repeats the sub-steps next to it
-      if (LOOP_KEYS.some((key) => sub[key] !== undefined)) {
-        walk(sub.steps, path);
+      // A loop group repeats the sub-steps inside its loop
+      const loopKey = LOOP_KEYS.find((key) => sub[key] !== undefined);
+      if (loopKey) {
+        const loop = sub[loopKey];
+        if (isObject(loop)) {
+          walk(loop.steps, `${path}.${loopKey}`);
+        }
       } else {
         out.push({ sub, path });
       }

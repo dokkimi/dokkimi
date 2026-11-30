@@ -1256,8 +1256,11 @@ describe('resolveActionRefs inside loops', () => {
     const r = makeResult();
     const def = makeUiDefinition([
       {
-        forEach: { items: ['a', 'b'], as: 'x' },
-        steps: [{ $ref: '../shared/login.json' }, { screenshot: 's-{{x}}' }],
+        forEach: {
+          items: ['a', 'b'],
+          as: 'x',
+          steps: [{ $ref: '../shared/login.json' }, { screenshot: 's-{{x}}' }],
+        },
       },
     ]);
 
@@ -1265,8 +1268,8 @@ describe('resolveActionRefs inside loops', () => {
 
     expect(r.errors).toHaveLength(0);
     const group = (def.tests as any[])[0].steps[0].action.steps[0];
-    expect(group.forEach).toEqual({ items: ['a', 'b'], as: 'x' });
-    expect(group.steps).toEqual([
+    expect(group.forEach.items).toEqual(['a', 'b']);
+    expect(group.forEach.steps).toEqual([
       { visit: '/login' },
       { click: '[data-testid="login-btn"]' },
       { waitFor: '[data-testid="dashboard"]' },

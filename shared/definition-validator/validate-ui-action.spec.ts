@@ -993,3 +993,57 @@ describe('drag sub-step', () => {
     expect(r.errors.some((e) => e.includes('drag'))).toBe(true);
   });
 });
+
+// A group's sub-steps go inside its loop. Before, a group with its sub-steps
+// inside the loop was rejected, and one with them next to it was accepted
+describe('sub-step group', () => {
+  function validate(steps: unknown[]): string[] {
+    const r = makeResult();
+    validateUiAction({ type: 'ui', target: 'app', steps }, 'ctx', r);
+    return r.errors;
+  }
+
+  it('accepts sub-steps inside the loop, and validates them', () => {
+    expect(
+      validate([
+        {
+          forEach: {
+            items: ['a', 'b'],
+            as: 'x',
+            steps: [{ click: '#{{x}}' }, { visit: 5 }],
+          },
+        },
+      ]),
+    ).toEqual([
+      'ctx.steps[0].forEach.steps[1].visit: must be a non-empty string (path or URL)',
+    ]);
+  });
+
+  it('rejects sub-steps next to the loop', () => {
+    expect(
+      validate([
+        { for: { from: 1, to: 2, as: 'i' }, steps: [{ click: '#a' }] },
+      ]),
+    ).toEqual([
+      'ctx.steps[0]: put "steps" inside "for", not next to it',
+      'ctx.steps[0].for: sub-step group needs a "steps" array',
+    ]);
+  });
+
+  it('rejects a nested loop on the group', () => {
+    expect(
+      validate([
+        {
+          repeat: {
+            count: 2,
+            as: 'n',
+            steps: [{ click: '#a' }],
+            forEach: { items: [1], as: 'y' },
+          },
+        },
+      ]),
+    ).toEqual([
+      'ctx.steps[0].repeat: nested loops are not allowed inside a ui-group-level loop',
+    ]);
+  });
+});

@@ -28,6 +28,20 @@ describe('definitionSteps', () => {
     ]);
   });
 
+  it("takes a looped test's steps from inside its loop", () => {
+    const tests = [
+      { name: 'a', steps: [{ action: http }] },
+      { name: 'b', repeat: { count: 2, as: 'n', steps: [{ action: ui }] } },
+    ];
+    expect(
+      definitionSteps(tests).map(({ index, path }) => ({ index, path })),
+    ).toEqual([
+      { index: 0, path: 'tests[0].steps[0]' },
+      { index: 1, path: 'tests[1].repeat.steps[0]' },
+    ]);
+    expect(usesBrowser(tests)).toBe(true);
+  });
+
   it('returns nothing for tests that are not a list', () => {
     expect(definitionSteps(undefined)).toEqual([]);
   });
@@ -72,18 +86,25 @@ describe('uiSubSteps', () => {
       steps: [
         { visit: '/' },
         {
-          for: { from: 1, to: 2, as: 'i' },
-          steps: [
-            { click: '#a' },
-            { repeat: { count: 2, as: 'k' }, steps: [{ screenshot: 's' }] },
-          ],
+          for: {
+            from: 1,
+            to: 2,
+            as: 'i',
+            steps: [
+              { click: '#a' },
+              { repeat: { count: 2, as: 'k', steps: [{ screenshot: 's' }] } },
+            ],
+          },
         },
       ],
     };
     expect(uiSubSteps(action)).toEqual([
       { sub: { visit: '/' }, path: '.steps[0]' },
-      { sub: { click: '#a' }, path: '.steps[1].steps[0]' },
-      { sub: { screenshot: 's' }, path: '.steps[1].steps[1].steps[0]' },
+      { sub: { click: '#a' }, path: '.steps[1].for.steps[0]' },
+      {
+        sub: { screenshot: 's' },
+        path: '.steps[1].for.steps[1].repeat.steps[0]',
+      },
     ]);
   });
 });

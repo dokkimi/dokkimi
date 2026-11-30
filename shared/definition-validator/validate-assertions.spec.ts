@@ -941,11 +941,16 @@ describe('validateAssertionBlock', () => {
       expect(r.errors).toHaveLength(0);
     });
 
-    it('errors when assertions are a sibling of forEach', () => {
+    // Next to the loop, assertions run once after it
+    it('accepts assertions next to a forEach', () => {
       const r = makeResult();
       validateAssertionBlock(
         {
-          forEach: { items: ['a', 'b'], as: 'item' },
+          forEach: {
+            items: ['a', 'b'],
+            as: 'item',
+            assertions: [{ path: '$.variables.item', operator: 'exists' }],
+          },
           assertions: [
             { path: '$.response.status', operator: 'eq', value: 200 },
           ],
@@ -953,10 +958,70 @@ describe('validateAssertionBlock', () => {
         'ctx',
         r,
       );
-      expect(r.errors).toHaveLength(1);
-      expect(r.errors[0]).toContain(
-        '"assertions" must be inside "forEach" body',
+      expect(r.errors).toEqual([]);
+    });
+
+    it("validates a loop's body as a block", () => {
+      const r = makeResult();
+      validateAssertionBlock(
+        {
+          forEach: {
+            items: ['a'],
+            as: 'item',
+            assertions: [{ path: '$.variables.item', operator: 'bogus' }],
+          },
+        },
+        'ctx',
+        r,
       );
+      expect(r.errors).toHaveLength(1);
+      expect(r.errors[0]).toContain('ctx.forEach.assertions[0]');
+    });
+
+    it('nests a loop on the body, not in its assertions', () => {
+      const r = makeResult();
+      validateAssertionBlock(
+        {
+          forEach: {
+            items: ['a'],
+            as: 'x',
+            forEach: {
+              items: [1],
+              as: 'y',
+              assertions: [{ path: '$.variables.y', operator: 'exists' }],
+            },
+          },
+        },
+        'ctx',
+        r,
+      );
+      expect(r.errors).toEqual([]);
+
+      const blocks = makeResult();
+      validateAssertionBlock(
+        {
+          forEach: {
+            items: ['a'],
+            as: 'x',
+            assertions: [
+              { assertions: [{ path: '$.variables.x', operator: 'exists' }] },
+            ],
+          },
+        },
+        'ctx',
+        blocks,
+      );
+      expect(blocks.errors).toEqual([
+        'ctx.forEach.assertions[0]: a block\'s "assertions" holds assertions, not blocks — to loop inside a loop, put "forEach", "for" or "repeat" on the loop\'s body',
+      ]);
+    });
+
+    it('rejects a body that checks nothing', () => {
+      const r = makeResult();
+      validateAssertionBlock({ forEach: { items: ['a'], as: 'x' } }, 'ctx', r);
+      expect(r.errors).toEqual([
+        'ctx.forEach: block checks nothing — give it "assertions", "match" or "extract"',
+      ]);
     });
   });
 

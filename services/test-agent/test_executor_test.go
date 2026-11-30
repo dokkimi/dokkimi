@@ -418,10 +418,10 @@ func TestTestExecutor_TestVarsNotSeededWhenStartAtStepSkipsStepZero(t *testing.T
 				ForEach: &ForEachLoop{
 					Items: []interface{}{"a"},
 					As:    "item",
-				},
-				Steps: []TestStep{
-					{Action: StepAction{Type: "httpRequest", Method: "GET", URL: "svc/step0"}},
-					{Action: StepAction{Type: "httpRequest", Method: "GET", URL: "svc/step1"}},
+					Steps: []TestStep{
+						{Action: StepAction{Type: "httpRequest", Method: "GET", URL: "svc/step0"}},
+						{Action: StepAction{Type: "httpRequest", Method: "GET", URL: "svc/step1"}},
+					},
 				},
 			},
 		},
@@ -459,14 +459,12 @@ func TestTestExecutor_TestLevelLoopUsesTestVariables(t *testing.T) {
 		Tests: []TestDefinition{
 			{
 				Name:    "definition variable",
-				ForEach: &ForEachLoop{Items: "{{defIds}}", As: "id"},
-				Steps:   []TestStep{{Action: StepAction{Type: "httpRequest", Method: "GET", URL: "svc/{{id}}"}}},
+				ForEach: &ForEachLoop{Items: "{{defIds}}", As: "id", Steps: []TestStep{{Action: StepAction{Type: "httpRequest", Method: "GET", URL: "svc/{{id}}"}}}},
 			},
 			{
 				Name:      "test variable",
 				Variables: map[string]interface{}{"testIds": []interface{}{"c", "d"}},
-				ForEach:   &ForEachLoop{Items: "{{testIds}}", As: "id"},
-				Steps:     []TestStep{{Action: StepAction{Type: "httpRequest", Method: "GET", URL: "svc/{{id}}"}}},
+				ForEach:   &ForEachLoop{Items: "{{testIds}}", As: "id", Steps: []TestStep{{Action: StepAction{Type: "httpRequest", Method: "GET", URL: "svc/{{id}}"}}}},
 			},
 		},
 	}

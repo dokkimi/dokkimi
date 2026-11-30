@@ -359,12 +359,10 @@ describe('validateLoopModifiers', () => {
 describe('validateLoopBody', () => {
   // ── test level ──
 
-  it('test-level: rejects steps in body', () => {
+  it('test-level: accepts steps in body', () => {
     const r = makeResult();
     validateLoopBody({ steps: [] }, 'ctx', r, 'test');
-    expect(r.errors).toEqual([
-      'ctx: put "steps" next to the loop, not inside it',
-    ]);
+    expect(r.errors).toEqual([]);
   });
 
   it('test-level: rejects action in body', () => {
@@ -532,7 +530,7 @@ describe('validateLoopBody', () => {
     ).toBe(true);
   });
 
-  it('assertion-block-level: rejects nested loops entirely', () => {
+  it('assertion-block-level: accepts a nested loop', () => {
     const r = makeResult();
     validateLoopBody(
       { forEach: { items: [], as: 'x' } },
@@ -540,13 +538,21 @@ describe('validateLoopBody', () => {
       r,
       'assertion-block',
     );
-    expect(
-      r.errors.some((e) =>
-        e.includes(
-          'nested loops are not allowed inside a assertion-block-level loop',
-        ),
-      ),
-    ).toBe(true);
+    expect(r.errors).toEqual([]);
+  });
+
+  it('ui-group: accepts steps, rejects anything else and nested loops', () => {
+    const r = makeResult();
+    validateLoopBody(
+      { steps: [], action: {}, forEach: { items: [], as: 'x' } },
+      'ctx',
+      r,
+      'ui-group',
+    );
+    expect(r.errors).toEqual([
+      'ctx: "action" is not allowed in a ui-group-level loop body',
+      'ctx: nested loops are not allowed inside a ui-group-level loop',
+    ]);
   });
 });
 
@@ -581,7 +587,7 @@ describe('validateLoopModifiers with level option', () => {
     ).toBe(true);
   });
 
-  it('test level via options rejects steps in loop body', () => {
+  it('test level via options accepts steps in loop body', () => {
     const r = makeResult();
     validateLoopModifiers(
       { forEach: { items: [], as: 'x', steps: [] } },
@@ -589,9 +595,7 @@ describe('validateLoopModifiers with level option', () => {
       r,
       { level: 'test' },
     );
-    expect(r.errors).toEqual([
-      'ctx.forEach: put "steps" next to the loop, not inside it',
-    ]);
+    expect(r.errors).toEqual([]);
   });
 
   it('assertion-block level via options allows assertions but rejects action', () => {

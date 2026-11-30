@@ -51,7 +51,32 @@ describe('validateTests', () => {
     ]);
   });
 
-  it('accepts steps next to a test-level loop', () => {
+  it('validates the steps inside a test-level loop', () => {
+    const r = makeResult();
+    validateTests(
+      [
+        {
+          name: 'loop',
+          forEach: {
+            items: [1, 2],
+            as: 'x',
+            steps: [
+              { action: { type: 'wait', durationMs: 1 } },
+              { action: { type: 'wait' } },
+            ],
+          },
+        },
+      ],
+      r,
+      defFile,
+      mockFs,
+    );
+    expect(r.errors).toEqual([
+      'tests[0].forEach.steps[1].action: wait requires positive integer "durationMs"',
+    ]);
+  });
+
+  it('rejects steps next to a test-level loop', () => {
     const r = makeResult();
     validateTests(
       [
@@ -65,7 +90,9 @@ describe('validateTests', () => {
       defFile,
       mockFs,
     );
-    expect(r.errors).toEqual([]);
+    expect(r.errors).toEqual([
+      'tests[0]: put "steps" inside "forEach", not next to it',
+    ]);
   });
 
   it('errors when tests is not an array', () => {
@@ -585,8 +612,11 @@ describe('validateTests', () => {
                     target: 'a',
                     steps: [
                       {
-                        forEach: { items: ['x'], as: 'v' },
-                        steps: [{ screenshot: 'cart' }],
+                        forEach: {
+                          items: ['x'],
+                          as: 'v',
+                          steps: [{ screenshot: 'cart' }],
+                        },
                       },
                     ],
                   },
@@ -604,7 +634,7 @@ describe('validateTests', () => {
       );
       expect(dupes).toHaveLength(1);
       expect(dupes[0]).toContain(
-        'tests[0].steps[1].for.action.steps[0].steps[0]',
+        'tests[0].steps[1].for.action.steps[0].forEach.steps[0]',
       );
     });
 

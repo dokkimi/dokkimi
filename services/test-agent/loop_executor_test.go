@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"testing"
@@ -1047,5 +1048,23 @@ func TestRunLoop_DelayEndsAtTheDeadline(t *testing.T) {
 	_, err := runLoop(ctx, plan, NewVariableContext(), func(int, Iteration) (map[string]interface{}, error) { return nil, nil })
 	if !errors.Is(err, context.DeadlineExceeded) || time.Since(start) > time.Second {
 		t.Errorf("got %v after %v, want the deadline right away", err, time.Since(start))
+	}
+}
+
+// Before, the first entry decided how the list was read, and entries of the
+// other kind were lost
+func TestLoopAssertions_RejectsMixedBlocksAndAssertions(t *testing.T) {
+	var la LoopAssertions
+	err := json.Unmarshal([]byte(`[{"path":"$.a","operator":"exists"},{"assertions":[{"path":"$.b","operator":"exists"}]}]`), &la)
+	if err == nil {
+		t.Fatalf("want an error, got %+v", la)
+	}
+
+	var flat, blocks LoopAssertions
+	if err := json.Unmarshal([]byte(`[{"path":"$.a","operator":"exists"},{"count":"$.b","operator":"eq","value":1}]`), &flat); err != nil || len(flat.Flat) != 2 {
+		t.Errorf("flat: %v %+v", err, flat)
+	}
+	if err := json.Unmarshal([]byte(`[{"assertions":[]},{"match":{"path":"$.traffic"}}]`), &blocks); err != nil || len(blocks.Blocks) != 2 {
+		t.Errorf("blocks: %v %+v", err, blocks)
 	}
 }

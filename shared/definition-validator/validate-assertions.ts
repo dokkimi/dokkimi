@@ -10,10 +10,7 @@ import {
   VALID_SOURCE_FIELDS,
   VALID_EXTRACT_TRANSFORMS,
 } from './constants';
-import {
-  validateLoopModifiers,
-  validateBlockLoopSiblingConflicts,
-} from './validate-loops';
+import { validateLoopModifiers } from './validate-loops';
 import {
   ValidationResult,
   err,
@@ -434,6 +431,17 @@ export function validateAssertionBlock(
           err(r, `${ctx}.assertions[${i}]: must be an object`);
           continue;
         }
+        if (
+          ['assertions', 'match', 'forEach', 'for', 'repeat'].some(
+            (k) => k in a,
+          )
+        ) {
+          err(
+            r,
+            `${ctx}.assertions[${i}]: a block's "assertions" holds assertions, not blocks — to loop inside a loop, put "forEach", "for" or "repeat" on the loop's body`,
+          );
+          continue;
+        }
         validateAssertion(a, `${ctx}.assertions[${i}]`, r);
       }
     }
@@ -445,10 +453,18 @@ export function validateAssertionBlock(
     block.for !== undefined ||
     block.repeat !== undefined
   ) {
-    validateLoopModifiers(block, ctx, r, {
+    const loopKey = validateLoopModifiers(block, ctx, r, {
       allowDocPaths: true,
       level: 'assertion-block',
     });
-    validateBlockLoopSiblingConflicts(block, ctx, r);
+    // The loop's body is a block, run once per iteration; what is next to
+    // the loop runs once after it
+    const loop = loopKey ? block[loopKey] : undefined;
+    if (loop && typeof loop === 'object' && !Array.isArray(loop)) {
+      const body = Object.fromEntries(
+        Object.entries(loop).filter(([k]) => VALID_ASSERTION_BLOCK_KEYS.has(k)),
+      );
+      validateAssertionBlock(body, `${ctx}.${loopKey}`, r);
+    }
   }
 }

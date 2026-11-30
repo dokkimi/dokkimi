@@ -60,10 +60,10 @@ type UIAction struct {
 // where the discriminator is the object key itself — see UISubStepKind. Only
 // one field is populated per instance; which one is indicated by Kind.
 //
-// A sub-step can also be a "group" — an entry with a loop modifier (forEach,
-// for, repeat) and a nested `steps` array instead of a regular sub-step key.
-// When IsGroup is true, the loop modifier + Group.Steps are populated and the
-// regular kind fields are ignored.
+// A sub-step can also be a "group" — a loop modifier (forEach, for, repeat)
+// with the sub-steps it repeats in its `steps`, inside the loop object. When
+// IsGroup is true, the loop modifier + Steps are populated and the regular
+// kind fields are ignored.
 type UISubStep struct {
 	Kind UISubStepKind
 
@@ -262,36 +262,41 @@ func (s *UISubStep) UnmarshalJSON(data []byte) error {
 		return fmt.Errorf("ui sub-step: %w", err)
 	}
 
-	// Check if this is a sub-step group (has a loop modifier key + steps).
-	_, hasForEach := raw["forEach"]
-	_, hasFor := raw["for"]
-	_, hasRepeat := raw["repeat"]
-	_, hasSteps := raw["steps"]
-	if (hasForEach || hasFor || hasRepeat) && hasSteps {
+	// A sub-step group: a loop with the sub-steps it repeats inside it
+	for _, key := range []string{"forEach", "for", "repeat"} {
+		loopRaw, ok := raw[key]
+		if !ok {
+			continue
+		}
 		s.IsGroup = true
-		if hasForEach {
-			fe := &ForEachLoop{}
-			if err := json.Unmarshal(raw["forEach"], fe); err != nil {
-				return fmt.Errorf("ui sub-step group forEach: %w", err)
-			}
-			s.ForEach = fe
+		// The sub-steps are read here; the loop's own "steps" are a test's
+		var loop map[string]json.RawMessage
+		if err := json.Unmarshal(loopRaw, &loop); err != nil {
+			return fmt.Errorf("ui sub-step group %s: %w", key, err)
 		}
-		if hasFor {
-			fl := &ForLoop{}
-			if err := json.Unmarshal(raw["for"], fl); err != nil {
-				return fmt.Errorf("ui sub-step group for: %w", err)
+		if steps, ok := loop["steps"]; ok {
+			if err := json.Unmarshal(steps, &s.Steps); err != nil {
+				return fmt.Errorf("ui sub-step group %s steps: %w", key, err)
 			}
-			s.For = fl
+			delete(loop, "steps")
 		}
-		if hasRepeat {
-			rl := &RepeatLoop{}
-			if err := json.Unmarshal(raw["repeat"], rl); err != nil {
-				return fmt.Errorf("ui sub-step group repeat: %w", err)
-			}
-			s.Repeat = rl
+		settings, err := json.Marshal(loop)
+		if err != nil {
+			return err
 		}
-		if err := json.Unmarshal(raw["steps"], &s.Steps); err != nil {
-			return fmt.Errorf("ui sub-step group steps: %w", err)
+		switch key {
+		case "forEach":
+			s.ForEach = &ForEachLoop{}
+			err = json.Unmarshal(settings, s.ForEach)
+		case "for":
+			s.For = &ForLoop{}
+			err = json.Unmarshal(settings, s.For)
+		case "repeat":
+			s.Repeat = &RepeatLoop{}
+			err = json.Unmarshal(settings, s.Repeat)
+		}
+		if err != nil {
+			return fmt.Errorf("ui sub-step group %s: %w", key, err)
 		}
 		return nil
 	}
@@ -402,18 +407,27 @@ func (s *UISubStep) UnmarshalJSON(data []byte) error {
 // MarshalJSON emits the wire shape corresponding to Kind.
 func (s UISubStep) MarshalJSON() ([]byte, error) {
 	if s.IsGroup {
-		obj := map[string]interface{}{}
-		if s.ForEach != nil {
-			obj["forEach"] = s.ForEach
+		// The sub-steps go inside the loop
+		var key string
+		var loop interface{}
+		switch {
+		case s.ForEach != nil:
+			key, loop = "forEach", s.ForEach
+		case s.For != nil:
+			key, loop = "for", s.For
+		default:
+			key, loop = "repeat", s.Repeat
 		}
-		if s.For != nil {
-			obj["for"] = s.For
+		settings, err := json.Marshal(loop)
+		if err != nil {
+			return nil, err
 		}
-		if s.Repeat != nil {
-			obj["repeat"] = s.Repeat
+		var body map[string]interface{}
+		if err := json.Unmarshal(settings, &body); err != nil {
+			return nil, err
 		}
-		obj["steps"] = s.Steps
-		return json.Marshal(obj)
+		body["steps"] = s.Steps
+		return json.Marshal(map[string]interface{}{key: body})
 	}
 	obj := map[string]interface{}{}
 	switch s.Kind {

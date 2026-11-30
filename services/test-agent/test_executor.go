@@ -144,7 +144,7 @@ func (e *TestExecutor) flattenSteps(testConfig *TestConfig, resetVars bool) []fl
 	var steps []flatStep
 	globalIndex := 0
 	for ti, testDef := range testConfig.Tests {
-		for si, step := range testDef.Steps {
+		for si, step := range testDef.bodySteps() {
 			if step.StopOnFailure == nil {
 				step.StopOnFailure = testDef.StopOnFailure // the test's setting is the default
 			}
