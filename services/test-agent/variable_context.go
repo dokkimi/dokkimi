@@ -41,6 +41,14 @@ func (vc *VariableContext) Set(name string, value interface{}) {
 	vc.generation++
 }
 
+// Get returns a variable's value, and whether it is set.
+func (vc *VariableContext) Get(name string) (interface{}, bool) {
+	vc.mu.RLock()
+	defer vc.mu.RUnlock()
+	v, ok := vc.variables[name]
+	return v, ok
+}
+
 // Delete removes a variable. No-op if the variable does not exist.
 func (vc *VariableContext) Delete(name string) {
 	vc.mu.Lock()
@@ -231,34 +239,10 @@ func (vc *VariableContext) ResolveAssertionBlocks(blocks []AssertionBlock) []Ass
 			resolved[i].Match = &m
 		}
 
-		// Resolve nested loop bodies recursively
-		if block.ForEach != nil {
-			fe := *block.ForEach
-			fe.Assertions = vc.resolveLoopAssertions(fe.Assertions)
-			resolved[i].ForEach = &fe
-		}
-		if block.For != nil {
-			f := *block.For
-			f.Assertions = vc.resolveLoopAssertions(f.Assertions)
-			resolved[i].For = &f
-		}
-		if block.Repeat != nil {
-			r := *block.Repeat
-			r.Assertions = vc.resolveLoopAssertions(r.Assertions)
-			resolved[i].Repeat = &r
-		}
+		// Nested loop bodies are left alone: each loop resolves its body on
+		// every iteration, after setting its variables
 	}
 	return resolved
-}
-
-func (vc *VariableContext) resolveLoopAssertions(la LoopAssertions) LoopAssertions {
-	if len(la.Blocks) > 0 {
-		la.Blocks = vc.ResolveAssertionBlocks(la.Blocks)
-	}
-	if len(la.Flat) > 0 {
-		la.Flat = vc.resolveAssertions(la.Flat)
-	}
-	return la
 }
 
 func (vc *VariableContext) resolveAssertions(assertions []Assertion) []Assertion {

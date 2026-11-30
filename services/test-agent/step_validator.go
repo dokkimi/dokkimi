@@ -355,6 +355,33 @@ func (sv *StepValidator) runLoopIterationBody(la LoopAssertions, match *MatchCri
 	return sv.validateBlock(resolved[0], rootCtx, matchStack)
 }
 
+// keepOuterLoopVars saves the variables a loop is about to set, and returns a
+// function that puts back their values from before the loop, or removes the
+// ones that weren't set. An outer loop's variable of the same name is then
+// its own again after an inner loop.
+func keepOuterLoopVars(vc *VariableContext, names ...string) func() {
+	type saved struct {
+		value interface{}
+		set   bool
+	}
+	before := map[string]saved{}
+	for _, n := range names {
+		if n != "" {
+			v, ok := vc.Get(n)
+			before[n] = saved{v, ok}
+		}
+	}
+	return func() {
+		for n, b := range before {
+			if b.set {
+				vc.Set(n, b.value)
+			} else {
+				vc.Delete(n)
+			}
+		}
+	}
+}
+
 // executeBlockLoop runs the loop body per iteration. Dispatches on loop type.
 func (sv *StepValidator) executeBlockLoop(loop interface{}, rootCtx map[string]interface{}, matchStack *MatchStack) []AssertionResult {
 	switch l := loop.(type) {
@@ -363,21 +390,20 @@ func (sv *StepValidator) executeBlockLoop(loop interface{}, rootCtx map[string]i
 		if err != nil {
 			return []AssertionResult{{Passed: false, Error: err.Error(), ResultKind: "field"}}
 		}
+		restore := keepOuterLoopVars(sv.varCtx, l.As, l.Name)
 		var results []AssertionResult
 		for itemIdx, item := range items {
 			setForEachVars(sv.varCtx, l.As, l.Name, item, itemIdx, items)
 			rootCtx["variables"] = sv.varCtx.Snapshot()
 			results = append(results, sv.runLoopIterationBody(l.Assertions, l.Match, l.Extract, l.ForEach, l.For, l.Repeat, rootCtx, matchStack)...)
 		}
-		sv.varCtx.Delete(l.As)
-		if l.Name != "" {
-			sv.varCtx.Delete(l.Name)
-		}
+		restore()
 		rootCtx["variables"] = sv.varCtx.Snapshot()
 		return results
 
 	case *ForLoop:
 		values := forRangeValues(l)
+		restore := keepOuterLoopVars(sv.varCtx, l.As, l.Name)
 		var results []AssertionResult
 		for idx, v := range values {
 			sv.varCtx.Set(l.As, float64(v))
@@ -387,14 +413,12 @@ func (sv *StepValidator) executeBlockLoop(loop interface{}, rootCtx map[string]i
 			rootCtx["variables"] = sv.varCtx.Snapshot()
 			results = append(results, sv.runLoopIterationBody(l.Assertions, l.Match, l.Extract, l.ForEach, l.For, l.Repeat, rootCtx, matchStack)...)
 		}
-		sv.varCtx.Delete(l.As)
-		if l.Name != "" {
-			sv.varCtx.Delete(l.Name)
-		}
+		restore()
 		rootCtx["variables"] = sv.varCtx.Snapshot()
 		return results
 
 	case *RepeatLoop:
+		restore := keepOuterLoopVars(sv.varCtx, l.As, l.Name)
 		var results []AssertionResult
 		for i := 0; i < l.Count; i++ {
 			sv.varCtx.Set(l.As, float64(i))
@@ -408,10 +432,7 @@ func (sv *StepValidator) executeBlockLoop(loop interface{}, rootCtx map[string]i
 				break
 			}
 		}
-		sv.varCtx.Delete(l.As)
-		if l.Name != "" {
-			sv.varCtx.Delete(l.Name)
-		}
+		restore()
 		rootCtx["variables"] = sv.varCtx.Snapshot()
 		return results
 	}
