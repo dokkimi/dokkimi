@@ -9,7 +9,7 @@ import {
   DeploymentContext,
   groupItemsByStage,
 } from '../deployment-context.types';
-import { hasUiSteps } from '../ui-step-detection';
+import { usesBrowser } from '@dokkimi/definition-validator';
 
 @Injectable()
 export class DockerDeployConfigService {
@@ -92,7 +92,7 @@ export class DockerDeployConfigService {
 
       // Chromium added to final stage — keep in sync with docker-deployer.service.ts (deployStageItems)
       const chromiumItemId = ctx.instanceItemIds.get('chromium');
-      if (hasUiSteps(ctx.definition) && chromiumItemId) {
+      if (usesBrowser(ctx.definition.tests) && chromiumItemId) {
         if (expectedItemStages.length === 0) {
           expectedItemStages.push([]);
         }

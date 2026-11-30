@@ -2858,6 +2858,7 @@ __metadata:
   dependencies:
     "@dokkimi/config": "workspace:*"
     "@dokkimi/definition-resolver": "workspace:*"
+    "@dokkimi/definition-validator": "workspace:*"
     "@dokkimi/mcp": "workspace:*"
     "@dokkimi/platform": "workspace:*"
     "@dokkimi/service-manager": "workspace:*"

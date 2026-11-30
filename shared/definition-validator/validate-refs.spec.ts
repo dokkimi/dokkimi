@@ -1211,3 +1211,66 @@ it('expands sub-step refs inside an action fragment, relative to it', () => {
     steps: [{ click: '#login' }, { visit: '/x' }],
   });
 });
+
+// Before, only a step's own action and its UI action's top-level sub-steps
+// were resolved; a $ref inside a loop stayed raw
+describe('resolveActionRefs inside loops', () => {
+  it("resolves an action ref in a step's loop body", () => {
+    const fs = makeMockFs({
+      '/shared/get-user.json': JSON.stringify({
+        action: { type: 'httpRequest', method: 'GET', url: 'api/users/1' },
+      }),
+    });
+    const r = makeResult();
+    const def = {
+      name: 'd',
+      items: [],
+      tests: [
+        {
+          name: 't',
+          steps: [
+            {
+              forEach: {
+                items: [1, 2],
+                as: 'n',
+                action: { $ref: '../shared/get-user.json' },
+              },
+            },
+          ],
+        },
+      ],
+    };
+
+    resolveActionRefs(def, '/defs/test.json', r, fs);
+
+    expect(r.errors).toHaveLength(0);
+    expect(def.tests[0].steps[0].forEach.action).toEqual({
+      type: 'httpRequest',
+      method: 'GET',
+      url: 'api/users/1',
+    });
+  });
+
+  it("resolves sub-step refs in a UI action's loop group", () => {
+    const fs = makeMockFs({ '/shared/login.json': LOGIN_FRAGMENT });
+    const r = makeResult();
+    const def = makeUiDefinition([
+      {
+        forEach: { items: ['a', 'b'], as: 'x' },
+        steps: [{ $ref: '../shared/login.json' }, { screenshot: 's-{{x}}' }],
+      },
+    ]);
+
+    resolveActionRefs(def, '/defs/test.json', r, fs);
+
+    expect(r.errors).toHaveLength(0);
+    const group = (def.tests as any[])[0].steps[0].action.steps[0];
+    expect(group.forEach).toEqual({ items: ['a', 'b'], as: 'x' });
+    expect(group.steps).toEqual([
+      { visit: '/login' },
+      { click: '[data-testid="login-btn"]' },
+      { waitFor: '[data-testid="dashboard"]' },
+      { screenshot: 's-{{x}}' },
+    ]);
+  });
+});

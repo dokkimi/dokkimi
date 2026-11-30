@@ -24,7 +24,7 @@ import {
 } from '../deployment-context.types';
 import { InstanceItemService } from '../../namespace/instance-item.service';
 import { NamespaceInstanceService } from '../../namespace/namespace-instance.service';
-import { hasUiSteps } from '../ui-step-detection';
+import { usesBrowser } from '@dokkimi/definition-validator';
 import { ItemStatus } from '@prisma/client';
 
 const CRASH_CHECK_INTERVAL_MS = 3000;
@@ -84,7 +84,7 @@ export class DockerDeployerService {
     onFailure?: (instanceId: string) => void,
   ): Promise<void> {
     const instanceId = ctx.instanceId;
-    const attachChromium = hasUiSteps(ctx.definition);
+    const attachChromium = usesBrowser(ctx.definition.tests);
 
     try {
       await this.instanceService.updateInstanceDockerNetwork(

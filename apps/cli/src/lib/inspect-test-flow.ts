@@ -1,3 +1,4 @@
+import { definitionSteps } from '@dokkimi/definition-validator';
 import { fetchJson, resolveUri } from '../lib/cli-utils';
 import { selectMenu, MenuItem } from '../lib/menu';
 import {
@@ -26,6 +27,7 @@ import type {
   ArtifactRow,
   ArtifactsResponse,
   FlatStepGroup,
+  TestStep,
   TestSuite,
 } from '../lib/inspect-types';
 import { showStepDetail } from '../lib/inspect-step-detail';
@@ -46,19 +48,16 @@ export async function showTestStepsFlow(
     endIndex: number;
   }[] = [];
 
-  for (const test of tests) {
-    if (!Array.isArray(test.steps)) {
-      continue;
-    }
+  const steps = definitionSteps(tests);
+  tests.forEach((test, testIndex) => {
     const startIndex = flatGroups.length;
-    for (const step of test.steps) {
-      if (!step || typeof step !== 'object') {
-        continue;
-      }
+    for (const { step, index } of steps.filter(
+      (s) => s.testIndex === testIndex,
+    )) {
       flatGroups.push({
-        globalIndex: flatGroups.length,
+        globalIndex: index,
         testName: test.name ?? `Test ${suiteGroupRanges.length + 1}`,
-        steps: [step],
+        steps: [step as TestStep],
       });
     }
     if (flatGroups.length > startIndex) {
@@ -68,7 +67,7 @@ export async function showTestStepsFlow(
         endIndex: flatGroups.length - 1,
       });
     }
-  }
+  });
 
   const [execRes, assertions, httpLogsRes, artifactsRes] = await Promise.all([
     fetchJson<TestExecutionLogsResponse>(

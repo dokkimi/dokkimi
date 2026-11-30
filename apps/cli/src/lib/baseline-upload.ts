@@ -1,5 +1,6 @@
 import * as fs from 'fs';
 import * as path from 'path';
+import { definitionActions, uiSubSteps } from '@dokkimi/definition-validator';
 
 /**
  * The folders a definition's baselines directory can be in, nearest first:
@@ -135,34 +136,18 @@ export function extractVisualMatchNames(
   definition: Record<string, unknown>,
 ): Set<string> {
   const names = new Set<string>();
-  const tests = definition.tests;
-  if (!Array.isArray(tests)) {
-    return names;
-  }
-  for (const test of tests) {
-    const steps = (test as Record<string, unknown>).steps;
-    if (!Array.isArray(steps)) {
+  for (const action of definitionActions(definition.tests)) {
+    if (action.type !== 'ui') {
       continue;
     }
-    for (const step of steps) {
-      const action = (step as Record<string, unknown>)?.action as
-        | Record<string, unknown>
-        | undefined;
-      if (action?.type !== 'ui' || !Array.isArray(action.steps)) {
+    for (const { sub } of uiSubSteps(action)) {
+      const ss = sub.screenshot;
+      if (!ss || typeof ss !== 'object') {
         continue;
       }
-      for (const sub of action.steps as unknown[]) {
-        if (!sub || typeof sub !== 'object') {
-          continue;
-        }
-        const ss = (sub as Record<string, unknown>).screenshot;
-        if (!ss || typeof ss !== 'object') {
-          continue;
-        }
-        const obj = ss as Record<string, unknown>;
-        if (obj.match && typeof obj.name === 'string') {
-          names.add(obj.name);
-        }
+      const obj = ss as Record<string, unknown>;
+      if (obj.match && typeof obj.name === 'string') {
+        names.add(obj.name);
       }
     }
   }

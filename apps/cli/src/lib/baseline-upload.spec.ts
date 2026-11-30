@@ -202,6 +202,42 @@ describe('baseline-upload', () => {
       expect(names).toEqual(new Set(['login-page', 'dashboard']));
     });
 
+    // Before, a step loop's UI action and a loop group's sub-steps were
+    // skipped, so their baselines weren't uploaded
+    it("finds screenshots in a step's loop and in a loop group", () => {
+      const definition = {
+        tests: [
+          {
+            name: 'looped',
+            steps: [
+              {
+                repeat: {
+                  count: 2,
+                  as: 'n',
+                  action: {
+                    type: 'ui',
+                    steps: [
+                      {
+                        forEach: { items: ['a'], as: 'x' },
+                        steps: [
+                          { screenshot: { name: 'in-group', match: true } },
+                        ],
+                      },
+                      { screenshot: { name: 'in-loop', match: true } },
+                    ],
+                  },
+                },
+              },
+            ],
+          },
+        ],
+      };
+
+      expect(extractVisualMatchNames(definition)).toEqual(
+        new Set(['in-group', 'in-loop']),
+      );
+    });
+
     it('returns empty set for no tests', () => {
       expect(extractVisualMatchNames({})).toEqual(new Set());
     });

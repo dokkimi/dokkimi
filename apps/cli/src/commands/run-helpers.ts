@@ -1,5 +1,6 @@
 import * as path from 'path';
 import { type ResolvedDefinition } from '@dokkimi/definition-resolver';
+import { usesBrowser } from '@dokkimi/definition-validator';
 import { fetchPostWithError } from '../lib/cli-utils';
 import { trackEvent } from '@dokkimi/telemetry';
 
@@ -17,25 +18,7 @@ export interface CreateRunResponse {
 // ---------------------------------------------------------------------------
 
 export function definitionHasUiSteps(def: ResolvedDefinition): boolean {
-  const tests = (def.definition as Record<string, unknown>).tests;
-  if (!Array.isArray(tests)) {
-    return false;
-  }
-  for (const test of tests) {
-    const steps = (test as Record<string, unknown>).steps;
-    if (!Array.isArray(steps)) {
-      continue;
-    }
-    for (const step of steps) {
-      const action = (step as Record<string, unknown>)?.action as
-        | Record<string, unknown>
-        | undefined;
-      if (action?.type === 'ui') {
-        return true;
-      }
-    }
-  }
-  return false;
+  return usesBrowser((def.definition as Record<string, unknown>).tests);
 }
 
 export function detectTargetType(target: string | undefined): string {

@@ -6,6 +6,7 @@ import {
   VALID_ACTION_KEYS,
 } from './constants';
 import { parseDefinitionFile } from './parse';
+import { definitionSteps, stepBodies, uiSubSteps } from './definition-walk';
 import {
   ValidationResult,
   FileSystem,
@@ -438,9 +439,6 @@ export function validateTests(
     return;
   }
 
-  // Screenshots are stored per definition, as screenshot/<name>.png
-  const screenshotNames = new Map<string, string>();
-
   for (let ti = 0; ti < tests.length; ti++) {
     const test = tests[ti] as Record<string, unknown>;
     const ctx = `tests[${ti}]`;
@@ -509,57 +507,43 @@ export function validateTests(
           );
         }
       }
-
-      // Cross-step uniqueness for artifact names. The artifact pipeline
-      // writes user-named captures to <type>/<name>.<ext> under the
-      // instance directory; two captures sharing a name within one test
-      // would silently overwrite each other in storage. Covers both plain
-      // screenshot primitives and visualMatch captures (same folder).
-      validateScreenshotNameUniqueness(test.steps, ctx, screenshotNames, r);
     }
   }
+
+  validateScreenshotNameUniqueness(tests, r);
 }
 
 /**
- * seen: name → first location, across the definition's tests. Screenshots
- * are stored as screenshot/<name>.png per definition; two captures sharing a
- * name would overwrite each other (and make the baseline lookup ambiguous
- * when `match` is set).
+ * Screenshots are stored per definition as screenshot/<name>.png, so two
+ * sharing a name would overwrite each other, and make the baseline lookup
+ * ambiguous when `match` is set.
  */
 function validateScreenshotNameUniqueness(
-  steps: unknown,
-  ctx: string,
-  seen: Map<string, string>,
+  tests: unknown,
   r: ValidationResult,
 ): void {
-  if (!Array.isArray(steps)) {
-    return;
-  }
-  for (let si = 0; si < steps.length; si++) {
-    const step = steps[si] as {
-      action?: { type?: string; steps?: unknown[] };
-    };
-    if (step?.action?.type !== 'ui' || !Array.isArray(step.action.steps)) {
-      continue;
-    }
-    for (let subI = 0; subI < step.action.steps.length; subI++) {
-      const sub = step.action.steps[subI] as Record<string, unknown>;
-      if (!sub || typeof sub !== 'object') {
+  const seen = new Map<string, string>();
+  for (const { step, path: stepPath } of definitionSteps(tests)) {
+    for (const { body, path: bodyPath } of stepBodies(step)) {
+      const action = body.action as Record<string, unknown> | undefined;
+      if (action?.type !== 'ui') {
         continue;
       }
-      const name = extractScreenshotName(sub);
-      if (!name) {
-        continue;
-      }
-      const here = `${ctx}.steps[${si}].action.steps[${subI}]`;
-      const prior = seen.get(name);
-      if (prior) {
-        err(
-          r,
-          `${here}: duplicate screenshot name "${name}" — also used at ${prior}. Each screenshot name must be unique within a definition (screenshots are stored as screenshot/<name>.png and would overwrite each other).`,
-        );
-      } else {
-        seen.set(name, here);
+      for (const { sub, path: subPath } of uiSubSteps(action)) {
+        const name = extractScreenshotName(sub);
+        if (!name) {
+          continue;
+        }
+        const here = `${stepPath}${bodyPath}.action${subPath}`;
+        const prior = seen.get(name);
+        if (prior) {
+          err(
+            r,
+            `${here}: duplicate screenshot name "${name}" — also used at ${prior}. Each screenshot name must be unique within a definition (screenshots are stored as screenshot/<name>.png and would overwrite each other).`,
+          );
+        } else {
+          seen.set(name, here);
+        }
       }
     }
   }

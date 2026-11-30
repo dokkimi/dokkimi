@@ -560,6 +560,54 @@ describe('validateTests', () => {
       expect(dupes[0]).toContain('"checkout"');
     });
 
+    // Before, UI actions in loops and their loop groups weren't checked
+    it("rejects a duplicate in a step loop's UI action and its loop group", () => {
+      const r = makeResult();
+      validateTests(
+        [
+          {
+            name: 'dupe-in-loops',
+            steps: [
+              {
+                action: {
+                  type: 'ui',
+                  target: 'a',
+                  steps: [{ screenshot: 'cart' }],
+                },
+              },
+              {
+                for: {
+                  from: 1,
+                  to: 2,
+                  as: 'i',
+                  action: {
+                    type: 'ui',
+                    target: 'a',
+                    steps: [
+                      {
+                        forEach: { items: ['x'], as: 'v' },
+                        steps: [{ screenshot: 'cart' }],
+                      },
+                    ],
+                  },
+                },
+              },
+            ],
+          },
+        ],
+        r,
+        defFile,
+        mockFs,
+      );
+      const dupes = r.errors.filter((e) =>
+        e.includes('duplicate screenshot name'),
+      );
+      expect(dupes).toHaveLength(1);
+      expect(dupes[0]).toContain(
+        'tests[0].steps[1].for.action.steps[0].steps[0]',
+      );
+    });
+
     it('rejects a string-form screenshot name colliding with an object-form one', () => {
       // String form `screenshot: "x"` and object form `screenshot: { name: "x" }`
       // both write to screenshot/x.png — the uniqueness scan must catch the

@@ -1,5 +1,6 @@
 import * as path from 'path';
 import { parseDefinitionFile } from './parse';
+import { definitionSteps, stepBodies, LOOP_KEYS } from './definition-walk';
 import {
   ValidationResult,
   FileSystem,
@@ -233,28 +234,15 @@ export function resolveActionRefs(
   _visited?: Set<string>,
 ): void {
   const visited = _visited ?? new Set([path.resolve(defFilePath)]);
-  const tests = definition.tests;
-  if (!Array.isArray(tests)) {
-    return;
-  }
-
-  for (let ti = 0; ti < tests.length; ti++) {
-    const test = tests[ti] as Record<string, unknown>;
-    if (!test || typeof test !== 'object' || !Array.isArray(test.steps)) {
-      continue;
-    }
-
-    for (let si = 0; si < (test.steps as unknown[]).length; si++) {
-      const step = (test.steps as unknown[])[si] as Record<string, unknown>;
-      if (!step || typeof step !== 'object') {
-        continue;
-      }
-      const action = step.action as Record<string, unknown> | undefined;
+  for (const { step, path: stepPath } of definitionSteps(definition.tests)) {
+    // The step's action, and those in its loops
+    for (const { body, path: bodyPath } of stepBodies(step)) {
+      const action = body.action as Record<string, unknown> | undefined;
       if (!action || typeof action !== 'object') {
         continue;
       }
 
-      const ctx = `tests[${ti}].steps[${si}].action`;
+      const ctx = `${stepPath}${bodyPath}.action`;
 
       // 1. Action-level $ref: load the fragment's `action` and merge
       if (typeof action.$ref === 'string') {
@@ -269,12 +257,12 @@ export function resolveActionRefs(
         if (!resolved) {
           continue;
         }
-        step.action = resolved;
+        body.action = resolved;
       }
 
       // 2. UI sub-step refs: splice $ref entries inside the action's steps,
       // including steps an action fragment's override writes inline
-      const ui = step.action as Record<string, unknown>;
+      const ui = body.action as Record<string, unknown>;
       if (ui.type === 'ui' && Array.isArray(ui.steps)) {
         ui.steps = expandSubStepRefs(
           ui.steps as unknown[],
@@ -422,6 +410,27 @@ function expandSubStepRefs(
       Array.isArray(sub) ||
       !('$ref' in (sub as Record<string, unknown>))
     ) {
+      // A loop group's sub-steps can have refs too
+      const group = sub as Record<string, unknown>;
+      if (
+        group &&
+        typeof group === 'object' &&
+        LOOP_KEYS.some((key) => group[key] !== undefined) &&
+        Array.isArray(group.steps)
+      ) {
+        expanded.push({
+          ...group,
+          steps: expandSubStepRefs(
+            group.steps,
+            `${ctx}.steps[${i}]`,
+            defFilePath,
+            r,
+            fs,
+            visited,
+          ),
+        });
+        continue;
+      }
       expanded.push(sub);
       continue;
     }

@@ -1,4 +1,5 @@
 export * from './constants';
+export * from './definition-walk';
 export * from './parse';
 export * from './validate-helpers';
 export * from './validate-items';

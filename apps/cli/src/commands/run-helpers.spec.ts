@@ -57,6 +57,31 @@ describe('definitionHasUiSteps', () => {
     expect(definitionHasUiSteps(def)).toBe(true);
   });
 
+  // Before, only a step's own action was looked at, so a run whose only
+  // UI action was in a loop got no browser
+  it("returns true for a UI action in a step's loop", () => {
+    const def = makeDef({
+      definition: {
+        items: [],
+        tests: [
+          {
+            name: 'ui-loop',
+            steps: [
+              {
+                forEach: {
+                  items: ['a'],
+                  as: 'x',
+                  action: { type: 'ui', target: 'app', steps: [] },
+                },
+              },
+            ],
+          },
+        ],
+      },
+    });
+    expect(definitionHasUiSteps(def)).toBe(true);
+  });
+
   it('returns false when no tests', () => {
     const def = makeDef({ definition: { items: [] } });
     expect(definitionHasUiSteps(def)).toBe(false);

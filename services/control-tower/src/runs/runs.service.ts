@@ -11,6 +11,11 @@ import { TelemetryService } from '../telemetry/telemetry.service';
 import { InstanceStatus, RunStatus } from '@prisma/client';
 import { RunStorageService } from '../storage/run-storage.service';
 import { StepExecution, TestDefinition } from '@dokkimi/config';
+import {
+  definitionSteps,
+  stepBodies,
+  usesBrowser,
+} from '@dokkimi/definition-validator';
 import { SubmitInstanceDto } from './dto/submit-instance.dto';
 import { NamespaceLifecycleService } from '../namespace-lifecycle/namespace-lifecycle.service';
 import { DockerRegistryService } from '../namespace-lifecycle/docker/docker-registry.service';
@@ -152,11 +157,7 @@ export class RunsService implements OnApplicationBootstrap {
 
     const snapshotDefinition = stripInitFileContent(definition);
 
-    const hasUi =
-      Array.isArray(definition.tests) &&
-      definition.tests.some((t: any) =>
-        (t.steps ?? []).some((s: any) => s.action?.type === 'ui'),
-      );
+    const hasUi = usesBrowser(definition.tests);
 
     await this.prisma.client.$transaction(async (tx) => {
       for (const item of definition.items) {
@@ -222,20 +223,11 @@ export class RunsService implements OnApplicationBootstrap {
       }
     }
 
-    let totalStepCount = 0;
-    let hasExtract = false;
-    for (const test of defTests) {
-      const steps = test.steps as any[] | undefined;
-      if (!Array.isArray(steps)) {
-        continue;
-      }
-      totalStepCount += steps.length;
-      for (const step of steps) {
-        if (step.extract) {
-          hasExtract = true;
-        }
-      }
-    }
+    const steps = definitionSteps(defTests);
+    const totalStepCount = steps.length;
+    const hasExtract = steps.some(({ step }) =>
+      stepBodies(step).some(({ body }) => body.extract),
+    );
 
     this.telemetry.track('ct_instance_submitted', {
       item_count: definition.items.length,
@@ -531,54 +523,44 @@ export class RunsService implements OnApplicationBootstrap {
         );
       }
 
-      const hasTestSteps =
-        testDefinitions?.some(
-          (t) => Array.isArray(t.steps) && t.steps.length > 0,
-        ) ?? false;
-
-      if (testDefinitions && hasTestSteps) {
-        const executedSteps = new Set(
-          (stepExecutions ?? []).map((s) => s.stepIndex),
-        );
-        let globalStepIndex = 0;
-        for (const test of testDefinitions) {
-          for (let s = 0; s < (test.steps?.length ?? 0); s++) {
-            if (!executedSteps.has(globalStepIndex)) {
-              try {
-                await this.prisma.assertionResult.create({
-                  data: {
-                    instanceId: instance.id,
-                    stepIndex: globalStepIndex,
-                    assertionIndex: 0,
-                    assertionType: 'skip',
-                    passed: false,
-                    resultKind: 'SKIPPED',
-                    error:
-                      'Step was not executed — a previous step failed before reaching this step',
-                  },
-                });
-              } catch (err) {
-                this.logger.warn(
-                  `Failed to store SKIPPED result: ${err instanceof Error ? err.message : String(err)}`,
-                );
-              }
-              try {
-                await this.prisma.testExecutionLog.create({
-                  data: {
-                    instanceId: instance.id,
-                    eventType: 'REQUEST_SKIPPED',
-                    message: `Step ${globalStepIndex} skipped — a previous step failed`,
-                    stepIndex: globalStepIndex,
-                  },
-                });
-              } catch (err) {
-                this.logger.warn(
-                  `Failed to log step skip: ${err instanceof Error ? err.message : String(err)}`,
-                );
-              }
-            }
-            globalStepIndex++;
-          }
+      const executedSteps = new Set(
+        (stepExecutions ?? []).map((s) => s.stepIndex),
+      );
+      for (const { index } of definitionSteps(testDefinitions)) {
+        if (executedSteps.has(index)) {
+          continue;
+        }
+        try {
+          await this.prisma.assertionResult.create({
+            data: {
+              instanceId: instance.id,
+              stepIndex: index,
+              assertionIndex: 0,
+              assertionType: 'skip',
+              passed: false,
+              resultKind: 'SKIPPED',
+              error:
+                'Step was not executed — a previous step failed before reaching this step',
+            },
+          });
+        } catch (err) {
+          this.logger.warn(
+            `Failed to store SKIPPED result: ${err instanceof Error ? err.message : String(err)}`,
+          );
+        }
+        try {
+          await this.prisma.testExecutionLog.create({
+            data: {
+              instanceId: instance.id,
+              eventType: 'REQUEST_SKIPPED',
+              message: `Step ${index} skipped — a previous step failed`,
+              stepIndex: index,
+            },
+          });
+        } catch (err) {
+          this.logger.warn(
+            `Failed to log step skip: ${err instanceof Error ? err.message : String(err)}`,
+          );
         }
       }
     }
