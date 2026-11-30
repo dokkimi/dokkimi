@@ -398,6 +398,7 @@ func (sv *StepValidator) executeBlockLoop(loop interface{}, rootCtx map[string]i
 			results = append(results, sv.runLoopIterationBody(l.Assertions, l.Match, l.Extract, l.ForEach, l.For, l.Repeat, rootCtx, matchStack)...)
 		}
 		restore()
+		setLoopResult(sv.varCtx, l.Name, true, len(items))
 		rootCtx["variables"] = sv.varCtx.Snapshot()
 		return results
 
@@ -414,12 +415,14 @@ func (sv *StepValidator) executeBlockLoop(loop interface{}, rootCtx map[string]i
 			results = append(results, sv.runLoopIterationBody(l.Assertions, l.Match, l.Extract, l.ForEach, l.For, l.Repeat, rootCtx, matchStack)...)
 		}
 		restore()
+		setLoopResult(sv.varCtx, l.Name, true, len(values))
 		rootCtx["variables"] = sv.varCtx.Snapshot()
 		return results
 
 	case *RepeatLoop:
 		restore := keepOuterLoopVars(sv.varCtx, l.As, l.Name)
 		var results []AssertionResult
+		ran, untilMet := 0, false
 		for i := 0; i < l.Count; i++ {
 			sv.varCtx.Set(l.As, float64(i))
 			if l.Name != "" {
@@ -427,12 +430,16 @@ func (sv *StepValidator) executeBlockLoop(loop interface{}, rootCtx map[string]i
 			}
 			rootCtx["variables"] = sv.varCtx.Snapshot()
 			results = append(results, sv.runLoopIterationBody(l.Assertions, l.Match, l.Extract, l.ForEach, l.For, l.Repeat, rootCtx, matchStack)...)
+			ran++
 
 			if evaluateUntil(l.Until, rootCtx, sv.varCtx) {
+				untilMet = true
 				break
 			}
 		}
 		restore()
+		// A repeat with until completed only if until passed
+		setLoopResult(sv.varCtx, l.Name, len(l.Until) == 0 || untilMet, ran)
 		rootCtx["variables"] = sv.varCtx.Snapshot()
 		return results
 	}

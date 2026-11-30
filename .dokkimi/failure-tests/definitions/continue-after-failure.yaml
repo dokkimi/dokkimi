@@ -31,10 +31,10 @@ tests:
           items: [a, b]
           as: id
           name: failLoop
+          action: { type: httpRequest, method: GET, url: 'service/{{id}}' }
           assertions:
             - assertions:
                 - { path: $.response.status, operator: eq, value: 999 }
-        action: { type: httpRequest, method: GET, url: 'service/{{id}}' }
       - name: Both iterations ran
         action: { type: wait, durationMs: 10 }
         assertions:

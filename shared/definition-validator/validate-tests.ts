@@ -21,10 +21,7 @@ import {
   validateExtractRules,
 } from './validate-assertions';
 import { validateUiAction } from './validate-ui-action';
-import {
-  validateLoopModifiers,
-  validateLoopSiblingConflicts,
-} from './validate-loops';
+import { validateLoopModifiers } from './validate-loops';
 
 // ---------------------------------------------------------------------------
 // Variable $ref resolution
@@ -193,6 +190,16 @@ export function validateVariablesField(
 // Step validation
 // ---------------------------------------------------------------------------
 
+/** What a step's loop body can hold: it is validated as a step */
+const STEP_BODY_KEYS = new Set([
+  'action',
+  'assertions',
+  'extract',
+  'forEach',
+  'for',
+  'repeat',
+]);
+
 export function validateStep(
   step: Record<string, unknown>,
   ctx: string,
@@ -216,23 +223,48 @@ export function validateStep(
     r,
   );
 
-  // When a step-level loop is present, action lives inside the loop body
-  const hasLoopModifier =
-    step.forEach !== undefined ||
-    step.for !== undefined ||
-    step.repeat !== undefined;
-
-  if (!step.action || typeof step.action !== 'object') {
-    if (!hasLoopModifier) {
-      err(r, `${ctx}: missing "action" object`);
+  // A looped step's action goes inside its loop, with the checks to run on
+  // every iteration. Its assertions and extract next to the loop run once
+  // after it. The loop's body is validated as a step, so a loop in it is a
+  // step loop with its own action.
+  const loopKey = validateLoopModifiers(step, ctx, r, { level: 'step' });
+  if (loopKey) {
+    if (step.action !== undefined) {
+      err(
+        r,
+        `${ctx}: put "action" inside "${loopKey}", not next to it — what is next to a loop runs once after it`,
+      );
     }
-    // Validate loop modifiers and siblings even without step-level action
-    validateLoopModifiers(step, ctx, r);
-    validateLoopSiblingConflicts(step, ctx, r);
+    const loop = step[loopKey];
+    if (loop && typeof loop === 'object' && !Array.isArray(loop)) {
+      const body = Object.fromEntries(
+        Object.entries(loop).filter(([k]) => STEP_BODY_KEYS.has(k)),
+      );
+      validateStep(body, `${ctx}.${loopKey}`, r);
+    }
+  } else if (!step.action || typeof step.action !== 'object') {
+    err(r, `${ctx}: missing "action" object`);
+  }
+
+  if (!step.action || typeof step.action !== 'object' || loopKey) {
+    validateStepChecks(step, ctx, r);
     return;
   }
 
-  const action = step.action as Record<string, unknown>;
+  // A loop goes on the step, with the action inside it
+  for (const k of ['forEach', 'for', 'repeat']) {
+    if ((step.action as Record<string, unknown>)[k] !== undefined) {
+      err(
+        r,
+        `${ctx}.action: "${k}" can't go on an action — put it on the step, with the action inside: { "${k}": { ..., "action": { ... } } }`,
+      );
+    }
+  }
+  const action = Object.fromEntries(
+    Object.entries(step.action as Record<string, unknown>).filter(
+      ([k]) => !['forEach', 'for', 'repeat'].includes(k),
+    ),
+  );
   if (action.type === 'httpRequest') {
     checkUnknownKeys(action, VALID_ACTION_KEYS.httpRequest, `${ctx}.action`, r);
     if (
@@ -368,15 +400,6 @@ export function validateStep(
     err(r, `${ctx}.action: missing "type"`);
   }
 
-  // Validate loop modifiers on the step itself.
-  validateLoopModifiers(step, ctx, r);
-  validateLoopSiblingConflicts(step, ctx, r);
-
-  // Validate loop modifiers on the action (action-level loops).
-  if (action.type !== 'parallel' && action.type !== 'ui') {
-    validateLoopModifiers(action, `${ctx}.action`, r);
-  }
-
   if (action.type === 'parallel') {
     if (step.extract !== undefined) {
       warn(
@@ -400,6 +423,15 @@ export function validateStep(
     }
   }
 
+  validateStepChecks(step, ctx, r);
+}
+
+/** A step's extract and assertion blocks */
+function validateStepChecks(
+  step: Record<string, unknown>,
+  ctx: string,
+  r: ValidationResult,
+): void {
   if (step.extract !== undefined) {
     validateExtractRules(step.extract, ctx, r);
   }

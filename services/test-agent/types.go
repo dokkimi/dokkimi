@@ -77,6 +77,10 @@ type TestStep struct {
 	ForEach       *ForEachLoop           `json:"forEach,omitempty"`
 	For           *ForLoop               `json:"for,omitempty"`
 	Repeat        *RepeatLoop            `json:"repeat,omitempty"`
+
+	// outcomeChecked: a check after the step's loop reads whether its query
+	// failed, so a failed query doesn't fail the iteration
+	outcomeChecked bool
 }
 
 // LoopAssertions holds the "assertions" array inside a loop body.
@@ -276,9 +280,6 @@ type StepAction struct {
 	Target      string                 `json:"target,omitempty"`      // ui only (service name)
 	Steps       []UISubStep            `json:"steps,omitempty"`       // ui only
 	Actions     []StepAction           `json:"actions,omitempty"`     // parallel only — sub-actions to run concurrently
-	ForEach     *ForEachLoop           `json:"forEach,omitempty"`
-	For         *ForLoop               `json:"for,omitempty"`
-	Repeat      *RepeatLoop            `json:"repeat,omitempty"`
 }
 
 // StepExecution represents the execution of a single step with timing information

@@ -494,7 +494,7 @@ func TestTestExecutor_StopOnFailureFalseContinuesAndFails(t *testing.T) {
 			{Action: StepAction{Type: "wait", DurationMs: 1}},
 		}}, 1},
 		{"in a loop", TestDefinition{Name: "t", Steps: []TestStep{
-			{StopOnFailure: &no, Repeat: &RepeatLoop{Count: 2, As: "i", Assertions: LoopAssertions{Blocks: failing}}, Action: StepAction{Type: "wait", DurationMs: 1}},
+			{StopOnFailure: &no, Repeat: &RepeatLoop{Count: 2, As: "i", Action: &StepAction{Type: "wait", DurationMs: 1}, Assertions: LoopAssertions{Blocks: failing}}},
 			{Action: StepAction{Type: "wait", DurationMs: 1}},
 		}}, 2},
 	} {
@@ -576,8 +576,9 @@ func TestQueryFailure(t *testing.T) {
 func TestTestExecutor_UntilFailsWhenTheLastIterationFailed(t *testing.T) {
 	executor := NewTestExecutor("http://127.0.0.1:1", time.Second, nil, nil)
 	step := TestStep{
-		Action: StepAction{Type: "httpRequest", Method: "GET", URL: "svc/x"},
-		Repeat: &RepeatLoop{Count: 2, As: "i", Until: []Assertion{{Path: "$.response.status", Operator: "eq", Value: float64(200)}}},
+		Repeat: &RepeatLoop{Count: 2, As: "i",
+			Action: &StepAction{Type: "httpRequest", Method: "GET", URL: "svc/x"},
+			Until:  []Assertion{{Path: "$.response.status", Operator: "eq", Value: float64(200)}}},
 	}
 	if _, err := executor.executeStepAt(context.Background(), flatStep{step: step}); err == nil {
 		t.Error("want an error: no iteration got a response")
@@ -588,7 +589,7 @@ func TestTestExecutor_LoopStoppedByTheDeadlineHasAnEndTime(t *testing.T) {
 	executor := NewTestExecutor("http://unused", time.Second, nil, nil)
 	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
 	defer cancel()
-	step := TestStep{Action: StepAction{Type: "wait", DurationMs: 1}, Repeat: &RepeatLoop{Count: 2, As: "i", DelayMs: 5000}}
+	step := TestStep{Repeat: &RepeatLoop{Count: 2, As: "i", DelayMs: 5000, Action: &StepAction{Type: "wait", DurationMs: 1}}}
 	exec, err := executor.executeStepAt(ctx, flatStep{step: step})
 	if !errors.Is(err, context.DeadlineExceeded) || exec.EndTime == "" {
 		t.Errorf("got %v with end time %q, want the deadline and an end time", err, exec.EndTime)

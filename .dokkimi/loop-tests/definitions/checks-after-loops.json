@@ -1,0 +1,145 @@
+{
+  "name": "checks-after-loops",
+  "description": "A step loop with only its action inside: the extract and assertions next to the loop run once, after it, against the last response",
+  "items": [
+    {
+      "$ref": "../shared/api-service.json"
+    },
+    {
+      "$ref": "../shared/postgres-db.json",
+      "initFilePath": "../init-files/schema.sql"
+    },
+    {
+      "$ref": "../../demo-oauth-flow/shared/mock-oauth-token.json"
+    },
+    {
+      "$ref": "../../demo-oauth-flow/shared/mock-oauth-userinfo.json"
+    }
+  ],
+  "tests": [
+    {
+      "name": "for: seed posts via DB then check the last response once",
+      "steps": [
+        {
+          "name": "Insert 3 posts via action loop",
+          "for": {
+            "as": "i",
+            "from": 1,
+            "to": 3,
+            "action": {
+              "type": "dbQuery",
+              "database": "postgres-db",
+              "query": "INSERT INTO posts (title, content, published, author_id) VALUES ('Action Post {{i}}', 'Content {{i}}', true, 'a1b2c3d4-0000-0000-0000-000000000001') RETURNING id"
+            }
+          },
+          "assertions": [
+            {
+              "assertions": [
+                {
+                  "path": "$.response.success",
+                  "operator": "eq",
+                  "value": true
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Verify posts were created",
+          "action": {
+            "type": "dbQuery",
+            "database": "postgres-db",
+            "query": "SELECT COUNT(*)::int as count FROM posts WHERE title LIKE 'Action Post%'"
+          },
+          "assertions": [
+            {
+              "assertions": [
+                {
+                  "path": "$.response.data[0].count",
+                  "operator": "eq",
+                  "value": 3
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "forEach: fetch posts by ID then check the last response once",
+      "steps": [
+        {
+          "name": "Get published post IDs from DB",
+          "action": {
+            "type": "dbQuery",
+            "database": "postgres-db",
+            "query": "SELECT id FROM posts WHERE published = true LIMIT 2"
+          },
+          "extract": {
+            "postIds": "$.response.data"
+          }
+        },
+        {
+          "name": "Fetch each post via API",
+          "forEach": {
+            "items": "{{postIds}}",
+            "as": "postEntry",
+            "delayMs": 50,
+            "action": {
+              "type": "httpRequest",
+              "method": "GET",
+              "url": "api-service/api/posts/{{postEntry.id}}"
+            }
+          },
+          "assertions": [
+            {
+              "assertions": [
+                {
+                  "path": "$.response.status",
+                  "operator": "eq",
+                  "value": 200
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "repeat with until: poll health, then check once",
+      "steps": [
+        {
+          "name": "Poll health until 200",
+          "repeat": {
+            "as": "poll",
+            "delayMs": 100,
+            "count": 5,
+            "until": [
+              {
+                "path": "$.response.status",
+                "operator": "eq",
+                "value": 200
+              }
+            ],
+            "action": {
+              "type": "httpRequest",
+              "method": "GET",
+              "url": "api-service/health"
+            }
+          },
+          "assertions": [
+            {
+              "assertions": [
+                {
+                  "path": "$.response.status",
+                  "operator": "eq",
+                  "value": 200
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -66,3 +66,40 @@ func TestBlockLoop_InnerVariableShadowsOuter(t *testing.T) {
 		t.Errorf("x after the loops is %v, want before", v)
 	}
 }
+
+// A named assertion loop sets its result afterwards, as other loops do.
+// Before, its name was removed when it ended
+func TestBlockLoop_NamedLoopSetsItsResult(t *testing.T) {
+	now := time.Now()
+	varCtx := NewVariableContext()
+	sv := NewStepValidator(NewStepLogBuffer(), varCtx)
+	step := TestStep{
+		Action: StepAction{Type: "wait"},
+		Assertions: []AssertionBlock{
+			{ForEach: &ForEachLoop{Items: []interface{}{"a", "b", "c"}, As: "x", Name: "letters",
+				Assertions: LoopAssertions{Flat: []Assertion{{Path: "$.variables.x", Operator: "exists"}}}}},
+			{Repeat: &RepeatLoop{Count: 3, As: "n", Name: "tries",
+				Until:      []Assertion{{Path: "$.variables.n", Operator: "eq", Value: float64(5)}},
+				Assertions: LoopAssertions{Flat: []Assertion{{Path: "$.variables.n", Operator: "exists"}}}}},
+			{Assertions: []Assertion{
+				{Path: "$.variables.letters.iterations", Operator: "eq", Value: float64(3)},
+				{Path: "$.variables.letters.completed", Operator: "eq", Value: true},
+				{Path: "$.variables.tries.iterations", Operator: "eq", Value: float64(3)},
+				{Path: "$.variables.tries.completed", Operator: "eq", Value: false},
+			}},
+		},
+	}
+	exec := StepExecution{
+		StartTime: now.Add(-200 * time.Millisecond).Format(time.RFC3339Nano),
+		EndTime:   now.Add(200 * time.Millisecond).Format(time.RFC3339Nano),
+	}
+	results, passed := sv.validateStep(step, step.Action, exec, nil)
+	for _, r := range results {
+		if !r.Passed {
+			t.Errorf("path=%v expected=%v actual=%v err=%s", r.Path, r.Expected, r.Actual, r.Error)
+		}
+	}
+	if !passed {
+		t.Error("want the step to pass")
+	}
+}

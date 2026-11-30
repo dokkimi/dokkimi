@@ -16,11 +16,27 @@
         {
           "name": "POST iteration {{i}} (step=2, expect 0,2,4,6,8)",
           "for": {
+            "as": "i",
+            "name": "stepTwoLoop",
             "from": 0,
             "to": 8,
             "step": 2,
-            "as": "i",
-            "name": "stepTwoLoop",
+            "action": {
+              "type": "httpRequest",
+              "method": "POST",
+              "url": "service-a/step-loop",
+              "headers": {
+                "Content-Type": "application/json"
+              },
+              "body": {
+                "response": {
+                  "value": {
+                    "index": "{{i}}",
+                    "type": "even"
+                  }
+                }
+              }
+            },
             "assertions": [
               {
                 "assertions": [
@@ -37,22 +53,6 @@
                 ]
               }
             ]
-          },
-          "action": {
-            "type": "httpRequest",
-            "method": "POST",
-            "url": "service-a/step-loop",
-            "headers": {
-              "Content-Type": "application/json"
-            },
-            "body": {
-              "response": {
-                "value": {
-                  "index": "{{i}}",
-                  "type": "even"
-                }
-              }
-            }
           }
         },
         {
@@ -92,11 +92,26 @@
         {
           "name": "POST iteration {{n}} (step=3, expect 1,4,7,10)",
           "for": {
+            "as": "n",
+            "name": "stepThreeLoop",
             "from": 1,
             "to": 10,
             "step": 3,
-            "as": "n",
-            "name": "stepThreeLoop",
+            "action": {
+              "type": "httpRequest",
+              "method": "POST",
+              "url": "service-a/step-three",
+              "headers": {
+                "Content-Type": "application/json"
+              },
+              "body": {
+                "response": {
+                  "value": {
+                    "iteration": "{{n}}"
+                  }
+                }
+              }
+            },
             "assertions": [
               {
                 "assertions": [
@@ -108,21 +123,6 @@
                 ]
               }
             ]
-          },
-          "action": {
-            "type": "httpRequest",
-            "method": "POST",
-            "url": "service-a/step-three",
-            "headers": {
-              "Content-Type": "application/json"
-            },
-            "body": {
-              "response": {
-                "value": {
-                  "iteration": "{{n}}"
-                }
-              }
-            }
           }
         },
         {
@@ -162,11 +162,26 @@
         {
           "name": "Descend from 10 to 0 by step=-2 (expect 10,8,6,4,2,0)",
           "for": {
+            "as": "d",
+            "name": "descendLoop",
             "from": 10,
             "to": 0,
             "step": -2,
-            "as": "d",
-            "name": "descendLoop",
+            "action": {
+              "type": "httpRequest",
+              "method": "POST",
+              "url": "service-a/descend",
+              "headers": {
+                "Content-Type": "application/json"
+              },
+              "body": {
+                "response": {
+                  "value": {
+                    "countdown": "{{d}}"
+                  }
+                }
+              }
+            },
             "assertions": [
               {
                 "assertions": [
@@ -178,21 +193,6 @@
                 ]
               }
             ]
-          },
-          "action": {
-            "type": "httpRequest",
-            "method": "POST",
-            "url": "service-a/descend",
-            "headers": {
-              "Content-Type": "application/json"
-            },
-            "body": {
-              "response": {
-                "value": {
-                  "countdown": "{{d}}"
-                }
-              }
-            }
           }
         },
         {
@@ -235,35 +235,35 @@
         {
           "name": "Poll service-a until response status is {{targetStatus}} (attempt {{attempt}})",
           "repeat": {
-            "count": 5,
             "as": "attempt",
             "name": "pollUntilReady",
             "delayMs": 100,
+            "count": 5,
             "until": [
               {
                 "path": "$.response.body.status",
                 "operator": "eq",
                 "value": "{{targetStatus}}"
               }
-            ]
-          },
-          "stopOnFailure": false,
-          "action": {
-            "type": "httpRequest",
-            "method": "POST",
-            "url": "service-a/poll-status",
-            "headers": {
-              "Content-Type": "application/json"
-            },
-            "body": {
-              "response": {
-                "value": {
-                  "status": "ready",
-                  "attempt": "{{attempt}}"
+            ],
+            "action": {
+              "type": "httpRequest",
+              "method": "POST",
+              "url": "service-a/poll-status",
+              "headers": {
+                "Content-Type": "application/json"
+              },
+              "body": {
+                "response": {
+                  "value": {
+                    "status": "ready",
+                    "attempt": "{{attempt}}"
+                  }
                 }
               }
             }
-          }
+          },
+          "stopOnFailure": false
         },
         {
           "name": "Verify the poll loop completed via until on first try",
@@ -310,35 +310,35 @@
         {
           "name": "Poll for impossible status {{impossibleStatus}} (attempt {{try}})",
           "repeat": {
-            "count": 3,
             "as": "try",
             "name": "exhaustedPoll",
             "delayMs": 50,
+            "count": 3,
             "until": [
               {
                 "path": "$.response.body.status",
                 "operator": "eq",
                 "value": "{{impossibleStatus}}"
               }
-            ]
-          },
-          "stopOnFailure": false,
-          "action": {
-            "type": "httpRequest",
-            "method": "POST",
-            "url": "service-a/poll-exhaust",
-            "headers": {
-              "Content-Type": "application/json"
-            },
-            "body": {
-              "response": {
-                "value": {
-                  "status": "pending",
-                  "attempt": "{{try}}"
+            ],
+            "action": {
+              "type": "httpRequest",
+              "method": "POST",
+              "url": "service-a/poll-exhaust",
+              "headers": {
+                "Content-Type": "application/json"
+              },
+              "body": {
+                "response": {
+                  "value": {
+                    "status": "pending",
+                    "attempt": "{{try}}"
+                  }
                 }
               }
             }
-          }
+          },
+          "stopOnFailure": false
         },
         {
           "name": "Verify the poll exhausted all 3 attempts without completing",

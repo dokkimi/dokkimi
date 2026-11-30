@@ -861,8 +861,8 @@ Tests are defined in the top-level `tests` array. Each test contains a flat arra
 | `description`                | string  | No       | —       | What the test verifies                                                                                                                              |
 | `stopOnFailure`              | boolean | No       | `true`  | Default for the test's steps: stop the test when a step's assertions fail. With `false`, the steps continue and the test still fails                |
 | `variables`                  | object  | No       | —       | Test-level variables as key-value pairs, available via `{{variableName}}`. Overrides definition-level variables with the same key. Supports `$ref`. |
-| `steps`                      | array   | Yes      | —       | Flat array of steps, executed sequentially. At least one. With a test-level loop, next to the loop, not inside it                                   |
-| `forEach` / `for` / `repeat` | object  | No       | —       | Run the test's `steps` once per iteration. `steps` stays next to the loop (see Loops)                                                               |
+| `steps`                      | array   | Yes      | —       | Flat array of steps, executed sequentially. At least one. With a test-level loop, inside the loop instead                                           |
+| `forEach` / `for` / `repeat` | object  | No       | —       | Run the test's steps once per iteration. The `steps` go inside the loop object (see Loops)                                                          |
 
 ### TestStep
 
@@ -874,7 +874,7 @@ Tests are defined in the top-level `tests` array. Each test contains a flat arra
 | `extract`                    | object  | No                        | —       | Extract variables from the root context: `{ "varName": "$.response.body.field" }`                         |
 | `assertions`                 | array   | No                        | —       | Assertion blocks to validate after action completes                                                       |
 | `stopOnFailure`              | boolean | No                        | `true`  | Stop the test when this step's assertions fail. With `false`, the next steps run and the test still fails |
-| `forEach` / `for` / `repeat` | object  | No                        | —       | Repeat the step. Its `action`, `extract` and `assertions` go inside the loop object (see Loops)           |
+| `forEach` / `for` / `repeat` | object  | No                        | —       | Repeat the step. Its `action` goes inside the loop object, with what runs every iteration (see Loops)     |
 
 ### Step Actions
 
@@ -1323,7 +1323,7 @@ Supported JSONPath syntax:
 
 ### Loops
 
-Loop modifiers let you repeat tests, steps, or actions over data. Three types are available: `forEach` (iterate an array), `for` (numeric range), and `repeat` (fixed count with optional early exit).
+Loops repeat tests, steps, assertions or UI sub-steps over data. Three types are available: `forEach` (iterate an array), `for` (numeric range), and `repeat` (fixed count with optional early exit).
 
 #### forEach
 
@@ -1441,36 +1441,46 @@ All three loop types set variables via the `as` field. When the optional `name` 
 
 #### Loop levels
 
-Loops can be applied at five levels:
+A loop holds what it repeats: its settings and, next to them inside the loop object, what runs on every iteration. What is next to the loop, outside it, runs once after it.
 
-**Test-level** — add `forEach`, `for`, or `repeat` to a test definition. All steps repeat per iteration:
+| Loop on             | Inside the loop, every iteration                                 | Next to the loop, once after |
+| ------------------- | ---------------------------------------------------------------- | ---------------------------- |
+| A test              | `steps`                                                          | Nothing                      |
+| A step              | `action`, `assertions` (blocks), `extract`, or a loop of its own | `assertions`, `extract`      |
+| An assertion block  | `match`, `assertions`, `extract`, or a loop of its own           | `assertions`                 |
+| A UI sub-step group | `steps` (sub-steps)                                              | Nothing                      |
+
+**Test-level** — all steps repeat per iteration:
 
 ```json
 {
   "name": "Verify order {{order.id}}",
-  "forEach": { "items": "{{orders}}", "as": "order" },
-  "steps": [
-    {
-      "name": "Check API",
-      "action": {
-        "type": "httpRequest",
-        "method": "GET",
-        "url": "api/orders/{{order.id}}"
+  "forEach": {
+    "items": "{{orders}}",
+    "as": "order",
+    "steps": [
+      {
+        "name": "Check API",
+        "action": {
+          "type": "httpRequest",
+          "method": "GET",
+          "url": "api/orders/{{order.id}}"
+        }
+      },
+      {
+        "name": "Check DB",
+        "action": {
+          "type": "dbQuery",
+          "database": "postgres-db",
+          "query": "SELECT * FROM orders WHERE id = '{{order.id}}'"
+        }
       }
-    },
-    {
-      "name": "Check DB",
-      "action": {
-        "type": "dbQuery",
-        "database": "postgres-db",
-        "query": "SELECT * FROM orders WHERE id = '{{order.id}}'"
-      }
-    }
-  ]
+    ]
+  }
 }
 ```
 
-**Step-level** — add a loop modifier to a step, with the action, extract, and assertions inside the loop object. They all repeat per iteration. Assertions and extract next to the loop are rejected:
+**Step-level** — the action goes inside the loop, with the extract and assertions to run on every iteration:
 
 ```json
 {
@@ -1485,23 +1495,48 @@ Loops can be applied at five levels:
 }
 ```
 
-**Action-level** — add a loop modifier inside the action object. Only the action repeats; extract and assertions run once on the last response:
+To repeat only the action, leave the extract and assertions next to the loop. They run once after it, against the last response and everything the loop sent. A loop can't go on an action:
 
 ```json
 {
   "name": "Seed 5 users",
-  "action": {
-    "type": "httpRequest",
-    "method": "POST",
-    "url": "api-gateway/api/users",
-    "body": { "name": "user-{{i}}" },
-    "for": { "from": 1, "to": 5, "as": "i" }
+  "for": {
+    "from": 1,
+    "to": 5,
+    "as": "i",
+    "action": {
+      "type": "httpRequest",
+      "method": "POST",
+      "url": "api-gateway/api/users",
+      "body": { "name": "user-{{i}}" }
+    }
   },
   "extract": { "lastUserId": "$.response.body.id" }
 }
 ```
 
-**Assertion-block level** — add `forEach`, `for` or `repeat` to an assertion block, with the assertions inside the loop object. They run once per iteration. Read the loop variable through `$.variables.<as>` (a `{{var}}` can't be a `path`):
+A loop inside a step's loop has its own action; a loop holds an action or a loop, not both:
+
+```json
+{
+  "name": "Check each user's roles",
+  "forEach": {
+    "items": "{{users}}",
+    "as": "user",
+    "forEach": {
+      "items": "{{roles}}",
+      "as": "role",
+      "action": {
+        "type": "httpRequest",
+        "method": "GET",
+        "url": "api/users/{{user.id}}/roles/{{role}}"
+      }
+    }
+  }
+}
+```
+
+**Assertion-block level** — add `forEach`, `for` or `repeat` to an assertion block, with the assertions inside the loop object. They run once per iteration. Read the loop variable through `$.variables.<as>` (a `{{var}}` can't be a `path`). To loop inside the loop, put another loop on its body; its `assertions` hold assertions, not blocks:
 
 ```json
 {
@@ -1520,16 +1555,19 @@ Loops can be applied at five levels:
 }
 ```
 
-**UI sub-step group** — inside a UI action's `steps` array, add an object with a loop modifier and nested `steps`:
+**UI sub-step group** — inside a UI action's `steps` array, an object with a loop whose `steps` are the sub-steps to repeat:
 
 ```json
 {
-  "forEach": { "items": ["bad@", "", "no-dot"], "as": "email" },
-  "steps": [
-    { "type": { "selector": "#email", "text": "{{email}}" } },
-    { "click": "#submit" },
-    { "waitFor": "[data-testid='error']" }
-  ]
+  "forEach": {
+    "items": ["bad@", "", "no-dot"],
+    "as": "email",
+    "steps": [
+      { "type": { "selector": "#email", "text": "{{email}}" } },
+      { "click": "#submit" },
+      { "waitFor": "[data-testid='error']" }
+    ]
+  }
 }
 ```
 

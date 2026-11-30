@@ -108,9 +108,14 @@
           {
             "name": "Fetch same post 2 times to verify consistency",
             "for": {
+              "as": "attempt",
               "from": 1,
               "to": 2,
-              "as": "attempt",
+              "action": {
+                "type": "httpRequest",
+                "method": "GET",
+                "url": "api-service/api/posts/{{postId}}"
+              },
               "assertions": [
                 {
                   "assertions": [
@@ -122,11 +127,6 @@
                   ]
                 }
               ]
-            },
-            "action": {
-              "type": "httpRequest",
-              "method": "GET",
-              "url": "api-service/api/posts/{{postId}}"
             }
           }
         ]
@@ -149,9 +149,22 @@
         {
           "name": "Create post {{i}}",
           "for": {
+            "as": "i",
             "from": 1,
             "to": 3,
-            "as": "i",
+            "action": {
+              "type": "httpRequest",
+              "method": "POST",
+              "url": "api-service/api/profile/posts",
+              "headers": {
+                "Authorization": "Bearer {{sessionToken}}",
+                "Content-Type": "application/json"
+              },
+              "body": {
+                "title": "Combined Post {{i}}",
+                "content": "Content {{i}}"
+              }
+            },
             "extract": {
               "lastPostTitle": "$.response.body.post.title"
             },
@@ -166,19 +179,6 @@
                 ]
               }
             ]
-          },
-          "action": {
-            "type": "httpRequest",
-            "method": "POST",
-            "url": "api-service/api/profile/posts",
-            "headers": {
-              "Authorization": "Bearer {{sessionToken}}",
-              "Content-Type": "application/json"
-            },
-            "body": {
-              "title": "Combined Post {{i}}",
-              "content": "Content {{i}}"
-            }
           }
         },
         {
@@ -211,17 +211,17 @@
       ]
     },
     {
-      "name": "Action-level forEach on dbQuery",
+      "name": "forEach on dbQuery, checked once after",
       "steps": [
         {
           "name": "Insert multiple posts via action loop",
-          "action": {
-            "type": "dbQuery",
-            "database": "postgres-db",
-            "query": "INSERT INTO posts (title, content, published, author_id) VALUES ('{{tag}} Post', 'Tagged content', true, 'a1b2c3d4-0000-0000-0000-000000000001') RETURNING id",
-            "forEach": {
-              "items": ["urgent", "review", "backlog"],
-              "as": "tag"
+          "forEach": {
+            "items": ["urgent", "review", "backlog"],
+            "as": "tag",
+            "action": {
+              "type": "dbQuery",
+              "database": "postgres-db",
+              "query": "INSERT INTO posts (title, content, published, author_id) VALUES ('{{tag}} Post', 'Tagged content', true, 'a1b2c3d4-0000-0000-0000-000000000001') RETURNING id"
             }
           },
           "assertions": [
@@ -307,10 +307,15 @@
         {
           "name": "Run for loop with from == to",
           "for": {
-            "from": 42,
-            "to": 42,
             "as": "val",
             "name": "singleLoop",
+            "from": 42,
+            "to": 42,
+            "action": {
+              "type": "httpRequest",
+              "method": "GET",
+              "url": "api-service/health"
+            },
             "assertions": [
               {
                 "assertions": [
@@ -327,11 +332,6 @@
                 ]
               }
             ]
-          },
-          "action": {
-            "type": "httpRequest",
-            "method": "GET",
-            "url": "api-service/health"
           }
         },
         {
@@ -360,11 +360,16 @@
         {
           "name": "Count down from 3 to 1",
           "for": {
+            "as": "countdown",
+            "name": "countdownLoop",
             "from": 3,
             "to": 1,
             "step": -1,
-            "as": "countdown",
-            "name": "countdownLoop",
+            "action": {
+              "type": "httpRequest",
+              "method": "GET",
+              "url": "api-service/health"
+            },
             "assertions": [
               {
                 "assertions": [
@@ -376,11 +381,6 @@
                 ]
               }
             ]
-          },
-          "action": {
-            "type": "httpRequest",
-            "method": "GET",
-            "url": "api-service/health"
           }
         },
         {

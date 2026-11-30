@@ -8,7 +8,8 @@ import CodeBlock from '../../components/CodeBlock.astro';
   <p class="subtitle">Iterate over data, repeat numeric ranges, and poll until conditions are met.</p>
 
   <h2>Loop modifiers</h2>
-  <p>Dokkimi provides three loop types: <code>forEach</code> iterates over arrays, <code>for</code> counts through numeric ranges, and <code>repeat</code> runs a fixed number of times with optional early exit. Each can be added at the test, step, action, assertion-block, or UI sub-step level.</p>
+  <p>Dokkimi provides three loop types: <code>forEach</code> iterates over arrays, <code>for</code> counts through numeric ranges, and <code>repeat</code> runs a fixed number of times with optional early exit. Each can be added to a test, a step, an assertion block, or a group of UI sub-steps.</p>
+  <p>A loop holds what it repeats: its settings (<code>items</code>, <code>as</code> and so on) and, next to them, the steps, action or assertions to run on every iteration. What is next to the loop, outside it, runs once after it.</p>
 
   <h2>forEach</h2>
   <p>Iterate over an array of items. Each iteration binds the current item to a variable you specify with <code>as</code>.</p>
@@ -206,52 +207,71 @@ import CodeBlock from '../../components/CodeBlock.astro';
 }`} lang="json" />
 
   <h2>Where loops can be used</h2>
-  <p>Loops can be applied at multiple levels of a test definition:</p>
+  <p>Inside the loop goes what each iteration runs. Next to it goes what runs once, after the loop:</p>
 
   <table>
     <thead>
-      <tr><th>Level</th><th>Where</th><th>Effect</th></tr>
+      <tr><th>Loop on</th><th>Inside the loop, every iteration</th><th>Next to the loop, once after</th></tr>
     </thead>
     <tbody>
-      <tr><td>Test-level</td><td><code>forEach</code>/<code>for</code>/<code>repeat</code> on a test</td><td>All steps repeat per iteration</td></tr>
-      <tr><td>Step-level</td><td><code>forEach</code>/<code>for</code>/<code>repeat</code> on a step</td><td>Action + extract + assertions repeat per iteration</td></tr>
-      <tr><td>Action-level</td><td><code>forEach</code>/<code>for</code>/<code>repeat</code> inside an action</td><td>Only the action repeats; extract + assertions run once after</td></tr>
-      <tr><td>Assertion-block</td><td><code>forEach</code>, <code>for</code> or <code>repeat</code> on an assertion block</td><td>Assertions nested inside the loop body run once per item</td></tr>
-      <tr><td>UI sub-step group</td><td><code>forEach</code>/<code>for</code>/<code>repeat</code> with nested <code>steps</code> inside a UI action</td><td>Sub-steps repeat per iteration</td></tr>
+      <tr><td>A test</td><td><code>steps</code></td><td>Nothing</td></tr>
+      <tr><td>A step</td><td><code>action</code>, <code>assertions</code> (blocks), <code>extract</code>, or a loop of its own</td><td><code>assertions</code>, <code>extract</code></td></tr>
+      <tr><td>An assertion block</td><td><code>match</code>, <code>assertions</code>, <code>extract</code>, or a loop of its own</td><td><code>assertions</code></td></tr>
+      <tr><td>A UI sub-step group</td><td><code>steps</code> (sub-steps)</td><td>Nothing</td></tr>
     </tbody>
   </table>
 
   <h3>Test-level loop</h3>
-  <p>Put <code>steps</code> next to the loop, not inside it.</p>
+  <p>All of the test's steps run once per iteration:</p>
   <CodeBlock code={`{
   "name": "Verify order {{order.id}}",
   "forEach": {
     "items": "{{orders}}",
-    "as": "order"
-  },
-  "steps": [
-    { "name": "Check status", "action": { "..." : "..." } },
-    { "name": "Verify in DB", "action": { "..." : "..." } }
-  ]
+    "as": "order",
+    "steps": [
+      { "name": "Check status", "action": { "..." : "..." } },
+      { "name": "Verify in DB", "action": { "..." : "..." } }
+    ]
+  }
 }`} lang="json" />
 
-  <h3>Action-level loop</h3>
+  <h3>Step-level loop</h3>
+  <p>The action, and the assertions and extract inside the loop, run on every iteration. The assertions and extract next to the loop run once after it, against the last response and everything the loop sent. To repeat only the action, leave the checks next to the loop:</p>
   <CodeBlock code={`{
   "name": "Seed users",
-  "action": {
-    "type": "httpRequest",
-    "method": "POST",
-    "url": "api-gateway/api/users",
-    "body": { "name": "user-{{i}}" },
-    "for": { "from": 1, "to": 5, "as": "i" }
+  "for": {
+    "from": 1, "to": 5, "as": "i",
+    "action": {
+      "type": "httpRequest",
+      "method": "POST",
+      "url": "api-gateway/api/users",
+      "body": { "name": "user-{{i}}" }
+    }
   },
   "extract": {
     "lastUserId": "$.response.body.id"
   }
 }`} lang="json" />
+  <p>A loop inside a step's loop has its own action. A loop holds an action or a loop, not both:</p>
+  <CodeBlock code={`{
+  "name": "Check each user's roles",
+  "forEach": {
+    "items": "{{users}}",
+    "as": "user",
+    "forEach": {
+      "items": "{{roles}}",
+      "as": "role",
+      "action": {
+        "type": "httpRequest",
+        "method": "GET",
+        "url": "api/users/{{user.id}}/roles/{{role}}"
+      }
+    }
+  }
+}`} lang="json" />
 
   <h3>Assertion-block loop</h3>
-  <p>When a <code>forEach</code> is used inside an assertion block, the assertions are nested inside the loop object:</p>
+  <p>The assertions inside the loop run once per item. To loop inside the loop, put another loop on its body:</p>
   <CodeBlock code={`{
   "assertions": [
     {
@@ -271,13 +291,13 @@ import CodeBlock from '../../components/CodeBlock.astro';
   <CodeBlock code={`{
   "forEach": {
     "items": ["bad@", "", "missing-dot"],
-    "as": "email"
-  },
-  "steps": [
-    { "type": { "selector": "#email", "text": "{{email}}" } },
-    { "click": "#submit" },
-    { "waitFor": "[data-testid='error']" }
-  ]
+    "as": "email",
+    "steps": [
+      { "type": { "selector": "#email", "text": "{{email}}" } },
+      { "click": "#submit" },
+      { "waitFor": "[data-testid='error']" }
+    ]
+  }
 }`} lang="json" />
 
   <h2>Extract transform</h2>

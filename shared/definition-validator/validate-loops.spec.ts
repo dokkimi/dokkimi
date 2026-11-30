@@ -1,8 +1,5 @@
-import {
-  validateLoopModifiers,
-  validateLoopBody,
-  validateLoopSiblingConflicts,
-} from './validate-loops';
+import { validateStep } from './validate-tests';
+import { validateLoopModifiers, validateLoopBody } from './validate-loops';
 import { makeResult } from './test-helpers';
 
 describe('validateLoopModifiers', () => {
@@ -425,10 +422,13 @@ describe('validateLoopBody', () => {
     expect(r.errors).toHaveLength(0);
   });
 
-  it('step-level: allows match in body', () => {
+  // A step's match is in its assertion blocks, as without a loop
+  it('step-level: rejects match in body', () => {
     const r = makeResult();
     validateLoopBody({ match: {} }, 'ctx', r, 'step');
-    expect(r.errors).toHaveLength(0);
+    expect(r.errors).toEqual([
+      'ctx: "match" is not allowed in a step-level loop body',
+    ]);
   });
 
   it('step-level: rejects steps in body', () => {
@@ -513,7 +513,8 @@ describe('validateLoopBody', () => {
     expect(r.errors).toHaveLength(0);
   });
 
-  it('step-level: nested for rejects action in nested body', () => {
+  // A loop in a step's loop is a step loop, validated with the step
+  it('step-level: accepts a nested loop with an action', () => {
     const r = makeResult();
     validateLoopBody(
       { for: { from: 0, to: 5, as: 'i', action: {} } },
@@ -521,13 +522,7 @@ describe('validateLoopBody', () => {
       r,
       'step',
     );
-    expect(
-      r.errors.some((e) =>
-        e.includes(
-          '"action" is not allowed in a assertion-block-level loop body',
-        ),
-      ),
-    ).toBe(true);
+    expect(r.errors).toEqual([]);
   });
 
   it('assertion-block-level: accepts a nested loop', () => {
@@ -640,94 +635,87 @@ describe('validateLoopModifiers with level option', () => {
 });
 
 // ---------------------------------------------------------------------------
-// Step-level loop + sibling conflicts
+// Step-level loops: the action goes inside, checks next to it run once after
 // ---------------------------------------------------------------------------
 
-describe('validateLoopSiblingConflicts', () => {
-  it('errors when step has assertions as sibling of forEach', () => {
+describe('step loop', () => {
+  const get = { type: 'httpRequest', method: 'GET', url: 'svc/x' };
+  const ok = [
+    { assertions: [{ path: '$.response.status', operator: 'eq', value: 200 }] },
+  ];
+  function validate(step: Record<string, unknown>): string[] {
     const r = makeResult();
-    validateLoopSiblingConflicts(
-      {
-        forEach: { items: [], as: 'x' },
-        assertions: [
-          {
-            assertions: [
-              { path: '$.response.status', operator: 'eq', value: 200 },
-            ],
-          },
-        ],
-      },
-      'ctx',
-      r,
-    );
-    expect(r.errors).toHaveLength(1);
-    expect(r.errors[0]).toContain('"assertions" must be inside "forEach" body');
+    validateStep(step, 'ctx', r);
+    return r.errors;
+  }
+
+  it('accepts the action and checks inside, and checks next to it', () => {
+    expect(
+      validate({
+        repeat: { count: 3, as: 'n', action: get, assertions: ok },
+        assertions: ok,
+        extract: { last: '$.response.body.id' },
+      }),
+    ).toEqual([]);
   });
 
-  it('errors when step has assertions as sibling of for', () => {
-    const r = makeResult();
-    validateLoopSiblingConflicts(
-      {
-        for: { from: 1, to: 3, as: 'i' },
-        assertions: [{ assertions: [] }],
-      },
-      'ctx',
-      r,
+  it('rejects an action next to the loop', () => {
+    expect(validate({ for: { from: 1, to: 2, as: 'i' }, action: get })).toEqual(
+      [
+        'ctx: put "action" inside "for", not next to it — what is next to a loop runs once after it',
+        'ctx.for: missing "action" object',
+      ],
     );
-    expect(r.errors).toHaveLength(1);
-    expect(r.errors[0]).toContain('"assertions" must be inside "for" body');
   });
 
-  it('errors when step has extract as sibling of for', () => {
-    const r = makeResult();
-    validateLoopSiblingConflicts(
-      {
-        for: { from: 1, to: 3, as: 'i', extract: { x: '$.response.body.x' } },
-        extract: { y: '$.response.body.y' },
-      },
-      'ctx',
-      r,
-    );
-    expect(r.errors).toHaveLength(1);
-    expect(r.errors[0]).toContain('"extract" must be inside "for" body');
-  });
-
-  it('no error when no loop modifier present', () => {
-    const r = makeResult();
-    validateLoopSiblingConflicts(
-      { assertions: [{ assertions: [] }], extract: { x: '$.y' } },
-      'ctx',
-      r,
-    );
-    expect(r.errors).toHaveLength(0);
-  });
-
-  it('no error when action is sibling of loop (step action used per iteration)', () => {
-    const r = makeResult();
-    validateLoopSiblingConflicts(
-      {
-        for: { from: 1, to: 3, as: 'i', assertions: [{ assertions: [] }] },
-        action: { type: 'httpRequest', method: 'GET', url: 'svc/health' },
-      },
-      'ctx',
-      r,
-    );
-    expect(r.errors).toHaveLength(0);
-  });
-
-  it('no error when assertions are inside the loop body', () => {
-    const r = makeResult();
-    validateLoopSiblingConflicts(
-      {
+  it('validates the body as a step', () => {
+    expect(
+      validate({
         forEach: {
-          items: [],
+          items: [1],
           as: 'x',
-          assertions: [{ assertions: [] }],
+          action: { type: 'wait' },
+          assertions: [{ path: '$.a', operator: 'exists' }],
         },
-      },
-      'ctx',
-      r,
-    );
-    expect(r.errors).toHaveLength(0);
+      }),
+    ).toEqual([
+      'ctx.forEach.action: wait requires positive integer "durationMs"',
+      'ctx.forEach.assertions[0]: unknown property "path"',
+      'ctx.forEach.assertions[0]: unknown property "operator"',
+      'ctx.forEach.assertions[0]: an assertion must be inside a block\'s "assertions" list: { assertions: [ { path, operator, value } ] }',
+    ]);
+  });
+
+  it('nests a step loop with its own action', () => {
+    expect(
+      validate({
+        forEach: {
+          items: ['a'],
+          as: 'x',
+          for: { from: 1, to: 2, as: 'i', action: get },
+          assertions: ok,
+        },
+      }),
+    ).toEqual([]);
+    expect(
+      validate({
+        forEach: {
+          items: ['a'],
+          as: 'x',
+          action: get,
+          for: { from: 1, to: 2, as: 'i', action: get },
+        },
+      }),
+    ).toEqual([
+      'ctx.forEach: put "action" inside "for", not next to it — what is next to a loop runs once after it',
+    ]);
+  });
+
+  it('rejects a loop on an action, showing the step form', () => {
+    expect(
+      validate({ action: { ...get, for: { from: 1, to: 2, as: 'i' } } }),
+    ).toEqual([
+      'ctx.action: "for" can\'t go on an action — put it on the step, with the action inside: { "for": { ..., "action": { ... } } }',
+    ]);
   });
 });

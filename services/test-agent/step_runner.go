@@ -11,14 +11,10 @@ import (
 
 // executeStepAt executes a single flat step, emitting STEP_STARTED/COMPLETED/FAILED logs.
 // When inline validation is configured, it also waits for quiescence, validates assertions,
-// and reports results after each step. Handles step-level loop modifiers.
+// and reports results after each step. Handles step-level loops.
 func (e *TestExecutor) executeStepAt(ctx context.Context, fs flatStep) (StepExecution, error) {
-	forEach := fs.step.ForEach
-	forLoop := fs.step.For
-	repeat := fs.step.Repeat
-	hasLoop := forEach != nil || forLoop != nil || repeat != nil
-
-	if !hasLoop {
+	body := stepBodyOf(fs.step)
+	if !body.hasLoop() {
 		return e.executeStepOnce(ctx, fs)
 	}
 
@@ -32,134 +28,196 @@ func (e *TestExecutor) executeStepAt(ctx context.Context, fs flatStep) (StepExec
 		StepIndex: si,
 		StartTime: time.Now().Format(time.RFC3339Nano),
 	}
-
-	plan, err := buildIterationPlan(forEach, forLoop, repeat, e.varCtx)
+	var failures []string // iterations and checks that failed without stopping the step
+	_, _, err := e.runStepLoop(ctx, fs, body, fs.loopLabel, false, false, &failures)
+	stepExec.EndTime = time.Now().Format(time.RFC3339Nano)
 	if err != nil {
-		stepExec.EndTime = time.Now().Format(time.RFC3339Nano)
 		return stepExec, err
 	}
-
-	// Extract the loop body's action, assertions, and extract (nested inside the loop struct)
-	var loopAction *StepAction
-	var loopAssertions []AssertionBlock
-	var loopExtract map[string]ExtractRule
-	if forEach != nil {
-		loopAction = forEach.Action
-		loopAssertions, loopExtract = stepLoopBody(forEach.Assertions, forEach.Match, forEach.Extract,
-			forEach.ForEach, forEach.For, forEach.Repeat)
-	} else if forLoop != nil {
-		loopAction = forLoop.Action
-		loopAssertions, loopExtract = stepLoopBody(forLoop.Assertions, forLoop.Match, forLoop.Extract,
-			forLoop.ForEach, forLoop.For, forLoop.Repeat)
-	} else if repeat != nil {
-		loopAction = repeat.Action
-		loopAssertions, loopExtract = stepLoopBody(repeat.Assertions, repeat.Match, repeat.Extract,
-			repeat.ForEach, repeat.For, repeat.Repeat)
+	if len(failures) > 0 {
+		e.continuedFailures = append(e.continuedFailures, failures...)
+		e.testExecutionLogger.LogEvent("STEP_FAILED",
+			fmt.Sprintf("%s loop completed, %d failed", label, len(failures)), &si, nil)
+		return stepExec, nil
 	}
+	e.testExecutionLogger.LogEvent("STEP_COMPLETED",
+		fmt.Sprintf("%s loop completed", label), &si, nil)
+	return stepExec, nil
+}
 
-	var failures []string // iterations that failed without stopping the loop
-	var lastErr error     // of the last iteration, if it failed while polling with until
-	result, loopErr := runLoop(ctx, plan, e.varCtx, func(iterIdx int, iter Iteration) (map[string]interface{}, error) {
+// stepBody is what a step, or the body of a loop on it, holds: an action, or
+// a loop, and the checks to run after it
+type stepBody struct {
+	action     *StepAction
+	assertions []AssertionBlock
+	extract    map[string]ExtractRule
+	forEach    *ForEachLoop
+	forLoop    *ForLoop
+	repeat     *RepeatLoop
+}
+
+func (b stepBody) hasLoop() bool {
+	return b.forEach != nil || b.forLoop != nil || b.repeat != nil
+}
+
+func stepBodyOf(step TestStep) stepBody {
+	b := stepBody{assertions: step.Assertions, extract: step.Extract,
+		forEach: step.ForEach, forLoop: step.For, repeat: step.Repeat}
+	if step.Action.Type != "" {
+		b.action = &step.Action
+	}
+	return b
+}
+
+// loopBodyOf is the body inside a step's loop
+func loopBodyOf(b stepBody) stepBody {
+	switch {
+	case b.forEach != nil:
+		l := b.forEach
+		return stepBody{l.Action, l.Assertions.Blocks, l.Extract, l.ForEach, l.For, l.Repeat}
+	case b.forLoop != nil:
+		l := b.forLoop
+		return stepBody{l.Action, l.Assertions.Blocks, l.Extract, l.ForEach, l.For, l.Repeat}
+	}
+	l := b.repeat
+	return stepBody{l.Action, l.Assertions.Blocks, l.Extract, l.ForEach, l.For, l.Repeat}
+}
+
+// runStepLoop runs the loop in b, then b's checks once after it, against the
+// last response and everything the loop sent. Its body holds an action, run
+// and checked on every iteration, or a loop of its own. keepLogs and
+// outcomeChecked say whether a check after an enclosing loop will read the
+// logs, or whether a query failed. Returns the last response and action.
+func (e *TestExecutor) runStepLoop(ctx context.Context, fs flatStep, b stepBody, labelPrefix string,
+	keepLogs, outcomeChecked bool, failures *[]string) (map[string]interface{}, StepAction, error) {
+	si := fs.globalIndex
+	loopStart := time.Now().Format(time.RFC3339Nano)
+	checksAfter := len(b.assertions) > 0 || len(b.extract) > 0
+	outerKeepsLogs := keepLogs
+	keepLogs = keepLogs || checksAfter
+	outcomeChecked = outcomeChecked || assertsOnQueryOutcome(TestStep{Assertions: b.assertions})
+
+	plan, err := buildIterationPlan(b.forEach, b.forLoop, b.repeat, e.varCtx)
+	if err != nil {
+		return nil, StepAction{}, err
+	}
+	inner := loopBodyOf(b)
+	hasUntil := b.repeat != nil && len(b.repeat.Until) > 0
+	stopOnFailure := fs.step.StopOnFailure == nil || *fs.step.StopOnFailure
+
+	var lastResp map[string]interface{}
+	var lastAction StepAction
+	var lastErr error // of the last iteration, if it failed while polling with until
+	_, loopErr := runLoop(ctx, plan, e.varCtx, func(iterIdx int, iter Iteration) (map[string]interface{}, error) {
 		iter.SetupFn()
 		iterFS := fs
-		iterFS.loopLabel = fs.loopLabel + iter.Label
-
+		iterFS.loopLabel = labelPrefix + iter.Label
 		log.Printf("Step loop iteration %d: %s", iterIdx, iterFS.label())
 
-		// Build a step using the loop body's action
-		iterStep := iterFS.step
-		if loopAction != nil {
-			iterStep.Action = *loopAction
+		if inner.hasLoop() {
+			resp, action, err := e.runStepLoop(ctx, iterFS, inner, iterFS.loopLabel, keepLogs, outcomeChecked, failures)
+			lastAction = action
+			if err != nil {
+				return nil, err
+			}
+			lastResp = resp
+			return resp, nil
 		}
-		iterStep.Assertions = loopAssertions
-		iterStep.Extract = loopExtract
 
+		if inner.action == nil {
+			return nil, fmt.Errorf("%s: a step's loop needs an action or a loop inside it", iterFS.label())
+		}
+		iterStep := TestStep{
+			Name:           fs.step.Name,
+			StopOnFailure:  fs.step.StopOnFailure,
+			Action:         *inner.action,
+			Assertions:     inner.assertions,
+			Extract:        inner.extract,
+			outcomeChecked: outcomeChecked,
+		}
+		lastAction = iterStep.Action
 		iterStart := time.Now().Format(time.RFC3339Nano)
 		resp, err := e.executeStep(ctx, iterStep, si)
 		iterEnd := time.Now().Format(time.RFC3339Nano)
-
 		if err != nil {
-			hasUntil := repeat != nil && len(repeat.Until) > 0
-			stopOnFailure := iterStep.StopOnFailure == nil || *iterStep.StopOnFailure
 			if !stopOnFailure || hasUntil {
-				message := fmt.Sprintf("%s failed at iteration %d (continuing): %v", label, iterIdx, err)
+				message := fmt.Sprintf("%s failed at iteration %d (continuing): %v", iterFS.label(), iterIdx, err)
 				e.testExecutionLogger.LogEvent("STEP_WARNING", message, &si, nil)
 				if !stopOnFailure {
-					failures = append(failures, message)
+					*failures = append(*failures, message)
 				} else {
 					lastErr = err
 				}
 				return nil, nil
 			}
-			stepExec.EndTime = iterEnd
 			e.testExecutionLogger.LogEvent("STEP_FAILED",
-				fmt.Sprintf("%s failed at iteration %d: %v", label, iterIdx, err), &si, nil)
+				fmt.Sprintf("%s failed at iteration %d: %v", iterFS.label(), iterIdx, err), &si, nil)
 			return nil, err
 		}
-
 		lastErr = nil
-		iterExec := StepExecution{
-			StepIndex: si,
-			StartTime: iterStart,
-			EndTime:   iterEnd,
-		}
-
-		if e.stepValidator == nil && resp != nil && len(iterStep.Extract) > 0 {
-			if extractErr := e.varCtx.Extract(iterStep.Extract, resp); extractErr != nil {
-				stepExec.EndTime = iterEnd
-				return nil, fmt.Errorf("variable extraction failed: %w", extractErr)
-			}
-		}
-
-		if e.stepValidator != nil {
-			e.stepValidator.RecordStepTime(iterStep, iterExec)
-		}
-
-		if e.stepValidator != nil && (len(iterStep.Assertions) > 0 || len(iterStep.Extract) > 0) {
-			results, passed := e.stepValidator.ValidateStepWithRetry(iterStep, iterExec, resp, false)
-			if e.validationReporter != nil {
-				e.validationReporter.ReportStepResultsAsync(e.instanceID, si, results, passed)
-			}
-			if !passed {
-				summary := FormatStepResult(si, iterFS.label(), results, passed)
-				stopOnFailure := iterStep.StopOnFailure == nil || *iterStep.StopOnFailure
-				if stopOnFailure {
-					e.testExecutionLogger.LogEvent("STEP_FAILED", summary, &si, nil)
-					stepExec.EndTime = iterEnd
-					return nil, fmt.Errorf("assertion validation failed: %s", summary)
-				}
-				message := fmt.Sprintf("%s (stopOnFailure=false, continuing)", summary)
-				e.testExecutionLogger.LogEvent("STEP_WARNING", message, &si, nil)
-				failures = append(failures, message)
-			}
-		}
-
-		return resp, nil
+		lastResp = resp
+		iterExec := StepExecution{StepIndex: si, StartTime: iterStart, EndTime: iterEnd}
+		return resp, e.checkStep(iterStep, iterExec, resp, iterFS.label(), keepLogs, failures)
 	})
-
 	if loopErr != nil {
-		if stepExec.EndTime == "" { // the loop ended between iterations
-			stepExec.EndTime = time.Now().Format(time.RFC3339Nano)
-		}
-		return stepExec, loopErr
+		return nil, lastAction, loopErr
 	}
-
-	stepExec.EndTime = time.Now().Format(time.RFC3339Nano)
-	log.Printf("%s loop completed (%d iterations, completed=%v)", label, result.IterationsRan, result.Completed)
 	if lastErr != nil {
 		e.testExecutionLogger.LogEvent("STEP_FAILED",
-			fmt.Sprintf("%s failed at its last iteration: %v", label, lastErr), &si, nil)
-		return stepExec, lastErr
+			fmt.Sprintf("%s failed at its last iteration: %v", fs.label(), lastErr), &si, nil)
+		return nil, lastAction, lastErr
 	}
-	if len(failures) > 0 {
-		e.continuedFailures = append(e.continuedFailures, failures...)
-		e.testExecutionLogger.LogEvent("STEP_FAILED",
-			fmt.Sprintf("%s loop completed (%d iterations), %d failed", label, result.IterationsRan, len(failures)), &si, nil)
-		return stepExec, nil
+
+	if checksAfter {
+		afterStep := TestStep{
+			Name:          fs.step.Name,
+			StopOnFailure: fs.step.StopOnFailure,
+			Action:        lastAction,
+			Assertions:    b.assertions,
+			Extract:       b.extract,
+		}
+		afterExec := StepExecution{StepIndex: si, StartTime: loopStart, EndTime: time.Now().Format(time.RFC3339Nano)}
+		// An enclosing loop's checks still need the logs
+		if err := e.checkStep(afterStep, afterExec, lastResp, fs.label(), outerKeepsLogs, failures); err != nil {
+			return nil, lastAction, err
+		}
 	}
-	e.testExecutionLogger.LogEvent("STEP_COMPLETED",
-		fmt.Sprintf("%s loop completed (%d iterations)", label, result.IterationsRan), &si, nil)
-	return stepExec, nil
+	return lastResp, lastAction, nil
+}
+
+// checkStep extracts and validates a step's results. A failure is an error
+// when the step stops on failure, and is added to failures otherwise.
+func (e *TestExecutor) checkStep(step TestStep, exec StepExecution, resp map[string]interface{},
+	label string, keepLogs bool, failures *[]string) error {
+	si := exec.StepIndex
+	if e.stepValidator == nil {
+		if resp != nil && len(step.Extract) > 0 {
+			if err := e.varCtx.Extract(step.Extract, resp); err != nil {
+				return fmt.Errorf("variable extraction failed: %w", err)
+			}
+		}
+		return nil
+	}
+	e.stepValidator.RecordStepTime(step, exec)
+	if len(step.Assertions) == 0 && len(step.Extract) == 0 {
+		return nil
+	}
+	results, passed := e.stepValidator.ValidateStepWithRetry(step, exec, resp, keepLogs)
+	if e.validationReporter != nil {
+		e.validationReporter.ReportStepResultsAsync(e.instanceID, si, results, passed)
+	}
+	if passed {
+		return nil
+	}
+	summary := FormatStepResult(si, label, results, passed)
+	if step.StopOnFailure == nil || *step.StopOnFailure {
+		e.testExecutionLogger.LogEvent("STEP_FAILED", summary, &si, nil)
+		return fmt.Errorf("assertion validation failed: %s", summary)
+	}
+	message := fmt.Sprintf("%s (stopOnFailure=false, continuing)", summary)
+	e.testExecutionLogger.LogEvent("STEP_WARNING", message, &si, nil)
+	*failures = append(*failures, message)
+	return nil
 }
 
 // executeStepOnce executes a single flat step without loop logic.
@@ -229,7 +287,6 @@ func (e *TestExecutor) executeStepOnce(ctx context.Context, fs flatStep) (StepEx
 
 // executeStep executes a single test step based on its action type.
 // Returns an extraction document for variable extraction.
-// Handles action-level loop modifiers (loops only the action, not extract/assertions).
 func (e *TestExecutor) executeStep(ctx context.Context, step TestStep, stepIndex int) (map[string]interface{}, error) {
 	// Resolve variables in step name and description
 	if step.Name != "" {
@@ -245,15 +302,6 @@ func (e *TestExecutor) executeStep(ctx context.Context, step TestStep, stepIndex
 			return nil, fmt.Errorf("variable resolution failed for step description: %w", err)
 		}
 		step.Description = resolved
-	}
-
-	hasActionLoop := step.Action.ForEach != nil || step.Action.For != nil || step.Action.Repeat != nil
-
-	if hasActionLoop {
-		resp, err := e.executeActionLoop(ctx, step, stepIndex,
-			step.Action.ForEach, step.Action.For, step.Action.Repeat)
-		e.lastStepResponse = resp
-		return resp, err
 	}
 
 	resp, err := e.executeAction(ctx, step, stepIndex)
@@ -273,7 +321,7 @@ func (e *TestExecutor) executeAction(ctx context.Context, step TestStep, stepInd
 		return e.executeAPIStep(ctx, resolvedAction, stepIndex)
 	case "dbQuery":
 		resp, err := e.executeDbQueryStep(ctx, resolvedAction, stepIndex)
-		if err == nil && !assertsOnQueryOutcome(step) {
+		if err == nil && !step.outcomeChecked && !assertsOnQueryOutcome(step) {
 			err = queryFailure(resolvedAction, resp)
 		}
 		return resp, err
@@ -313,31 +361,6 @@ func queryFailure(action StepAction, resp map[string]interface{}) error {
 		return nil
 	}
 	return fmt.Errorf("dbQuery on %s failed: %v", action.Database, resp["error"])
-}
-
-// executeActionLoop runs the action portion of a step in a loop.
-// Extract + assertions run once after all iterations against the last response.
-func (e *TestExecutor) executeActionLoop(ctx context.Context, step TestStep, stepIndex int,
-	forEach *ForEachLoop, forLoop *ForLoop, repeat *RepeatLoop) (map[string]interface{}, error) {
-
-	plan, err := buildIterationPlan(forEach, forLoop, repeat, e.varCtx)
-	if err != nil {
-		return nil, err
-	}
-
-	var lastResp map[string]interface{}
-	_, loopErr := runLoop(ctx, plan, e.varCtx, func(iterIdx int, iter Iteration) (map[string]interface{}, error) {
-		iter.SetupFn()
-		log.Printf("Action loop iteration %d %s", iterIdx, iter.Label)
-		resp, err := e.executeAction(ctx, step, stepIndex)
-		if err != nil {
-			return nil, err
-		}
-		lastResp = resp
-		return resp, nil
-	})
-
-	return lastResp, loopErr
 }
 
 // executeParallelAction runs all sub-actions concurrently and collects results.
@@ -409,29 +432,4 @@ func (e *TestExecutor) executeParallelAction(ctx context.Context, action StepAct
 	}
 
 	return nil, firstError
-}
-
-// stepLoopBody extracts assertion blocks from a step-level loop body.
-// When the loop has assertion blocks (Blocks), they are used directly with extract at step level.
-// When the loop has flat assertions, a single AssertionBlock is built from all body fields
-// so match/assertions/extract/nested-loops execute in the correct order via validateBlock.
-func stepLoopBody(la LoopAssertions, match *MatchCriteria, extract map[string]ExtractRule,
-	forEach *ForEachLoop, forLoop *ForLoop, repeat *RepeatLoop) ([]AssertionBlock, map[string]ExtractRule) {
-	if len(la.Blocks) > 0 {
-		return la.Blocks, extract
-	}
-	body := AssertionBlock{
-		Match:      match,
-		Assertions: la.Flat,
-		Extract:    extract,
-		ForEach:    forEach,
-		For:        forLoop,
-		Repeat:     repeat,
-	}
-	hasContent := len(body.Assertions) > 0 || body.Match != nil || body.Extract != nil ||
-		body.ForEach != nil || body.For != nil || body.Repeat != nil
-	if hasContent {
-		return []AssertionBlock{body}, nil
-	}
-	return nil, extract
 }

@@ -15,18 +15,13 @@ export type LoopLevel = 'test' | 'step' | 'assertion-block' | 'ui-group';
 /** Maps each level to the set of body keys it allows (besides nested loops). */
 const ALLOWED_BODY_KEYS: Record<LoopLevel, Set<string>> = {
   test: new Set(['steps']),
-  step: new Set(['action', 'match', 'assertions', 'extract']),
+  step: new Set(['action', 'assertions', 'extract']),
   'assertion-block': new Set(['match', 'assertions', 'extract']),
   'ui-group': new Set(['steps']),
 };
 
-/** Maps each level to the next (child) level for nested loops. */
-const CHILD_LEVEL: Record<LoopLevel, LoopLevel | null> = {
-  test: null,
-  step: 'assertion-block',
-  'assertion-block': 'assertion-block',
-  'ui-group': null,
-};
+/** Levels whose loop body can hold a loop of its own */
+const NESTING_LEVELS = new Set<LoopLevel>(['step', 'assertion-block']);
 
 const LOOP_MODIFIER_KEYS = new Set(['forEach', 'for', 'repeat']);
 const ALL_BODY_CONTENT_KEYS = new Set([
@@ -41,7 +36,8 @@ const ALL_BODY_CONTENT_KEYS = new Set([
  * Validates the body fields of a loop based on the level at which the loop
  * appears. Called by validateLoopModifiers when a level is specified. The
  * body's content is validated by the caller: a test's steps, a UI group's
- * sub-steps, an assertion block's body (as a block, nested loops included).
+ * sub-steps, a step's body (as a step) and a block's body (as a block),
+ * nested loops included.
  */
 export function validateLoopBody(
   loopObj: Record<string, unknown>,
@@ -58,33 +54,12 @@ export function validateLoopBody(
     }
   }
 
-  const childLevel = CHILD_LEVEL[level];
-  for (const loopKey of LOOP_MODIFIER_KEYS) {
-    if (loopObj[loopKey] === undefined) {
-      continue;
-    }
-    if (childLevel === null) {
-      err(
-        r,
-        `${ctx}: nested loops are not allowed inside a ${level}-level loop`,
-      );
-      continue;
-    }
-    // An assertion block's nested loop is validated with the block
-    const nestedLoop = loopObj[loopKey];
-    if (
-      level === 'step' &&
-      nestedLoop &&
-      typeof nestedLoop === 'object' &&
-      !Array.isArray(nestedLoop)
-    ) {
-      validateLoopBody(
-        nestedLoop as Record<string, unknown>,
-        `${ctx}.${loopKey}`,
-        r,
-        childLevel,
-      );
-    }
+  // A nested loop is validated with the step or block that holds it
+  if (
+    !NESTING_LEVELS.has(level) &&
+    [...LOOP_MODIFIER_KEYS].some((k) => loopObj[k] !== undefined)
+  ) {
+    err(r, `${ctx}: nested loops are not allowed inside a ${level}-level loop`);
   }
 }
 
@@ -151,41 +126,6 @@ export function validateLoopModifiers(
   }
 
   return modifier;
-}
-
-/**
- * At step level, `assertions` and `extract` must be inside the loop body,
- * never as siblings of the loop modifier (they would be silently overridden).
- * `action` is allowed as a sibling — the step's action is used per iteration
- * when the loop body has no action of its own.
- */
-export function validateLoopSiblingConflicts(
-  step: Record<string, unknown>,
-  ctx: string,
-  r: ValidationResult,
-): void {
-  for (const loopKey of LOOP_MODIFIER_KEYS) {
-    const loopValue = step[loopKey];
-    if (
-      !loopValue ||
-      typeof loopValue !== 'object' ||
-      Array.isArray(loopValue)
-    ) {
-      continue;
-    }
-    if (step.assertions !== undefined) {
-      err(
-        r,
-        `${ctx}: "assertions" must be inside "${loopKey}" body, not a sibling`,
-      );
-    }
-    if (step.extract !== undefined) {
-      err(
-        r,
-        `${ctx}: "extract" must be inside "${loopKey}" body, not a sibling`,
-      );
-    }
-  }
 }
 
 function validateForEachLoop(
