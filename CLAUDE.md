@@ -91,11 +91,10 @@ All backend logic lives in Control Tower as separate NestJS modules. Keep module
 
 ### Apps
 
-| App                  | Path           | Purpose                                                         |
-| -------------------- | -------------- | --------------------------------------------------------------- |
-| **CLI**              | `apps/cli`     | Primary interface: `dokkimi run`, `validate`, `inspect`, `dump` |
-| **VSCode Extension** | `apps/vscode`  | Definition file authoring: autocomplete, validation, snippets   |
-| **Landing**          | `apps/landing` | Astro marketing/docs website                                    |
+| App         | Path           | Purpose                                                         |
+| ----------- | -------------- | --------------------------------------------------------------- |
+| **CLI**     | `apps/cli`     | Primary interface: `dokkimi run`, `validate`, `inspect`, `dump` |
+| **Landing** | `apps/landing` | Astro marketing/docs website                                    |
 
 ### Shared Packages
 

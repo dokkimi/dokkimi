@@ -65,9 +65,6 @@ services/db-proxy/redis/redis
 services/broker-proxy/amqp/amqp
 services/broker-proxy/kafka/kafka
 
-# VSCode extension packaging
-*.vsix
-
 # npm publish staging
 .publish-staging/
 

@@ -48,10 +48,9 @@ CT's internal feature modules:
 
 ### Applications
 
-| App                  | Technology         | Purpose                                                       |
-| -------------------- | ------------------ | ------------------------------------------------------------- |
-| **CLI**              | Node.js/TypeScript | Primary interface: `dokkimi run`, `validate`, `inspect`, etc. |
-| **VSCode Extension** | TypeScript         | Definition validation and diagnostics                         |
+| App     | Technology         | Purpose                                                       |
+| ------- | ------------------ | ------------------------------------------------------------- |
+| **CLI** | Node.js/TypeScript | Primary interface: `dokkimi run`, `validate`, `inspect`, etc. |
 
 ---
 

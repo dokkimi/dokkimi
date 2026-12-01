@@ -14,7 +14,6 @@
   "workspaces": [
     "apps/cli",
     "apps/mcp",
-    "apps/vscode",
     "apps/landing",
     "apps/studio-dokkimi",
     "services/*",
@@ -31,7 +30,6 @@
     "dev:mcp": "yarn build:shared && yarn workspace @dokkimi/mcp build && yarn workspace @dokkimi/cli build && npx @modelcontextprotocol/inspector node apps/cli/dist/bin/dokkimi.js mcp",
     "link": "cd apps/cli && npm link",
     "unlink": "cd apps/cli && npm unlink",
-    "package:vscode": "yarn workspace @dokkimi/definition-validator build && yarn workspace dokkimi-vscode package",
     "build": "yarn build:shared && yarn build:services && yarn build:apps",
     "build:shared": "yarn workspace @dokkimi/config build && yarn workspace @dokkimi/platform build && yarn workspace @dokkimi/telemetry build && yarn workspace @dokkimi/definition-validator build && yarn workspace @dokkimi/definition-resolver build && yarn workspace @dokkimi/service-manager build",
     "build:services": "yarn workspaces foreach --all --include 'services/*' run build",
@@ -50,7 +48,6 @@
     "eslint": "^10.5.0",
     "eslint-config-prettier": "^10.1.8",
     "eslint-plugin-prettier": "^5.5.6",
-    "eslint-plugin-react-hooks": "^7.1.1",
     "globals": "^17.6.0",
     "husky": "^9.1.7",
     "lint-staged": "^17.0.8",

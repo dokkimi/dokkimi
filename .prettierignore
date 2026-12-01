@@ -8,7 +8,6 @@ coverage/
 **/*.min.js
 **/*.min.css
 apps/landing/dist/
-apps/vscode/dist/
 shared/prisma/migrations/
 **/generated/
 yarn.lock

@@ -60,7 +60,7 @@ The repo has three top-level directories:
 
 - **`shared/`** — internal TypeScript libraries consumed by apps and services. Build order matters: `config → platform → telemetry → definition-validator → definition-resolver → service-manager`. All packages are `private: true` and use `workspace:*` protocol — they are not published to npm.
 - **`services/`** — Control Tower (NestJS) and Go sidecars (interceptor, test-agent, db-proxy variants).
-- **`apps/`** — CLI, VSCode extension, and landing site.
+- **`apps/`** — CLI, MCP server, and landing site.
 
 To add a new shared package, create it under `shared/<name>`, add it to the `workspaces` array in the root `package.json`, and slot it into the `build:shared` script in dependency order.
 
@@ -86,17 +86,6 @@ To build images locally:
 ```
 
 CI builds these images automatically on every push but only publishes them on version tags. When working on a fork, you'll need to build images locally to test sidecar changes.
-
-### VSCode extension
-
-The VSCode extension lives in `apps/vscode/`. To build and test it locally:
-
-```bash
-yarn workspace @dokkimi/definition-validator build   # dependency
-yarn workspace dokkimi-vscode package                # produces a .vsix file
-```
-
-Then install the `.vsix` in VSCode via **Extensions → ⋯ → Install from VSIX**.
 
 ## Testing
 

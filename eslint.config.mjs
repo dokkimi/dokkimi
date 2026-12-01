@@ -2,7 +2,6 @@
 import eslint from '@eslint/js';
 import eslintConfigPrettier from 'eslint-config-prettier';
 import eslintPluginPrettierRecommended from 'eslint-plugin-prettier/recommended';
-import reactHooksPlugin from 'eslint-plugin-react-hooks';
 import globals from 'globals';
 import tseslint from 'typescript-eslint';
 
@@ -43,24 +42,6 @@ export default tseslint.config(
   },
 
   {
-    files: ['apps/vscode/**/*.{ts,tsx}'],
-    plugins: {
-      'react-hooks': reactHooksPlugin,
-    },
-    languageOptions: {
-      globals: {
-        ...globals.browser,
-      },
-      parserOptions: {
-        ecmaFeatures: { jsx: true },
-      },
-    },
-    rules: {
-      ...reactHooksPlugin.configs.recommended.rules,
-    },
-  },
-
-  {
     files: [
       '**/*.stories.{ts,tsx}',
       '**/*.spec.{ts,tsx}',
@@ -68,8 +49,6 @@ export default tseslint.config(
     ],
     rules: {
       '@typescript-eslint/no-unused-vars': 'off',
-      'react-hooks/rules-of-hooks': 'off',
-      'react-hooks/exhaustive-deps': 'off',
     },
   },
 
