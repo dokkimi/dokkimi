@@ -2,7 +2,7 @@ class Dokkimi < Formula
   desc "CLI for isolated Docker environments for microservice testing"
   homepage "https://dokkimi.com"
   url "https://registry.npmjs.org/dokkimi/-/dokkimi-0.6.0.tgz"
-  sha256 "3b0eff8a742a7902fd09f7dbd61972b2226d2f1a3ad333518cec1b14a3ebb2b4"
+  sha256 "49348cff4c69664dbb4583ef905af32d6f11894493c53a636cd316fb491b6193"
   license "Elastic-2.0"
 
   depends_on "node"
