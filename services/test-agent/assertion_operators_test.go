@@ -29,6 +29,36 @@ func TestLooseEqual(t *testing.T) {
 		}
 	})
 
+	t.Run("two strings are compared as text", func(t *testing.T) {
+		if looseEqual("007", "7") {
+			t.Error(`expected "007" != "7"`)
+		}
+		if looseEqual("1.0", "1") {
+			t.Error(`expected "1.0" != "1"`)
+		}
+		if looseEqual("TRUE", "true") {
+			t.Error(`expected "TRUE" != "true" (eqIgnoreCase is for that)`)
+		}
+	})
+
+	t.Run("contains finds a number as it is written", func(t *testing.T) {
+		if !CompareValues("contains", "ts=1700000000", float64(1700000000)).Passed {
+			t.Error("expected contains to find 1700000000, not 1.7e+09")
+		}
+	})
+
+	t.Run("a query parameter is never written as 1.7e+09", func(t *testing.T) {
+		got, err := appendQueryParams("http://svc/x", map[string]interface{}{
+			"since": float64(1700000000), "ids": []interface{}{float64(1), float64(2.5)},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got != "http://svc/x?ids=1&ids=2.5&since=1700000000" {
+			t.Errorf("got %s", got)
+		}
+	})
+
 	t.Run("numeric string equals float", func(t *testing.T) {
 		if !looseEqual("42", float64(42)) {
 			t.Error("expected '42' == 42.0")

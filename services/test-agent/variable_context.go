@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"regexp"
+	"strconv"
 	"sync"
 )
 
@@ -378,16 +379,14 @@ func HasVariables(s string) bool {
 	return variablePattern.MatchString(s)
 }
 
-// valueToString converts a value to its string representation.
+// valueToString converts a value to its string representation. Every number
+// turned into text goes through it, so none is written as 1.7e+09.
 func valueToString(value interface{}) string {
 	switch v := value.(type) {
 	case string:
 		return v
 	case float64:
-		if v == float64(int64(v)) {
-			return fmt.Sprintf("%d", int64(v))
-		}
-		return fmt.Sprintf("%g", v)
+		return strconv.FormatFloat(v, 'f', -1, 64)
 	case bool:
 		return fmt.Sprintf("%t", v)
 	case nil:

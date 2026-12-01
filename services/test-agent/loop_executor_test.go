@@ -661,6 +661,10 @@ func TestValueToString(t *testing.T) {
 		{"hello", "hello"},
 		{float64(42), "42"},
 		{float64(3.14), "3.14"},
+		{float64(1700000000), "1700000000"}, // a Unix time, not 1.7e+09
+		{float64(1700000000.5), "1700000000.5"},
+		{float64(0.0001), "0.0001"},
+		{float64(1e21), "1000000000000000000000"}, // past int64, no overflow
 		{true, "true"},
 		{nil, ""},
 	}

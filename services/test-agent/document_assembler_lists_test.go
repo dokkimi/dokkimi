@@ -19,6 +19,17 @@ func ptrInt(i int) *int       { return &i }
 func TestAssembleTrafficList(t *testing.T) {
 	exec := stepExecWindow("2024-01-01T00:00:00.000Z", "2024-01-01T00:00:05.000Z")
 
+	t.Run("includes a call made long after the action ended", func(t *testing.T) {
+		logs := []HttpLogMessage{{
+			Method: "GET", URL: "/later", StatusCode: ptrInt(200),
+			Timestamp: "2024-01-01T00:00:20.000Z", // 15s after the step's end
+			Origin:    ptrStr("worker"), Target: ptrStr("backend"),
+		}}
+		if traffic, _ := assembleTrafficList(logs, exec); len(traffic) != 1 {
+			t.Errorf("expected the late call, got %d entries", len(traffic))
+		}
+	})
+
 	t.Run("returns empty list when no logs", func(t *testing.T) {
 		traffic, timeline := assembleTrafficList(nil, exec)
 		if len(traffic) != 0 {

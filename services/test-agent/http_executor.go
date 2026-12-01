@@ -193,12 +193,12 @@ func buildFormDataBody(formData map[string]interface{}) (io.Reader, string, erro
 				arrayKey = key + "[]"
 			}
 			for _, item := range v {
-				if err := writer.WriteField(arrayKey, fmt.Sprintf("%v", item)); err != nil {
+				if err := writer.WriteField(arrayKey, valueToString(item)); err != nil {
 					return nil, "", fmt.Errorf("failed to write array form field %q: %w", key, err)
 				}
 			}
 		default:
-			strVal := fmt.Sprintf("%v", v)
+			strVal := valueToString(v)
 			if err := writer.WriteField(key, strVal); err != nil {
 				return nil, "", fmt.Errorf("failed to write form field %q: %w", key, err)
 			}
@@ -382,10 +382,10 @@ func appendQueryParams(rawURL string, params map[string]interface{}) (string, er
 		switch v := val.(type) {
 		case []interface{}:
 			for _, item := range v {
-				q.Add(key, fmt.Sprintf("%v", item))
+				q.Add(key, valueToString(item))
 			}
 		default:
-			q.Add(key, fmt.Sprintf("%v", v))
+			q.Add(key, valueToString(v))
 		}
 	}
 	parsedURL.RawQuery = q.Encode()

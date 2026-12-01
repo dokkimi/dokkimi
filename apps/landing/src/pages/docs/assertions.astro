@@ -178,7 +178,7 @@ $.response.headers.x-auth    // header lookup (case-insensitive)`} lang="text" /
   <p>Each data source is an array on the root context. Use <code>match</code> to filter entries and assert on them.</p>
 
   <div class="callout">
-    <p><strong>Scoped per test.</strong> <code>$.traffic</code>, <code>$.consoleLogs</code>, <code>$.dbLogs</code>, and <code>$.messageLogs</code> only include entries captured during the current test's steps. Traffic from one test is not visible in another.</p>
+    <p><strong>Scoped per step.</strong> <code>$.traffic</code>, <code>$.consoleLogs</code>, <code>$.dbLogs</code>, and <code>$.messageLogs</code> hold what was captured from the step's start until the step is checked. A step is checked once its traffic has settled: when no new entry has arrived for 300 ms, and at most 1 second after its action ended. A check still waiting for an entry it expects (such as <code>count: 1</code>) keeps looking for up to 5 seconds. A <code>wait</code> step also sees the traffic of the step before it, and checks next to a loop see everything the loop caused. Nothing made before a step starts is visible to it.</p>
   </div>
 
   <h3>HTTP traffic (<code>$.traffic</code>)</h3>
@@ -410,7 +410,7 @@ $.response.headers.x-auth    // header lookup (case-insensitive)`} lang="text" /
       <tr><th>Operator</th><th>Value required?</th><th>Value type</th><th>Description</th></tr>
     </thead>
     <tbody>
-      <tr><td><code>eq</code></td><td>Yes</td><td>any</td><td>Equality with coercion: numeric (<code>1</code> == <code>"1"</code>) and boolean (<code>true</code> == <code>"TRUE"</code>); case-sensitive for non-boolean strings</td></tr>
+      <tr><td><code>eq</code></td><td>Yes</td><td>any</td><td>Equality. A string is converted only to compare it with a number or boolean (<code>1</code> == <code>"1"</code>, <code>true</code> == <code>"TRUE"</code>); two strings are compared as text, case-sensitive</td></tr>
       <tr><td><code>eqIgnoreCase</code></td><td>Yes</td><td>any</td><td>Equality, case-insensitive for strings</td></tr>
       <tr><td><code>ne</code></td><td>Yes</td><td>any</td><td>Not equal (inverse of <code>eq</code>)</td></tr>
       <tr><td><code>gt</code></td><td>Yes</td><td>number</td><td>Greater than</td></tr>
@@ -438,6 +438,7 @@ $.response.headers.x-auth    // header lookup (case-insensitive)`} lang="text" /
   <p><code>eq</code> checks three things in order:</p>
   <ol>
     <li><strong>Exact match</strong> — identical type and value (e.g. <code>42 == 42</code>, <code>"hello" == "hello"</code>)</li>
+    <li><strong>Two strings</strong> — compared as text and nothing else: <code>"007"</code> isn't <code>"7"</code>, and <code>"TRUE"</code> isn't <code>"true"</code></li>
     <li><strong>Boolean coercion</strong> — if both sides can be interpreted as booleans, compare as booleans. The string <code>"true"</code> (any casing) coerces to <code>true</code>, <code>"false"</code> to <code>false</code></li>
     <li><strong>Numeric coercion</strong> — if both sides can be parsed as numbers, compare as numbers. The string <code>"42"</code> coerces to <code>42</code>, <code>"1.5"</code> to <code>1.5</code></li>
   </ol>
@@ -464,6 +465,8 @@ $.response.headers.x-auth    // header lookup (case-insensitive)`} lang="text" /
     </thead>
     <tbody>
       <tr><td><code>"Hello"</code></td><td><code>"hello"</code></td><td>fail</td><td><code>eq</code> is case-sensitive for strings. Use <code>eqIgnoreCase</code></td></tr>
+      <tr><td><code>"007"</code></td><td><code>"7"</code></td><td>fail</td><td>Two strings are compared as text, never as numbers</td></tr>
+      <tr><td><code>"TRUE"</code></td><td><code>"true"</code></td><td>fail</td><td>Two strings are compared as text. Use <code>eqIgnoreCase</code></td></tr>
       <tr><td><code>"  42  "</code></td><td><code>42</code></td><td>fail</td><td>Leading/trailing whitespace prevents numeric parsing</td></tr>
       <tr><td><code>null</code></td><td><code>""</code></td><td>fail</td><td><code>null</code> is not coerced to empty string. Use <code>exists</code>/<code>notExists</code> for null checks</td></tr>
       <tr><td><code>"0"</code></td><td><code>false</code></td><td>fail</td><td>Numbers are not coerced to booleans — only <code>"true"</code>/<code>"false"</code> strings match booleans</td></tr>

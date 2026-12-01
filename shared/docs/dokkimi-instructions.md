@@ -1610,7 +1610,7 @@ Asserts on the step's own outcome:
 
 Filters an array from the root context (traffic, console logs, DB logs, etc.) and asserts on the matched entries. This is a generic system — the same syntax works for all log types.
 
-**Important:** `$.traffic`, `$.consoleLogs`, `$.dbLogs`, and `$.messageLogs` are scoped per test — they only include entries captured during the current test's steps. Traffic from one test is not visible in another test within the same definition. If you need to assert on traffic triggered by a previous step, keep the assertion in the same test.
+**Important:** `$.traffic`, `$.consoleLogs`, `$.dbLogs`, and `$.messageLogs` are scoped per step — they hold what was captured from the step's start until the step is checked. A step is checked once its traffic has settled: when no new entry has arrived for 300 ms, and at most 1 second after its action ended. A check still waiting for an entry it expects (such as `count: 1`) keeps looking for up to 5 seconds. A `wait` step also sees the traffic of the step before it, and checks next to a loop see everything the loop caused. Nothing made before a step starts is visible to it, so assert on the traffic a step causes in that step, or in a `wait` step right after it.
 
 **Match criteria fields:**
 
@@ -1867,7 +1867,7 @@ Kafka metadata:
 
 | Operator                | Value required? | Value type     | Description                                                                                                                                                                                                      |
 | ----------------------- | --------------- | -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `eq`                    | Yes             | any            | Equality with coercion: numeric (`1` == `"1"`) and boolean (`true` == `"TRUE"`); case-sensitive for non-boolean strings                                                                                          |
+| `eq`                    | Yes             | any            | Equality. A string is converted only to compare it with a number or boolean (`1` == `"1"`, `true` == `"TRUE"`); two strings are compared as text, case-sensitive (`"007"` isn't `"7"`)                           |
 | `ne`                    | Yes             | any            | Not equal (inverse of `eq`)                                                                                                                                                                                      |
 | `gt`                    | Yes             | number         | Greater than                                                                                                                                                                                                     |
 | `gte`                   | Yes             | number         | Greater than or equal                                                                                                                                                                                            |

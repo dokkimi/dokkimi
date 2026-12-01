@@ -11,6 +11,9 @@ import (
 const (
 	validationRetryInterval = 100 * time.Millisecond
 	validationMaxWait       = 5 * time.Second
+	// A step's traffic has settled once no log has arrived for settleQuiet
+	settleQuiet = 300 * time.Millisecond
+	settleMax   = time.Second
 )
 
 // resolvedBlocksCache caches the result of ResolveAssertionBlocks keyed by
@@ -73,31 +76,61 @@ func (sv *StepValidator) ValidateStepWithRetry(step TestStep, stepExec StepExecu
 		action = resolved
 	}
 
-	results, passed := sv.validateStep(step, action, effectiveExec, stepResp)
-	if passed || !isRetryable(results) {
-		if !skipFlush {
-			sv.logBuffer.Flush()
-		}
-		return results, passed
-	}
+	results, passed := sv.validateWithRetry(step, action, effectiveExec, stepResp)
 
-	deadline := time.Now().Add(validationMaxWait)
-	for time.Now().Before(deadline) {
-		time.Sleep(validationRetryInterval)
-		results, passed = sv.validateStep(step, action, effectiveExec, stepResp)
-		if passed || !isRetryable(results) {
-			if !skipFlush {
-				sv.logBuffer.Flush()
-			}
-			return results, passed
+	// A check that passed may only have passed because a call hasn't arrived
+	// yet (count: 0, an upper bound, notExists), so judge again once the
+	// step's traffic has settled
+	if len(step.Assertions) > 0 {
+		judged := sv.logBuffer.LogCount()
+		sv.settle(stepExec)
+		if sv.logBuffer.LogCount() != judged {
+			results, passed = sv.validateStep(step, action, effectiveExec, stepResp)
 		}
 	}
 
-	log.Printf("Validation retry timed out after %v", validationMaxWait)
 	if !skipFlush {
 		sv.logBuffer.Flush()
 	}
 	return results, passed
+}
+
+// validateWithRetry validates until the step passes, fails in a way more logs
+// can't fix, or validationMaxWait runs out.
+func (sv *StepValidator) validateWithRetry(step TestStep, action StepAction, stepExec StepExecution, stepResp map[string]interface{}) ([]AssertionResult, bool) {
+	results, passed := sv.validateStep(step, action, stepExec, stepResp)
+	deadline := time.Now().Add(validationMaxWait)
+	for !passed && isRetryable(results) {
+		if !time.Now().Before(deadline) {
+			log.Printf("Validation retry timed out after %v", validationMaxWait)
+			break
+		}
+		time.Sleep(validationRetryInterval)
+		results, passed = sv.validateStep(step, action, stepExec, stepResp)
+	}
+	return results, passed
+}
+
+// settle waits until no log has arrived for settleQuiet, and at most until
+// settleMax after the step's action ended: a service that logs all the time
+// never goes quiet.
+func (sv *StepValidator) settle(stepExec StepExecution) {
+	ended, err := time.Parse(time.RFC3339Nano, stepExec.EndTime)
+	if err != nil {
+		return
+	}
+	deadline := ended.Add(settleMax)
+	for {
+		now := time.Now()
+		quietAt := sv.logBuffer.LastLogTime().Add(settleQuiet)
+		if !now.Before(quietAt) || !now.Before(deadline) {
+			return
+		}
+		if deadline.Before(quietAt) {
+			quietAt = deadline
+		}
+		time.Sleep(quietAt.Sub(now))
+	}
 }
 
 // isRetryable returns true if the failure looks like logs haven't arrived yet.

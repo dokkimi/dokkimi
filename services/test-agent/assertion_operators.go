@@ -69,12 +69,12 @@ func CompareValues(operator string, actual, expected interface{}) AssertionResul
 	case "notContainsIgnoreCase":
 		return containsIgnoreCaseDispatch(actual, expected, true)
 	case "matches":
-		pattern := fmt.Sprintf("%v", expected)
+		pattern := valueToString(expected)
 		re, err := getOrCompileRegex(pattern)
 		if err != nil {
 			return AssertionResult{Passed: false, Error: fmt.Sprintf("Invalid regex pattern: %s", expected)}
 		}
-		return AssertionResult{Passed: re.MatchString(fmt.Sprintf("%v", actual)), Expected: expected, Actual: actual}
+		return AssertionResult{Passed: re.MatchString(valueToString(actual)), Expected: expected, Actual: actual}
 	case "in":
 		arr, ok := toSlice(expected)
 		if !ok {
@@ -149,7 +149,7 @@ func containsDispatch(actual, expected interface{}, negate bool) AssertionResult
 	}
 	switch v := actual.(type) {
 	case string:
-		passed := strings.Contains(v, fmt.Sprintf("%v", expected))
+		passed := strings.Contains(v, valueToString(expected))
 		if negate {
 			passed = !passed
 		}
@@ -167,7 +167,7 @@ func containsDispatch(actual, expected interface{}, negate bool) AssertionResult
 		}
 		return AssertionResult{Passed: found, Expected: expected, Actual: actual}
 	case map[string]interface{}:
-		key := fmt.Sprintf("%v", expected)
+		key := valueToString(expected)
 		_, found := v[key]
 		if negate {
 			found = !found
@@ -196,17 +196,17 @@ func containsIgnoreCaseDispatch(actual, expected interface{}, negate bool) Asser
 	case string:
 		passed := strings.Contains(
 			strings.ToLower(v),
-			strings.ToLower(fmt.Sprintf("%v", expected)),
+			strings.ToLower(valueToString(expected)),
 		)
 		if negate {
 			passed = !passed
 		}
 		return AssertionResult{Passed: passed, Expected: expected, Actual: actual}
 	case []interface{}:
-		expStr := strings.ToLower(fmt.Sprintf("%v", expected))
+		expStr := strings.ToLower(valueToString(expected))
 		found := false
 		for _, item := range v {
-			if strings.EqualFold(fmt.Sprintf("%v", item), expStr) {
+			if strings.EqualFold(valueToString(item), expStr) {
 				found = true
 				break
 			}
@@ -216,7 +216,7 @@ func containsIgnoreCaseDispatch(actual, expected interface{}, negate bool) Asser
 		}
 		return AssertionResult{Passed: found, Expected: expected, Actual: actual}
 	case map[string]interface{}:
-		key := fmt.Sprintf("%v", expected)
+		key := valueToString(expected)
 		found := false
 		for k := range v {
 			if strings.EqualFold(k, key) {
@@ -238,9 +238,16 @@ func containsIgnoreCaseDispatch(actual, expected interface{}, negate bool) Asser
 	}
 }
 
+// looseEqual converts a string to a number or boolean only to compare it with
+// one: "007" isn't "7", but "7" is 7 and "true" is true.
 func looseEqual(a, b interface{}) bool {
 	if reflect.DeepEqual(a, b) {
 		return true
+	}
+	_, aIsStr := a.(string)
+	_, bIsStr := b.(string)
+	if aIsStr && bIsStr {
+		return false
 	}
 	ab, aOk := toBool(a)
 	bb, bOk := toBool(b)

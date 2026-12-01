@@ -400,7 +400,9 @@ The test-agent's assertion engine validates all assertions against a unified **r
 }
 ```
 
-The arrays hold what was captured during the step, in the order it happened (logs arrive in any order and are sorted by time): entries from the step's start until 500 ms after it ended (`timestampBufferMs`). A `wait` step starts its window at the start of the step before it, so it can assert on traffic that step caused.
+The arrays hold what was captured during the step, in the order it happened (logs arrive in any order and are sorted by time): every entry from the step's start on, with no end, since a step is checked before the next one starts (`stepWindowStart`). A `wait` step starts its window at the start of the step before it, so it can assert on traffic that step caused.
+
+When a step is checked (`StepValidator.ValidateStepWithRetry`): it is checked at once and retried every 100 ms while a failure looks like a log that hasn't arrived yet (the action's log, an extract, a count below its target), for up to 5 s. Then, if it has assertions, it settles: once no log has arrived for 300 ms (`settleQuiet`), or 1 s after its action ended (`settleMax`) for a service that logs all the time, it is checked again if anything new arrived. That catches a `count: 0`, an upper bound or a `notExists` that passed only because a call hadn't arrived yet.
 
 ### Unified match system
 

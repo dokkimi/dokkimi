@@ -9,8 +9,6 @@ import (
 	"time"
 )
 
-const timestampBufferMs = 500
-
 // NormalizeHeaderKeys lowercases all header keys for case-insensitive access.
 func NormalizeHeaderKeys(headers map[string]interface{}) map[string]interface{} {
 	if headers == nil {
@@ -114,7 +112,7 @@ func queryError(message string) interface{} {
 
 // FindDirectRequestLog finds the HTTP log for the step's own action.
 func FindDirectRequestLog(httpLogs []HttpLogMessage, action StepAction, stepExec StepExecution) *HttpLogMessage {
-	startTime, endTime, err := stepTimeWindow(stepExec)
+	startTime, err := stepWindowStart(stepExec)
 	if err != nil {
 		log.Printf("FindDirectRequestLog: %v", err)
 		return nil
@@ -128,7 +126,7 @@ func FindDirectRequestLog(httpLogs []HttpLogMessage, action StepAction, stepExec
 			ts = *log.RequestSentAt
 		}
 		logTime := parseLogTimestamp(ts)
-		if logTime.Before(startTime) || logTime.After(endTime) {
+		if logTime.Before(startTime) {
 			continue
 		}
 		if log.Origin != nil && *log.Origin != "" {
@@ -175,7 +173,7 @@ func FindDirectRequestLog(httpLogs []HttpLogMessage, action StepAction, stepExec
 
 // FindDirectDatabaseLog finds the database log for a dbQuery action.
 func FindDirectDatabaseLog(dbLogs []DatabaseLogMessage, action StepAction, stepExec StepExecution) *DatabaseLogMessage {
-	startTime, endTime, err := stepTimeWindow(stepExec)
+	startTime, err := stepWindowStart(stepExec)
 	if err != nil {
 		log.Printf("FindDirectDatabaseLog: %v", err)
 		return nil
@@ -185,7 +183,7 @@ func FindDirectDatabaseLog(dbLogs []DatabaseLogMessage, action StepAction, stepE
 	for i := range dbLogs {
 		log := &dbLogs[i]
 		logTime := parseLogTimestamp(log.Timestamp)
-		if logTime.Before(startTime) || logTime.After(endTime) {
+		if logTime.Before(startTime) {
 			continue
 		}
 		if log.DatabaseName != action.Database {
@@ -269,20 +267,15 @@ func dropGeneratedIDs(logged, step interface{}) {
 	}
 }
 
-func stepTimeWindow(stepExec StepExecution) (time.Time, time.Time, error) {
-	start, startErr := time.Parse(time.RFC3339Nano, stepExec.StartTime)
-	if startErr != nil {
-		return time.Time{}, time.Time{}, fmt.Errorf("failed to parse step StartTime %q: %w", stepExec.StartTime, startErr)
+// stepWindowStart is where a step's logs begin. They have no end: a step is
+// checked before the next one starts, so everything after its start is its
+// own, however long after its action it was made.
+func stepWindowStart(stepExec StepExecution) (time.Time, error) {
+	start, err := time.Parse(time.RFC3339Nano, stepExec.StartTime)
+	if err != nil {
+		return time.Time{}, fmt.Errorf("failed to parse step StartTime %q: %w", stepExec.StartTime, err)
 	}
-	end, endErr := time.Parse(time.RFC3339Nano, stepExec.EndTime)
-	if endErr != nil {
-		return time.Time{}, time.Time{}, fmt.Errorf("failed to parse step EndTime %q: %w", stepExec.EndTime, endErr)
-	}
-	// No backward buffer on start — the test-agent controls the step start
-	// time so there's no clock skew. Forward buffer on end catches interceptor
-	// logs that arrive slightly after the step response returns.
-	end = end.Add(timestampBufferMs * time.Millisecond)
-	return start, end, nil
+	return start, nil
 }
 
 func parseLogTimestamp(ts string) time.Time {

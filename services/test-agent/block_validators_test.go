@@ -561,6 +561,78 @@ func TestValidateStepWithRetry(t *testing.T) {
 			t.Errorf("expected retry to eventually pass, got results: %+v", results)
 		}
 	})
+
+	// A wait step whose checks say "checkout was never called"
+	noCheckoutStep := TestStep{
+		Action: StepAction{Type: "wait"},
+		Assertions: []AssertionBlock{{
+			Match: &MatchCriteria{
+				Path:  "$.traffic",
+				Where: []WhereEntry{{Path: "$$.origin", Operator: "eq", Value: "checkout"}},
+				Count: float64(0),
+			},
+		}},
+	}
+	trafficLog := func(origin string) HttpLogMessage {
+		status := 200
+		return HttpLogMessage{
+			Method: "POST", URL: "/orders", StatusCode: &status,
+			Timestamp:       time.Now().Format(time.RFC3339Nano),
+			RequestHeaders:  map[string]interface{}{},
+			ResponseHeaders: map[string]interface{}{},
+			Origin:          strPtr(origin),
+		}
+	}
+
+	t.Run("count 0 fails when the call arrives after the first check", func(t *testing.T) {
+		buf := NewStepLogBuffer()
+		now := time.Now()
+		buf.AddHttpLog(trafficLog("frontend"))
+		go func() {
+			time.Sleep(150 * time.Millisecond)
+			buf.AddHttpLog(trafficLog("checkout"))
+		}()
+
+		sv := NewStepValidator(buf, NewVariableContext())
+		stepExec := StepExecution{
+			StartTime: now.Add(-200 * time.Millisecond).Format(time.RFC3339Nano),
+			EndTime:   now.Format(time.RFC3339Nano),
+		}
+		if results, passed := sv.ValidateStepWithRetry(noCheckoutStep, stepExec, nil, false); passed {
+			t.Errorf("expected the late checkout call to fail count 0, got %+v", results)
+		}
+	})
+
+	t.Run("stops settling a second after the action ended", func(t *testing.T) {
+		buf := NewStepLogBuffer()
+		now := time.Now()
+		buf.AddHttpLog(trafficLog("frontend"))
+		stop := make(chan struct{})
+		defer close(stop)
+		go func() { // a service that logs all the time
+			for {
+				select {
+				case <-stop:
+					return
+				case <-time.After(50 * time.Millisecond):
+					buf.AddConsoleLog(ConsoleLogMessage{Service: "chatty", Message: "tick",
+						Timestamp: float64(time.Now().UnixNano()) / 1e9})
+				}
+			}
+		}()
+
+		sv := NewStepValidator(buf, NewVariableContext())
+		stepExec := StepExecution{
+			StartTime: now.Add(-200 * time.Millisecond).Format(time.RFC3339Nano),
+			EndTime:   now.Format(time.RFC3339Nano),
+		}
+		if _, passed := sv.ValidateStepWithRetry(noCheckoutStep, stepExec, nil, false); !passed {
+			t.Error("expected count 0 to pass")
+		}
+		if elapsed := time.Since(now); elapsed > settleMax+300*time.Millisecond {
+			t.Errorf("settling took %v, more than %v after the action", elapsed, settleMax)
+		}
+	})
 }
 
 func TestStepValidator(t *testing.T) {

@@ -55,7 +55,7 @@ type timelineEntry struct {
 }
 
 func assembleTrafficList(httpLogs []HttpLogMessage, stepExec StepExecution) ([]interface{}, []timelineEntry) {
-	startTime, endTime, err := stepTimeWindow(stepExec)
+	startTime, err := stepWindowStart(stepExec)
 	if err != nil {
 		log.Printf("assembleTrafficList: %v", err)
 		return []interface{}{}, nil
@@ -70,7 +70,7 @@ func assembleTrafficList(httpLogs []HttpLogMessage, stepExec StepExecution) ([]i
 			ts = *l.RequestSentAt
 		}
 		logTime := httpLogTime(l)
-		if logTime.Before(startTime) || logTime.After(endTime) {
+		if logTime.Before(startTime) {
 			continue
 		}
 
@@ -144,7 +144,7 @@ func assembleTrafficList(httpLogs []HttpLogMessage, stepExec StepExecution) ([]i
 }
 
 func assembleConsoleLogList(consoleLogs []ConsoleLogMessage, stepExec StepExecution) ([]interface{}, []timelineEntry) {
-	startTime, endTime, err := stepTimeWindow(stepExec)
+	startTime, err := stepWindowStart(stepExec)
 	if err != nil {
 		log.Printf("assembleConsoleLogList: %v", err)
 		return nil, nil
@@ -153,7 +153,7 @@ func assembleConsoleLogList(consoleLogs []ConsoleLogMessage, stepExec StepExecut
 	var timeline []timelineEntry
 	for _, l := range sortedByTime(consoleLogs, consoleLogTime) {
 		logTime := consoleLogTime(&l)
-		if logTime.Before(startTime) || logTime.After(endTime) {
+		if logTime.Before(startTime) {
 			continue
 		}
 		entry := map[string]interface{}{
@@ -181,7 +181,7 @@ func assembleConsoleLogList(consoleLogs []ConsoleLogMessage, stepExec StepExecut
 }
 
 func assembleDbLogList(dbLogs []DatabaseLogMessage, stepExec StepExecution) ([]interface{}, []timelineEntry) {
-	startTime, endTime, err := stepTimeWindow(stepExec)
+	startTime, err := stepWindowStart(stepExec)
 	if err != nil {
 		log.Printf("assembleDbLogList: %v", err)
 		return nil, nil
@@ -190,7 +190,7 @@ func assembleDbLogList(dbLogs []DatabaseLogMessage, stepExec StepExecution) ([]i
 	var timeline []timelineEntry
 	for _, l := range sortedByTime(dbLogs, func(l *DatabaseLogMessage) time.Time { return parseLogTimestamp(l.Timestamp) }) {
 		logTime := parseLogTimestamp(l.Timestamp)
-		if logTime.Before(startTime) || logTime.After(endTime) {
+		if logTime.Before(startTime) {
 			continue
 		}
 		var duration interface{}
@@ -227,7 +227,7 @@ func assembleDbLogList(dbLogs []DatabaseLogMessage, stepExec StepExecution) ([]i
 }
 
 func assembleMessageLogList(msgLogs []MessageLogMessage, stepExec StepExecution) ([]interface{}, []timelineEntry) {
-	startTime, endTime, err := stepTimeWindow(stepExec)
+	startTime, err := stepWindowStart(stepExec)
 	if err != nil {
 		log.Printf("assembleMessageLogList: %v", err)
 		return nil, nil
@@ -236,7 +236,7 @@ func assembleMessageLogList(msgLogs []MessageLogMessage, stepExec StepExecution)
 	var timeline []timelineEntry
 	for _, l := range sortedByTime(msgLogs, func(l *MessageLogMessage) time.Time { return parseLogTimestamp(l.Timestamp) }) {
 		logTime := parseLogTimestamp(l.Timestamp)
-		if logTime.Before(startTime) || logTime.After(endTime) {
+		if logTime.Before(startTime) {
 			continue
 		}
 		entry := map[string]interface{}{
