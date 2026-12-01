@@ -6,7 +6,7 @@ Thanks for your interest in contributing to Dokkimi! This guide covers how to se
 
 - Node.js 22+
 - Yarn (the repo uses Yarn workspaces)
-- Go 1.21+
+- Go 1.26+
 - Docker
 
 ## Setup
@@ -84,6 +84,8 @@ To build images locally:
 ./scripts/rebuild-node-services.sh   # Control Tower image
 ./scripts/rebuild-all.sh             # Everything
 ```
+
+A local build is for your own machine's architecture. The published images are built for both `linux/amd64` and `linux/arm64`.
 
 CI builds these images automatically on every push but only publishes them on version tags. When working on a fork, you'll need to build images locally to test sidecar changes.
 

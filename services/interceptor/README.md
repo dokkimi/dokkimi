@@ -6,7 +6,7 @@ Interceptor is a lightweight Go service that runs as a standalone container for 
 
 ## Architecture
 
-- **Language**: Go 1.21+
+- **Language**: Go 1.26+
 - **Framework**: Standard library HTTP (no external framework)
 - **Deployment**: Standalone container for each service (1:1 ratio)
 - **Ports**: Listens on port 80 (HTTP) and port 443 (HTTPS, enabled when CA cert/key are mounted)
@@ -131,7 +131,7 @@ If `DOKKIMI_CA_CERT_PATH` and `DOKKIMI_CA_KEY_PATH` are not both set, the interc
 
 ### Prerequisites
 
-- Go 1.21 or later
+- Go 1.26 or later
 - Docker (for building container image)
 
 ### Build Binary
