@@ -1,0 +1,45 @@
+name: late-calls
+description: A step's checks see a call a service makes long after the step's action
+items:
+  - type: SERVICE
+    name: late-caller
+    image: node:20-alpine
+    port: 3000
+    healthCheck: /health
+    # Answers at once, then calls notify.example after ?delay= milliseconds
+    entrypoint:
+      - node
+      - -e
+      - |
+        require('http').createServer((req, res) => {
+          const url = new URL(req.url, 'http://x');
+          if (url.pathname === '/trigger') {
+            const delay = Number(url.searchParams.get('delay') || 0);
+            setTimeout(() => fetch('http://notify.example/hook', { method: 'POST' }).catch(() => {}), delay);
+          }
+          res.end('ok');
+        }).listen(3000);
+  - type: MOCK
+    name: notify-mock
+    mockTarget: notify.example
+    mockPath: /hook
+    mockResponseStatus: 200
+    mockResponseBody: { ok: true }
+tests:
+  - name: A call made 1.5s after the action is seen
+    steps:
+      - name: Trigger a call 1500ms later
+        action:
+          type: httpRequest
+          method: GET
+          url: late-caller/trigger
+          queryParams: { delay: '1500' }
+        assertions:
+          - match:
+              path: $.traffic
+              where:
+                - { path: $$.from, operator: eq, value: late-caller }
+                - { path: $$.to, operator: eq, value: notify.example }
+              count: 1
+            assertions:
+              - { path: $.match.response.status, operator: eq, value: 200 }
