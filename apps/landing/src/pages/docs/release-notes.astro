@@ -7,8 +7,9 @@ import CodeBlock from '../../components/CodeBlock.astro';
   <h1>Release Notes</h1>
   <p class="subtitle">What's new in each release.</p>
 
-  <h2>v0.5.11</h2>
-  <p><time datetime="2026-11-23">November 23, 2026</time></p>
+  <h2>v0.6.0</h2>
+  <p><time datetime="2026-12-01">December 1, 2026</time></p>
+  <p>A reliability and security release. Several kinds of test that passed without checking anything now fail, so a suite that passed on 0.5.10 can fail on 0.6.0: see <a href="#checked-nothing">Tests that checked nothing</a>.</p>
 
   <h3>Control Tower needs a token</h3>
   <p>Control Tower, Dokkimi's local service on port 19001, answered anyone who could reach it: other users on the machine, web pages open in your browser, and the services under test. Its routes start containers of the caller's choosing, so that amounted to running code on your machine. This release closes that.</p>
@@ -43,11 +44,15 @@ import CodeBlock from '../../components/CodeBlock.astro';
     <li><strong>No added headers</strong> &mdash; Responses without a <code>Content-Type</code> or <code>Date</code> got them on the way, and requests without an <code>Accept-Encoding</code> or <code>User-Agent</code>, including those of test steps, reached the service with <code>gzip</code> and <code>Go-http-client/1.1</code>. Nothing is added now, so a service now only compresses its response if the caller asks for it.</li>
     <li><strong>Responses that break off stay broken</strong> &mdash; If a service crashed halfway through a response, the caller got a complete 500 the service never sent, and nothing was captured. The caller now gets the status and the part that arrived, then a broken connection, and the same is captured. A test step whose response breaks off fails.</li>
     <li><strong>A misspelled service name fails right away</strong> &mdash; A step calling a service that doesn't exist hung until the definition timed out. It now fails right away, with an error that says so.</li>
+    <li><strong>A slow request is sent once</strong> &mdash; When a step's request timed out, it was sent again up to three times, so a service slower than the timeout got the same POST four times. A request is now sent again only when Dokkimi couldn't connect at all.</li>
+    <li><strong>Numbers are sent as written</strong> &mdash; Numbers in query parameters, form fields, <code>&#123;&#123;variables&#125;&#125;</code> in text and <code>contains</code> values were written like <code>1.7e+09</code>. A Unix time is now sent as <code>1700000000</code>.</li>
+    <li><strong>A step finds its own request</strong> &mdash; Steps failed with &ldquo;action log not yet received&rdquo; when their URL had a port, <code>http://</code>, an encoded path or a space in the query string, or when they extracted a variable their own URL used. A step URL that starts with an IP address now uses HTTP unless it says otherwise.</li>
+    <li><strong>Java services trust Dokkimi's certificates</strong> &mdash; HTTPS calls from a JVM service to a mocked host failed, since Java has its own certificate store. Dokkimi now gives it one that includes its certificate authority, keeping any <code>JAVA_TOOL_OPTIONS</code> you set.</li>
     <li><strong>Captured traffic is accurate</strong> &mdash; Brotli, Zstandard and deflate response bodies are decompressed like gzip ones, request bodies are decompressed too, <code>$$.request.url</code> has the scheme the caller used, and calls to external hosts are logged with that host.</li>
   </ul>
   <p>Tests that can change: suites with unmocked calls will reach the internet, mocks may now match a step's own request, a different mock may win, and an assertion that expects <code>http://</code> in the URL of an HTTPS call needs <code>https://</code>.</p>
 
-  <h3>Tests that checked nothing</h3>
+  <h3 id="checked-nothing">Tests that checked nothing</h3>
   <p>These tests passed without running or checking anything. They now fail, so a suite that passed before can fail after upgrading.</p>
   <ul>
     <li><strong>Loops on a test run</strong> &mdash; A <code>forEach</code>, <code>for</code> or <code>repeat</code> on a test ran none of its steps. Its steps now run, inside the loop (see <a href="#loop-format">Loops hold what they repeat</a>). A loop can also use the test's own <code>variables</code>.</li>
@@ -56,7 +61,11 @@ import CodeBlock from '../../components/CodeBlock.astro';
     <li><strong>Failed queries fail</strong> &mdash; A <code>dbQuery</code> that failed, such as one with a typo in its SQL, passed unless an assertion caught it, also inside <code>parallel</code>. It now fails the step, unless the step checks <code>$.response.success</code> or <code>$.response.error</code>.</li>
     <li><strong>Undelivered requests fail</strong> &mdash; When Dokkimi couldn't deliver a step's request, for example to a host that refuses connections, the step got a 502 from Dokkimi and passed without assertions. It now fails, with the reason. A 502 from your service is still a normal response.</li>
     <li><strong>The time limit applies to waits</strong> &mdash; A <code>wait</code> or a loop's <code>delayMs</code> ran past <code>config.timeoutSeconds</code>, and a test could pass after it. They now stop at the limit, and the test fails with "Timed out after …".</li>
-    <li><strong>Polling fails if the last try failed</strong> &mdash; A <code>repeat</code> with <code>until</code> whose last iteration failed, for example because no request got through, passed.</li>
+    <li><strong>Polling fails if the last try failed</strong> &mdash; A <code>repeat</code> with <code>until</code> whose last iteration failed, for example because no request got through, passed. A failed try before <code>until</code> is met no longer counts, also with <code>stopOnFailure: false</code>, which used to report every failed try.</li>
+    <li><strong>Late calls are checked</strong> &mdash; A step's <code>$.traffic</code>, <code>$.dbLogs</code>, <code>$.messageLogs</code> and <code>$.consoleLogs</code> stopped 500&nbsp;ms after its action, so a call a queue consumer or a slow service made later was never seen, and <code>count: 1</code> could fail. They now hold everything from the step's start.</li>
+    <li><strong>Checks wait for traffic to settle</strong> &mdash; A step was checked as soon as its action ended, so <code>count: 0</code>, an upper bound or <code>notExists</code> passed when the call came a moment later. A step with assertions is now checked again once no new entry has arrived for 300&nbsp;ms, at most 1 second after its action.</li>
+    <li><strong>Screenshots are compared</strong> &mdash; A screenshot's <code>match</code> never found a difference, so every page passed. Differences over the threshold now fail, and <code>ignoreRegions</code> masks the right area after scrolling, inside a <code>selector</code> screenshot, and including padding and border.</li>
+    <li><strong>Two strings are compared as text</strong> &mdash; <code>eq</code>, <code>ne</code>, <code>in</code> and <code>notIn</code> compared <code>"007"</code> and <code>"7"</code> as numbers, and <code>"TRUE"</code> and <code>"true"</code> as booleans. A string is now converted only to compare it with a number or a boolean; use <code>eqIgnoreCase</code> for case.</li>
     <li><strong>A <code>match</code> needs a match</strong> &mdash; Without a <code>count</code>, it passed when nothing matched. It now needs at least one, as documented, and waits for late logs like an explicit count does.</li>
   </ul>
 
@@ -76,6 +85,8 @@ import CodeBlock from '../../components/CodeBlock.astro';
   <ul>
     <li><strong>Resource limits work</strong> &mdash; <code>maxCpu</code> and <code>maxMemory</code> were accepted and ignored. They now limit the service, worker, database or broker container. A container that uses more memory than <code>maxMemory</code> is killed.</li>
     <li><strong>Removed fields are errors</strong> &mdash; <code>minCpu</code>, <code>minMemory</code> and <code>uiPath</code> on items, and <code>timeoutSeconds</code> on a test (use <code>config.timeoutSeconds</code>), never did anything.</li>
+    <li><strong>Unknown keys are errors</strong> &mdash; A misspelled key or action type was ignored, so its setting silently did nothing. Unknown keys are now validation errors everywhere in a definition, and so is an empty assertion block. A <code>$schema</code> key for editors is allowed.</li>
+    <li><strong>YAML merge keys work</strong> &mdash; <code>&lt;&lt;: *base</code> was left out, and a file with only comments was taken for a definition. Values in <code>config.yaml</code>'s <code>env</code> must be strings.</li>
     <li><strong><code>wait</code> and <code>ui</code> inside <code>parallel</code></strong> &mdash; These failed when the test ran. They are now validation errors; put them in their own steps.</li>
   </ul>
 
@@ -103,8 +114,12 @@ import CodeBlock from '../../components/CodeBlock.astro';
     <li><strong>One failed call to Docker doesn't end crash detection</strong> &mdash; After one, a definition could pass although a service had crashed.</li>
   </ul>
 
-  <h3>Brokers</h3>
+  <h3>Databases and brokers</h3>
   <ul>
+    <li><strong>Database versions</strong> &mdash; Postgres 18 starts (it exited), <code>dbUser: root</code> works on MySQL, and MongoDB init scripts run against <code>dbName</code> instead of <code>test</code>.</li>
+    <li><strong>Queries are logged as they ran</strong> &mdash; A query with several statements, or a MySQL <code>CALL</code>, is one entry, failed if any statement failed. A Postgres statement that failed to prepare is logged as failed. Prepared statements' results are decoded in Postgres and MySQL (dates, decimals and large integers were wrong or missing), and a rejected MongoDB write is logged as failed. <code>rowsAffected</code> is always a number.</li>
+    <li><strong>Nothing goes missing</strong> &mdash; A MongoDB <code>find</code> or <code>aggregate</code> read over several batches is logged once with all its results, even when the driver continues it on another connection. Redis replies are paired with the right command, MongoDB <code>_id</code>s are kept, and NaN and Infinity no longer lose the whole entry.</li>
+    <li><strong>Kafka and RabbitMQ messages</strong> &mdash; Every batch of a Kafka produce or fetch is read, compressed batches (gzip, snappy, lz4, zstd) are decompressed, and recent clients that use topic IDs are understood. A RabbitMQ publish and delivery on the same channel no longer corrupt each other.</li>
     <li><strong>Brokers no longer fail to start at random</strong> &mdash; RabbitMQ and Kafka ran on internal ports that another connection could be using, and the definition failed with &ldquo;not ready&rdquo;.</li>
   </ul>
 
@@ -116,6 +131,10 @@ import CodeBlock from '../../components/CodeBlock.astro';
     <li><strong><code>dokkimi clean</code> keeps other projects' saved runs</strong> &mdash; Cleaning a project also deleted the saved runs of projects in its subfolders.</li>
     <li><strong><code>dokkimi clean</code> and <code>dokkimi uninstall</code> remove leftover containers and networks</strong> &mdash; They looked for the wrong Docker label and found none. <code>clean</code> stops with an error if Dokkimi is running but not responding.</li>
     <li><strong><code>dokkimi init</code> creates a valid example</strong> &mdash; The example definition failed validation.</li>
+    <li><strong>A lost daemon ends the run</strong> &mdash; If Dokkimi stopped answering, <code>dokkimi run</code> waited forever. It now stops after 30 seconds with &ldquo;Lost contact with Dokkimi&rdquo;, <code>--timeout</code> applies in a terminal too, and <code>dokkimi run</code> stops only its own run.</li>
+    <li><strong>Baselines stay in your project</strong> &mdash; Screenshot baselines are looked for from the definition's folder up to <code>.dokkimi/</code>, never above, and one is approved only once it's written.</li>
+    <li><strong>Concurrency settings apply</strong> &mdash; <code>DOKKIMI_MAX_*</code> variables now override the saved setting, and Dokkimi restarts an idle daemon to apply a change.</li>
+    <li><strong>Renamed variables</strong> &mdash; Dokkimi reads <code>DOKKIMI_DATABASE_URL</code>, <code>DOKKIMI_CONFIG_PATH</code> and <code>DOKKIMI_APP_VERSION</code>, and no longer the generic <code>DATABASE_URL</code>, <code>CONFIG_PATH</code> and <code>APP_VERSION</code>, which other tools set too.</li>
   </ul>
 
   <h2>v0.5.10</h2>

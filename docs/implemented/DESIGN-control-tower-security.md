@@ -1,6 +1,6 @@
 # Design: Control Tower security
 
-Implemented in v0.5.11. K1, K2 and K3 are the three parts: file paths, tokens, and CORS.
+Implemented in v0.6.0. K1, K2 and K3 are the three parts: file paths, tokens, and CORS.
 
 ## The problem
 
