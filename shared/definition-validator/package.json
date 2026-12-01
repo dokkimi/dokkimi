@@ -1,6 +1,6 @@
 {
   "name": "@dokkimi/definition-validator",
-  "version": "0.5.11",
+  "version": "0.6.0",
   "license": "Elastic-2.0",
   "description": "Shared item-definition validation constants and logic for CT and CLI",
   "main": "dist/index.js",
