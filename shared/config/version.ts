@@ -1,1 +1,1 @@
-export const DOKKIMI_VERSION = '0.6.0';
+export const DOKKIMI_VERSION = '0.6.1';
