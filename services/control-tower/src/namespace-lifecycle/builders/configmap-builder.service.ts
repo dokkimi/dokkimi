@@ -9,11 +9,7 @@ export interface ItemDefinitionLike {
   image?: string | null;
   port?: number | null;
   healthCheck?: string | null;
-  uiPath?: string | null;
-  domain?: string | null;
   env?: any;
-  minCpu?: number | null;
-  minMemory?: number | null;
   maxCpu?: number | null;
   maxMemory?: number | null;
   localDevPath?: string | null;
@@ -115,16 +111,6 @@ export class ConfigMapBuilderService {
           port: item.port,
           instanceItemId: item.id,
         };
-
-        // Also map domain if provided
-        if (item.domain) {
-          urlMap[item.domain] = {
-            scheme: 'https',
-            url: `https://${item.domain}`,
-            name: item.name,
-            instanceItemId: item.id,
-          };
-        }
       } else if (item.type === 'DATABASE' && item.containerName && item.id) {
         const dbType = item.database || 'postgres';
         const normalizedDbType = this.normalizeDatabaseType(dbType);

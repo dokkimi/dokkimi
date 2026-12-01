@@ -28,7 +28,6 @@ describe('ConfigMapBuilderService', () => {
           containerName: 'test-service',
           name: 'Test Service',
           port: 8080,
-          domain: 'test.example.com',
         },
         {
           id: 'item-2',
@@ -36,7 +35,6 @@ describe('ConfigMapBuilderService', () => {
           containerName: 'another-service',
           name: 'Another Service',
           port: 9090,
-          domain: null,
         },
       ];
 
@@ -73,12 +71,6 @@ describe('ConfigMapBuilderService', () => {
         port: 8080,
         instanceItemId: 'item-1',
       });
-      expect(urlMap['test.example.com']).toEqual({
-        scheme: 'https',
-        url: 'https://test.example.com',
-        name: 'Test Service',
-        instanceItemId: 'item-1',
-      });
       expect(urlMap['another-service']).toEqual({
         scheme: 'http',
         url: 'http://another-service',
@@ -101,7 +93,6 @@ describe('ConfigMapBuilderService', () => {
           containerName: 'test-service',
           name: 'Test Service',
           port: 8080,
-          domain: null,
         },
         {
           id: 'item-2',
@@ -109,7 +100,6 @@ describe('ConfigMapBuilderService', () => {
           containerName: 'test-db',
           name: 'Test DB',
           port: null,
-          domain: null,
         },
       ];
 
@@ -131,7 +121,6 @@ describe('ConfigMapBuilderService', () => {
           containerName: 'test-service',
           name: 'Test Service',
           port: 8080,
-          domain: null,
         },
         {
           id: 'item-2',
@@ -140,7 +129,6 @@ describe('ConfigMapBuilderService', () => {
           name: 'PostgreSQL DB',
           database: 'postgres',
           port: null,
-          domain: null,
         },
         {
           id: 'item-3',
@@ -149,7 +137,6 @@ describe('ConfigMapBuilderService', () => {
           name: 'MySQL DB',
           database: 'mysql',
           port: null,
-          domain: null,
         },
         {
           id: 'item-4',
@@ -158,7 +145,6 @@ describe('ConfigMapBuilderService', () => {
           name: 'MongoDB',
           database: 'mongodb',
           port: null,
-          domain: null,
         },
       ];
 
@@ -208,7 +194,6 @@ describe('ConfigMapBuilderService', () => {
           name: 'Postgres DB',
           database: 'postgres', // Should normalize to postgresql
           port: null,
-          domain: null,
         },
         {
           id: 'item-2',
@@ -217,7 +202,6 @@ describe('ConfigMapBuilderService', () => {
           name: 'Mongo DB',
           database: 'mongodb',
           port: null,
-          domain: null,
         },
         {
           id: 'item-3',
@@ -226,7 +210,6 @@ describe('ConfigMapBuilderService', () => {
           name: 'MariaDB',
           database: 'mariadb', // Should normalize to mysql
           port: null,
-          domain: null,
         },
       ];
 
@@ -249,7 +232,6 @@ describe('ConfigMapBuilderService', () => {
           containerName: 'test-service',
           name: 'Test Service',
           port: 8080,
-          domain: null,
         },
       ];
 
@@ -268,7 +250,6 @@ describe('ConfigMapBuilderService', () => {
           database: 'redis',
           noAuth: true,
           port: null,
-          domain: null,
         },
       ];
 
@@ -297,7 +278,6 @@ describe('ConfigMapBuilderService', () => {
           name: 'Test DB',
           database: 'postgres',
           port: null,
-          domain: null,
         },
         {
           id: undefined, // Missing id
@@ -306,7 +286,6 @@ describe('ConfigMapBuilderService', () => {
           name: 'Another DB',
           database: 'mysql',
           port: null,
-          domain: null,
         },
         {
           id: 'item-3',
@@ -315,7 +294,6 @@ describe('ConfigMapBuilderService', () => {
           name: 'Valid DB',
           database: 'postgresql',
           port: null,
-          domain: null,
         },
       ];
 
@@ -338,7 +316,6 @@ describe('ConfigMapBuilderService', () => {
           containerName: undefined as unknown as string,
           name: 'Test Service',
           port: 8080,
-          domain: null,
         },
         {
           id: 'item-2',
@@ -346,7 +323,6 @@ describe('ConfigMapBuilderService', () => {
           containerName: 'another-service',
           name: 'Another Service',
           port: null,
-          domain: null,
         },
         {
           id: 'item-3',
@@ -354,7 +330,6 @@ describe('ConfigMapBuilderService', () => {
           containerName: 'valid-service',
           name: 'Valid Service',
           port: 9090,
-          domain: null,
         },
       ];
 
@@ -392,7 +367,6 @@ describe('ConfigMapBuilderService', () => {
           containerName: 'test-service',
           name: 'Test Service',
           port: 8080,
-          domain: null,
         },
       ];
 
@@ -402,55 +376,6 @@ describe('ConfigMapBuilderService', () => {
         configMap.data?.httpMocks || '[]',
       ) as unknown[];
       expect(httpMocks).toEqual([]);
-    });
-
-    it('should include domain mapping when domain is provided', () => {
-      const items = [
-        {
-          id: 'item-1',
-          type: 'SERVICE' as const,
-          containerName: 'test-service',
-          name: 'Test Service',
-          port: 8080,
-          domain: 'api.example.com',
-        },
-      ];
-
-      const configMap = service.buildInterceptorConfigMap(namespace, items, []);
-
-      const urlMap = JSON.parse(configMap.data?.urlMap || '{}') as Record<
-        string,
-        ServiceInfo
-      >;
-      expect(urlMap['test-service']).toBeDefined();
-      expect(urlMap['api.example.com']).toEqual({
-        scheme: 'https',
-        url: 'https://api.example.com',
-        name: 'Test Service',
-        instanceItemId: 'item-1',
-      });
-    });
-
-    it('should not include domain mapping when domain is null', () => {
-      const items = [
-        {
-          id: 'item-1',
-          type: 'SERVICE' as const,
-          containerName: 'test-service',
-          name: 'Test Service',
-          port: 8080,
-          domain: null,
-        },
-      ];
-
-      const configMap = service.buildInterceptorConfigMap(namespace, items, []);
-
-      const urlMap = JSON.parse(configMap.data?.urlMap || '{}') as Record<
-        string,
-        ServiceInfo
-      >;
-      expect(urlMap['test-service']).toBeDefined();
-      expect(urlMap['api.example.com']).toBeUndefined();
     });
   });
 
@@ -465,7 +390,6 @@ describe('ConfigMapBuilderService', () => {
           containerName: 'svc-one',
           name: 'Service One',
           port: 8080,
-          domain: null,
         },
         {
           id: 'item-2',
@@ -474,7 +398,6 @@ describe('ConfigMapBuilderService', () => {
           name: 'DB One',
           database: 'postgres',
           port: null,
-          domain: null,
         },
       ];
 
@@ -495,7 +418,6 @@ describe('ConfigMapBuilderService', () => {
           containerName: 'no-id-svc',
           name: 'No ID',
           port: 8080,
-          domain: null,
         },
         {
           id: 'item-2',
@@ -503,7 +425,6 @@ describe('ConfigMapBuilderService', () => {
           containerName: undefined as unknown as string,
           name: 'No ContainerName',
           port: 8080,
-          domain: null,
         },
         {
           id: 'item-3',
@@ -511,7 +432,6 @@ describe('ConfigMapBuilderService', () => {
           containerName: 'valid-svc',
           name: 'Valid',
           port: 8080,
-          domain: null,
         },
       ];
 
@@ -617,7 +537,6 @@ describe('ConfigMapBuilderService', () => {
           dbUser: 'myuser',
           dbPassword: 'mypass',
           port: null,
-          domain: null,
         },
       ];
 
@@ -644,7 +563,6 @@ describe('ConfigMapBuilderService', () => {
           containerName: 'no-type-db',
           name: 'No Type DB',
           port: null,
-          domain: null,
         },
       ];
 
@@ -665,7 +583,6 @@ describe('ConfigMapBuilderService', () => {
           name: 'Redis',
           database: 'redis',
           port: null,
-          domain: null,
         },
       ];
 
@@ -703,7 +620,6 @@ describe('ConfigMapBuilderService', () => {
           name: 'RabbitMQ',
           broker: 'amqp',
           port: null,
-          domain: null,
         },
       ];
 
@@ -729,7 +645,6 @@ describe('ConfigMapBuilderService', () => {
           name: 'Kafka',
           broker: 'kafka',
           port: null,
-          domain: null,
         },
       ];
 
@@ -755,7 +670,6 @@ describe('ConfigMapBuilderService', () => {
           name: 'RabbitMQ',
           broker: 'amqp',
           port: null,
-          domain: null,
         },
         {
           id: 'item-2',
@@ -764,7 +678,6 @@ describe('ConfigMapBuilderService', () => {
           name: 'Kafka',
           broker: 'kafka',
           port: null,
-          domain: null,
         },
       ];
 
@@ -786,7 +699,6 @@ describe('ConfigMapBuilderService', () => {
           containerName: 'test-service',
           name: 'Test Service',
           port: 8080,
-          domain: null,
         },
       ];
 

@@ -68,24 +68,8 @@ class DefinitionItemDto {
   healthCheck?: string | null;
 
   @IsOptional()
-  @IsString()
-  uiPath?: string | null;
-
-  @IsOptional()
-  @IsString()
-  domain?: string | null;
-
-  @IsOptional()
   @IsObject()
   env?: Record<string, string> | null;
-
-  @IsOptional()
-  @IsNumber()
-  minCpu?: number | null;
-
-  @IsOptional()
-  @IsNumber()
-  minMemory?: number | null;
 
   @IsOptional()
   @IsNumber()

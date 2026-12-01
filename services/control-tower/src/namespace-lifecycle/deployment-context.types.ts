@@ -74,11 +74,7 @@ export interface DefinitionItem {
   image?: string | null;
   port?: number | null;
   healthCheck?: string | null;
-  uiPath?: string | null;
-  domain?: string | null;
   env?: Record<string, string> | null;
-  minCpu?: number | null;
-  minMemory?: number | null;
   maxCpu?: number | null;
   maxMemory?: number | null;
   localDevPath?: string | null;
