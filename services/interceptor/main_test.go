@@ -752,3 +752,19 @@ func TestHandleRequest_MarksItsOwnErrorsForSteps(t *testing.T) {
 		}
 	}
 }
+
+// A small compressed body that expands to far more is cut at the limit
+func TestDecompress_StopsAtTheLimit(t *testing.T) {
+	old := maxDecompressedBytes
+	maxDecompressedBytes = 1 << 10
+	defer func() { maxDecompressedBytes = old }()
+
+	var buf bytes.Buffer
+	gw := gzip.NewWriter(&buf)
+	gw.Write(make([]byte, 1<<20)) // 1 MB of zeros, about 1 KB compressed
+	gw.Close()
+
+	if got := len(decompress(buf.Bytes(), "gzip")); got != 1<<10 {
+		t.Errorf("decompressed %d bytes, want the limit of %d", got, 1<<10)
+	}
+}

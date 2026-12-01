@@ -262,6 +262,13 @@ func takeTargetFromPath(r *http.Request, urlMap UrlMap) {
 	if targetService(r, urlMap) != "" {
 		return
 	}
+	// An IP address is reached as it is, over HTTP unless the step says otherwise
+	if isIPHost(r.Host) {
+		if r.URL.Scheme == "" {
+			r.URL.Scheme = "http"
+		}
+		return
+	}
 	if strings.Contains(r.Host, ".") {
 		if r.URL.Scheme == "" {
 			r.URL.Scheme = "https" // external APIs are almost always HTTPS
@@ -272,6 +279,14 @@ func takeTargetFromPath(r *http.Request, urlMap UrlMap) {
 	if name := normalizeForUrlMap(r.Host); urlMap[name].Name != "" {
 		r.Host = name
 	}
+}
+
+// isIPHost reports whether a host, with or without a port, is an IP address
+func isIPHost(host string) bool {
+	if h, _, err := net.SplitHostPort(host); err == nil {
+		host = h
+	}
+	return net.ParseIP(strings.Trim(host, "[]")) != nil
 }
 
 // schemeUsed returns the scheme of a request received or made up by the interceptor.

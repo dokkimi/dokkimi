@@ -360,6 +360,10 @@ func TestProxyService_getTargetURL_StepScheme(t *testing.T) {
 		{"/api.example.com/v1", "", "https://api.example.com/v1"},
 		{"/api.example.com/v1", "http", "http://api.example.com/v1"},
 		{"/api.example.com/v1", "ftp", "https://api.example.com/v1"},
+		// An IP has dots too, but it isn't an external API
+		{"/10.0.0.5:8080/x", "", "http://10.0.0.5:8080/x"},
+		{"/10.0.0.5:8443/x", "https", "https://10.0.0.5:8443/x"},
+		{"/10.0.0.5/x", "", "http://10.0.0.5/x"},
 	} {
 		r := httptest.NewRequest("GET", "http://interceptor-service"+tc.path, nil)
 		if tc.scheme != "" {

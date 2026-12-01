@@ -143,10 +143,10 @@ func (e *TestExecutor) runStepLoop(ctx context.Context, fs flatStep, b stepBody,
 			if !stopOnFailure || hasUntil {
 				message := fmt.Sprintf("%s failed at iteration %d (continuing): %v", iterFS.label(), iterIdx, err)
 				e.testExecutionLogger.LogEvent("STEP_WARNING", message, &si, nil)
-				if !stopOnFailure {
-					*failures = append(*failures, message)
+				if hasUntil {
+					lastErr = err // a later poll that succeeds clears it
 				} else {
-					lastErr = err
+					*failures = append(*failures, message)
 				}
 				return nil, nil
 			}
@@ -162,10 +162,14 @@ func (e *TestExecutor) runStepLoop(ctx context.Context, fs flatStep, b stepBody,
 	if loopErr != nil {
 		return nil, lastAction, loopErr
 	}
+	// Polling with until ended on a failed poll
 	if lastErr != nil {
-		e.testExecutionLogger.LogEvent("STEP_FAILED",
-			fmt.Sprintf("%s failed at its last iteration: %v", fs.label(), lastErr), &si, nil)
-		return nil, lastAction, lastErr
+		message := fmt.Sprintf("%s failed at its last iteration: %v", fs.label(), lastErr)
+		if stopOnFailure {
+			e.testExecutionLogger.LogEvent("STEP_FAILED", message, &si, nil)
+			return nil, lastAction, lastErr
+		}
+		*failures = append(*failures, message)
 	}
 
 	if checksAfter {

@@ -371,7 +371,12 @@ const DokkimiErrorHeader = "X-Dokkimi-Error"
 // before forwarding. Keep in sync with the test agent's dokkimiSchemeHeader.
 const DokkimiSchemeHeader = "X-Dokkimi-Scheme"
 
-// decompress returns body as it is if it isn't compressed or can't be decompressed.
+// maxDecompressedBytes bounds a decompressed body: a small compressed body can
+// expand to far more. Control Tower takes at most 100 MB per log anyway.
+var maxDecompressedBytes int64 = 100 << 20
+
+// decompress returns body as it is if it isn't compressed or can't be
+// decompressed, and at most maxDecompressedBytes of it otherwise.
 func decompress(body []byte, encoding string) []byte {
 	var reader io.Reader
 	switch strings.ToLower(encoding) {
@@ -386,7 +391,7 @@ func decompress(body []byte, encoding string) []byte {
 		if err != nil {
 			// Some servers leave out the zlib header. Other bodies can look like the
 			// start of one without it, so it has to be complete.
-			if raw, err := io.ReadAll(flate.NewReader(bytes.NewReader(body))); err == nil {
+			if raw, err := io.ReadAll(io.LimitReader(flate.NewReader(bytes.NewReader(body)), maxDecompressedBytes)); err == nil {
 				return raw
 			}
 			return body
@@ -404,7 +409,7 @@ func decompress(body []byte, encoding string) []byte {
 	default:
 		return body
 	}
-	decompressed, err := io.ReadAll(reader)
+	decompressed, err := io.ReadAll(io.LimitReader(reader, maxDecompressedBytes))
 	if err != nil && len(decompressed) == 0 {
 		return body
 	}

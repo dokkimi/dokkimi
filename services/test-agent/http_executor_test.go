@@ -1,11 +1,16 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io"
+	"net/http"
+	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
+	"time"
 )
 
 func TestApiResponseToExtractDoc(t *testing.T) {
@@ -444,4 +449,43 @@ func TestAppendQueryParams(t *testing.T) {
 			t.Errorf("expected limit=10, got %q", result)
 		}
 	})
+}
+
+func TestSlowRequestIsSentOnce(t *testing.T) {
+	var hits atomic.Int32
+	slow := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		hits.Add(1)
+		time.Sleep(300 * time.Millisecond)
+	}))
+	defer slow.Close()
+	ct := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {}))
+	defer ct.Close()
+
+	e := NewTestExecutor(slow.URL, 50*time.Millisecond, nil, NewTestExecutionLogger(ct.URL, "inst", time.Second))
+	_, err := e.executeAPIStep(context.Background(), StepAction{Type: "httpRequest", Method: "POST", URL: "svc/orders"}, 0)
+	if err == nil {
+		t.Fatal("expected the timeout to fail the step")
+	}
+	if n := hits.Load(); n != 1 {
+		t.Errorf("the service got the request %d times, want 1", n)
+	}
+}
+
+func TestIsDialError(t *testing.T) {
+	// Nothing listens on a closed server's port: connecting fails
+	closed := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {}))
+	closed.Close()
+	_, err := http.Get(closed.URL)
+	if !isDialError(err) {
+		t.Errorf("connection refused should be a dial error: %v", err)
+	}
+
+	slow := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		time.Sleep(200 * time.Millisecond)
+	}))
+	defer slow.Close()
+	_, err = (&http.Client{Timeout: 20 * time.Millisecond}).Get(slow.URL)
+	if err == nil || isDialError(err) {
+		t.Errorf("a timeout after connecting is not a dial error: %v", err)
+	}
 }

@@ -9,6 +9,7 @@ import (
 	"io"
 	"log"
 	"mime/multipart"
+	"net"
 	"net/http"
 	"net/textproto"
 	"net/url"
@@ -17,8 +18,9 @@ import (
 )
 
 // executeAPIStep executes an HTTP request action. Only a request that never
-// reached the interceptor (a connection error) is sent again. Any response from
-// the service, 5xx included, is the step's result. When the interceptor answers
+// reached the interceptor (it couldn't connect) is sent again: after a timeout
+// or any other error the service may have it, so the step fails at once. Any
+// response from the service, 5xx included, is the step's result. When the interceptor answers
 // with X-Dokkimi-Error the step fails without a retry: the service may already
 // have received the request.
 // Returns an extraction document: { statusCode, headers, body }.
@@ -52,8 +54,12 @@ func (e *TestExecutor) executeAPIStep(ctx context.Context, action StepAction, st
 			return nil, fmt.Errorf("%s %s failed: %w", action.Method, action.URL, err)
 		}
 		if err != nil {
-			lastErr = err
 			log.Printf("Request failed with error: %v (URL: %s)", err, fullURL)
+			if !isDialError(err) {
+				// Sent, so possibly received: never send it again
+				return nil, fmt.Errorf("%s %s failed: %s", action.Method, action.URL, rootCause(err))
+			}
+			lastErr = err
 			continue
 		}
 
@@ -67,6 +73,13 @@ func (e *TestExecutor) executeAPIStep(ctx context.Context, action StepAction, st
 
 	log.Printf("Request failed after %d retries: %v", maxRetries+1, lastErr)
 	return nil, fmt.Errorf("%s %s failed: %s", action.Method, action.URL, rootCause(lastErr))
+}
+
+// isDialError reports whether connecting to the interceptor failed, so the
+// request was never sent
+func isDialError(err error) bool {
+	var opErr *net.OpError
+	return errors.As(err, &opErr) && opErr.Op == "dial"
 }
 
 // dokkimiErrorHeader marks a response the interceptor made because it couldn't
