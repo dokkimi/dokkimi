@@ -1,5 +1,5 @@
 # Build context: repo root (docker build -f services/control-tower/Dockerfile .)
-FROM node:22-alpine AS builder
+FROM node:26-alpine AS builder
 
 WORKDIR /app
 
@@ -25,6 +25,9 @@ COPY apps/studio-dokkimi/package.json apps/studio-dokkimi/
 # Copy Prisma schema (needed for install/generate)
 COPY shared/prisma/ shared/prisma/
 
+# Node 25+ no longer ships yarn or Corepack
+RUN npm install -g corepack@0.36.0 && corepack enable
+
 # Install dependencies
 RUN yarn install --immutable
 
@@ -46,7 +49,7 @@ RUN yarn workspace @dokkimi/config build && \
     yarn workspace control-tower build
 
 # Production stage
-FROM node:22-alpine
+FROM node:26-alpine
 
 ARG VERSION=dev
 ENV DOKKIMI_APP_VERSION=${VERSION}
@@ -84,7 +87,8 @@ COPY --from=builder /app/services/control-tower/package.json services/control-to
 COPY --from=builder /app/services/control-tower/dist/ services/control-tower/dist/
 
 # Install production dependencies only
-RUN yarn workspaces focus control-tower --production
+RUN npm install -g corepack@0.36.0 && corepack enable && \
+    yarn workspaces focus control-tower --production
 
 # Generate Prisma client in production image
 RUN npx prisma generate --schema=shared/prisma/postgresql/schema.prisma

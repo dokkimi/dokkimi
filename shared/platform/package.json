@@ -11,7 +11,7 @@
     "clean": "shx rm -rf dist"
   },
   "devDependencies": {
-    "@types/node": "^26.0.0",
+    "@types/node": "^22.0.0",
     "@types/tar-stream": "^3.1.4",
     "shx": "^0.4.0",
     "typescript": "^6.0.3"

@@ -23,11 +23,12 @@ jobs:
 
       - uses: actions/setup-node@v5
         with:
-          node-version: 22
+          node-version: 26
           cache: yarn
 
+      # Node 25+ no longer ships Corepack
       - name: Enable Corepack (Yarn 4)
-        run: corepack enable
+        run: npm install -g corepack@0.36.0 && corepack enable
 
       - name: Install dependencies
         run: yarn install --immutable
@@ -71,11 +72,12 @@ jobs:
 
       - uses: actions/setup-node@v5
         with:
-          node-version: 22
+          node-version: 26
           cache: yarn
 
+      # Node 25+ no longer ships Corepack
       - name: Enable Corepack (Yarn 4)
-        run: corepack enable
+        run: npm install -g corepack@0.36.0 && corepack enable
 
       - uses: actions/setup-go@v6
         with:
@@ -175,11 +177,12 @@ jobs:
 
       - uses: actions/setup-node@v5
         with:
-          node-version: 22
+          node-version: 26
           cache: yarn
 
+      # Node 25+ no longer ships Corepack
       - name: Enable Corepack (Yarn 4)
-        run: corepack enable
+        run: npm install -g corepack@0.36.0 && corepack enable
 
       - name: Install dependencies
         run: yarn install --immutable

@@ -46,7 +46,7 @@
   },
   "devDependencies": {
     "@types/jest": "^30.0.0",
-    "@types/node": "^26.0.0",
+    "@types/node": "^22.0.0",
     "concurrently": "^10.0.3",
     "jest": "^30.4.2",
     "shx": "^0.4.0",
