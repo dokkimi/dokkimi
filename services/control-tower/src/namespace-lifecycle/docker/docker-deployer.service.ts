@@ -26,6 +26,7 @@ import { InstanceItemService } from '../../namespace/instance-item.service';
 import { NamespaceInstanceService } from '../../namespace/namespace-instance.service';
 import { usesBrowser } from '@dokkimi/definition-validator';
 import { ItemStatus } from '@prisma/client';
+import { CtAuthService } from '../../auth/ct-auth.service';
 
 const CRASH_CHECK_INTERVAL_MS = 3000;
 
@@ -64,6 +65,7 @@ export class DockerDeployerService {
     private readonly imagePuller: DockerImagePullerService,
     private readonly instanceItemService: InstanceItemService,
     private readonly instanceService: NamespaceInstanceService,
+    private readonly ctAuth: CtAuthService,
   ) {}
 
   /**
@@ -85,6 +87,9 @@ export class DockerDeployerService {
   ): Promise<void> {
     const instanceId = ctx.instanceId;
     const attachChromium = usesBrowser(ctx.definition.tests);
+
+    // Its sidecars' token, for this instance and its items only
+    this.ctAuth.issueInstanceToken(instanceId, ctx.instanceItemIds.values());
 
     try {
       await this.instanceService.updateInstanceDockerNetwork(
@@ -573,6 +578,7 @@ export class DockerDeployerService {
       await this.dockerClient.removeNetwork(instanceId);
     } finally {
       this.logCollector.stopCollecting(instanceId);
+      this.ctAuth.revokeInstanceToken(instanceId);
     }
     this.dockerConfig.cleanupConfigDir(instanceId);
     this.logger.log(`Teardown complete for instance ${instanceId}`);

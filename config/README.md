@@ -22,7 +22,7 @@ Key sections:
 - **database** — default credentials and Dokkimi app database URL (SQLite locally, `DOKKIMI_DATABASE_URL` overrides it, e.g. for cloud)
 - **storage** — local storage paths for run artifacts and init files
 - **logging** — format and level
-- **cors** — allowed origins for local development
+- **cors** — web origins allowed to read Control Tower's replies (none by default)
 
 ## TypeScript Configuration Package
 

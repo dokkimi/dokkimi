@@ -27,6 +27,32 @@ beforeEach(() => {
 // fetchJson
 // ---------------------------------------------------------------------------
 
+describe('the daemon token', () => {
+  afterEach(() => {
+    delete process.env.DOKKIMI_CT_TOKEN;
+  });
+
+  it('is sent by every helper', async () => {
+    process.env.DOKKIMI_CT_TOKEN = 'daemon-token';
+    mockFetch.mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({}),
+    });
+    await fetchJson('http://ct/a');
+    await fetchJsonOrThrow('http://ct/b');
+    await fetchAction('http://ct/c', 'POST');
+    await fetchPost('http://ct/d', {});
+    await fetchPostWithError('http://ct/e', {});
+    await stopRun('http://ct', 'r');
+    await checkService('ct', 'http://ct');
+    for (const [, init] of mockFetch.mock.calls) {
+      expect(init.headers.Authorization).toBe('Bearer daemon-token');
+    }
+    expect(mockFetch).toHaveBeenCalledTimes(7);
+  });
+});
+
 describe('fetchJson', () => {
   it('returns parsed JSON on success', async () => {
     mockFetch.mockResolvedValue({

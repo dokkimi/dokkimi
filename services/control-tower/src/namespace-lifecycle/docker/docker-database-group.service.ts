@@ -10,6 +10,7 @@ import {
 } from '../builders/database-config.service';
 import { RunStorageService } from '../../storage/run-storage.service';
 import { envArrayToRecord } from './env.utils';
+import { CtAuthService } from '../../auth/ct-auth.service';
 
 /**
  * The major version in a Postgres image's tag ("postgres:18", "16-alpine",
@@ -30,6 +31,7 @@ export class DockerDatabaseGroupService {
     private readonly dockerClient: DockerClientService,
     private readonly databaseConfig: DatabaseConfigService,
     private readonly runStorage: RunStorageService,
+    private readonly ctAuth: CtAuthService,
   ) {}
 
   async createDatabaseGroup(
@@ -70,6 +72,7 @@ export class DockerDatabaseGroupService {
       databasePort: String(internalPort),
       instanceItemName: item.name,
       namespace: instanceId,
+      ctToken: this.ctAuth.instanceToken(instanceId),
       namespaceItemId: instanceItemId,
       testAgentUrl: `http://test-agent-service:${config.services.testAgent.port}`,
       dbUser: resolved.dbUser,

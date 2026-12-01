@@ -1,5 +1,6 @@
 import { NotFoundException } from '@nestjs/common';
 import { DockerDeployerService } from './docker-deployer.service';
+import { CtAuthService } from '../../auth/ct-auth.service';
 import { DeploymentContext } from '../deployment-context.types';
 
 jest.mock('dockerode', () => jest.fn(() => ({})));
@@ -235,6 +236,7 @@ describe('DockerDeployerService', () => {
     mockInstanceService.failIfActive.mockReset().mockResolvedValue(true);
     mockInstanceService.markRunning.mockReset().mockResolvedValue(true);
 
+    const ctAuth = new CtAuthService();
     const deployConfig = new DockerDeployConfigService(mockDockerConfig as any);
     const serviceGroupSvc = new DockerServiceGroupService(
       mockDockerClient as any,
@@ -242,11 +244,13 @@ describe('DockerDeployerService', () => {
       mockCaService as any,
       deployConfig,
       { getBaselinesDir: () => '/nonexistent' } as any,
+      ctAuth,
     );
     const databaseGroupSvc = new DockerDatabaseGroupService(
       mockDockerClient as any,
       mockDatabaseConfig as any,
       mockRunStorage as any,
+      ctAuth,
     );
     const brokerGroupSvc = new DockerBrokerGroupService(
       mockDockerClient as any,
@@ -258,6 +262,7 @@ describe('DockerDeployerService', () => {
           internalPort: 55672,
         }),
       } as any,
+      ctAuth,
     );
     const imagePuller = new DockerImagePullerService(
       mockDockerClient as any,
@@ -280,6 +285,7 @@ describe('DockerDeployerService', () => {
       imagePuller,
       mockInstanceItemService as any,
       mockInstanceService as any,
+      ctAuth,
     );
   });
 

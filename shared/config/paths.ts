@@ -20,9 +20,13 @@ export function formatRunTimestamp(date: Date): string {
  * legally appear inside another path has to go first: the leading separator on
  * POSIX, and on Windows the drive letter — a colon is illegal in a path
  * component, so leaving `C:` in place produces an unwritable path.
+ *
+ * The path is normalised before it is stripped, so `..` in an absolute path
+ * can't climb out of the runs directory (`/a/../../..` becomes `/`). A
+ * relative path with `..` still can: Control Tower accepts only absolute ones.
  */
 export function projectRunsDir(projectPath: string): string {
-  const stripped = projectPath
+  const stripped = (projectPath ? path.normalize(projectPath) : '')
     .replace(/^[a-zA-Z]:/, '') // Windows drive letter
     .replace(/^[\\/]+/, '') // leading separator(s), including a UNC prefix
     .replace(/:/g, '_'); // any remaining colon is illegal on Windows

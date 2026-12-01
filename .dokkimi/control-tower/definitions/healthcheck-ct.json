@@ -21,7 +21,10 @@
           "action": {
             "type": "httpRequest",
             "method": "GET",
-            "url": "control-tower/health"
+            "url": "control-tower/health",
+            "headers": {
+              "Authorization": "Bearer ${{CT_TEST_TOKEN}}"
+            }
           },
           "assertions": [
             {
@@ -61,7 +64,8 @@
             "method": "POST",
             "url": "control-tower/logs/http",
             "headers": {
-              "Content-Type": "application/json"
+              "Content-Type": "application/json",
+              "Authorization": "Bearer ${{CT_TEST_TOKEN}}"
             },
             "body": {
               "instanceId": "{{instanceId}}",
@@ -100,7 +104,8 @@
             "method": "POST",
             "url": "control-tower/test-complete",
             "headers": {
-              "Content-Type": "application/json"
+              "Content-Type": "application/json",
+              "Authorization": "Bearer ${{CT_TEST_TOKEN}}"
             },
             "body": {
               "testRunId": "{{instanceId}}",

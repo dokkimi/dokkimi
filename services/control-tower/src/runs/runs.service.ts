@@ -68,6 +68,9 @@ export class RunsService implements OnApplicationBootstrap {
       );
     }
 
+    // Before anything is saved: a refused path mustn't leave a PENDING run
+    this.runStorage.checkRunPaths(projectPath ?? '', definitionNames);
+
     await this.cleanup.prepareForNewRun(projectPath);
 
     const run = await this.prisma.run.create({

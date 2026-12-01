@@ -14,7 +14,7 @@ function testAgentTimeout(value?: string): string | undefined {
     const { ConfigLoader } = require('./config.loader');
     timeout = buildTestAgentEnvVars(
       ConfigLoader.getInstance().load(configPath),
-      { namespace: 'ns' },
+      { namespace: 'ns', ctToken: 't' },
     ).find((e) => e.name === 'HTTP_TIMEOUT_MS')?.value;
   });
   return timeout;

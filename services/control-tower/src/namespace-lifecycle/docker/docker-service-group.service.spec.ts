@@ -114,6 +114,7 @@ beforeEach(() => {
     mockCaService as any,
     mockDeployConfig as any,
     { getBaselinesDir: () => '/nonexistent' } as any,
+    { instanceToken: () => 'tok' } as any,
   );
 });
 

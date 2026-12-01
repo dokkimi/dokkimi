@@ -5,6 +5,7 @@ import {
   OnModuleInit,
   OnModuleDestroy,
 } from '@nestjs/common';
+import { SidecarRoute } from '../../auth/auth.decorators';
 import { TelemetryService } from '../../telemetry/telemetry.service';
 import { HttpLogProcessorService } from '../processors/http-log-processor.service';
 import { ConsoleLogProcessorService } from '../processors/console-log-processor.service';
@@ -87,6 +88,7 @@ export class LogProcessorController implements OnModuleInit, OnModuleDestroy {
     this.testValidationLogCount = 0;
   }
 
+  @SidecarRoute({ instanceField: 'instanceId' })
   @Post('http')
   async receiveHttpLog(@Body() message: HttpLogMessageDto) {
     await this.httpLogProcessor.process(message, message.instanceId);
@@ -94,6 +96,7 @@ export class LogProcessorController implements OnModuleInit, OnModuleDestroy {
     return { received: true };
   }
 
+  @SidecarRoute({ instanceField: 'instanceId' })
   @Post('console')
   async receiveConsoleLog(
     @Body() message: RawConsoleLogDto | RawConsoleLogDto[],
@@ -103,6 +106,7 @@ export class LogProcessorController implements OnModuleInit, OnModuleDestroy {
     return { received: true };
   }
 
+  @SidecarRoute({ instanceField: 'instanceId' })
   @Post('database')
   async receiveDatabaseLog(@Body() message: DatabaseLogMessageDto) {
     await this.databaseLogProcessor.process(message, message.instanceId);
@@ -110,6 +114,7 @@ export class LogProcessorController implements OnModuleInit, OnModuleDestroy {
     return { received: true };
   }
 
+  @SidecarRoute({ instanceField: 'instanceId' })
   @Post('message')
   async receiveMessageLog(@Body() message: MessageLogMessageDto) {
     await this.messageLogProcessor.process(message, message.instanceId);
@@ -117,6 +122,7 @@ export class LogProcessorController implements OnModuleInit, OnModuleDestroy {
     return { received: true };
   }
 
+  @SidecarRoute({ instanceField: 'instanceId' })
   @Post('test-execution')
   async receiveTestExecutionLog(@Body() message: TestExecutionLogMessageDto) {
     await this.testExecutionLogProcessor.process(message, message.instanceId);
@@ -124,6 +130,7 @@ export class LogProcessorController implements OnModuleInit, OnModuleDestroy {
     return { received: true };
   }
 
+  @SidecarRoute({ instanceField: 'instanceId' })
   @Post('test-validation')
   async receiveTestValidationLog(@Body() message: TestValidationLogMessageDto) {
     await this.testValidationLogProcessor.process(message, message.instanceId);

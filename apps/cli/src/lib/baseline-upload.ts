@@ -1,6 +1,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import { definitionActions, uiSubSteps } from '@dokkimi/definition-validator';
+import { ctAuthHeaders } from '@dokkimi/config';
 
 /**
  * The folders a definition's baselines directory can be in, nearest first:
@@ -101,6 +102,7 @@ export async function uploadBaseline(
   try {
     const res = await fetch(`${ctUrl}/baselines`, {
       method: 'POST',
+      headers: ctAuthHeaders(),
       body: form,
       signal: AbortSignal.timeout(timeoutMs),
     });

@@ -1,5 +1,6 @@
 import * as path from 'path';
 import * as readline from 'readline';
+import { ctAuthHeaders } from '@dokkimi/config';
 
 // ---------------------------------------------------------------------------
 // Timeouts
@@ -43,6 +44,10 @@ export function prompt(question: string): Promise<string> {
 
 // ---------------------------------------------------------------------------
 // HTTP helpers
+//
+// They call only Control Tower, and send its daemon token (DOKKIMI_CT_TOKEN,
+// else ~/.dokkimi/ct-token), read on each request so a restarted daemon's new
+// token is picked up.
 // ---------------------------------------------------------------------------
 
 export async function fetchJson<T>(
@@ -50,7 +55,10 @@ export async function fetchJson<T>(
   timeoutMs = TIMEOUT_FETCH,
 ): Promise<T | null> {
   try {
-    const res = await fetch(url, { signal: AbortSignal.timeout(timeoutMs) });
+    const res = await fetch(url, {
+      headers: ctAuthHeaders(),
+      signal: AbortSignal.timeout(timeoutMs),
+    });
     if (!res.ok) {
       return null;
     }
@@ -72,6 +80,7 @@ export async function fetchJsonOrThrow<T>(
   let res: Response;
   try {
     res = await fetch(url, {
+      headers: ctAuthHeaders(),
       signal: AbortSignal.timeout(opts.timeoutMs ?? TIMEOUT_FETCH),
     });
   } catch (err) {
@@ -98,6 +107,7 @@ export async function fetchAction(
   try {
     const res = await fetch(url, {
       method,
+      headers: ctAuthHeaders(),
       signal: AbortSignal.timeout(timeoutMs),
     });
     return res.ok;
@@ -114,7 +124,7 @@ export async function stopRun(ctUrl: string, runId: string): Promise<boolean> {
   try {
     const res = await fetch(`${ctUrl}/runs/stop`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...ctAuthHeaders() },
       body: JSON.stringify({ runId }),
       signal: AbortSignal.timeout(TIMEOUT_ACTION),
     });
@@ -132,7 +142,7 @@ export async function fetchPost<T>(
   try {
     const res = await fetch(url, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...ctAuthHeaders() },
       body: JSON.stringify(body),
       signal: AbortSignal.timeout(timeoutMs),
     });
@@ -157,7 +167,7 @@ export async function fetchPostWithError<T>(
   try {
     const res = await fetch(url, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...ctAuthHeaders() },
       body: JSON.stringify(body),
       signal: AbortSignal.timeout(timeoutMs),
     });
@@ -200,6 +210,7 @@ export async function checkService(
 ): Promise<ServiceCheck> {
   try {
     const res = await fetch(`${url}/health`, {
+      headers: ctAuthHeaders(),
       signal: AbortSignal.timeout(TIMEOUT_HEALTH),
     });
     if (res.ok) {

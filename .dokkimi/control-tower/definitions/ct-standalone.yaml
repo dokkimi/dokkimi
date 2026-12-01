@@ -12,6 +12,8 @@ tests:
           type: httpRequest
           method: GET
           url: control-tower/health
+          headers:
+            Authorization: Bearer ${{CT_TEST_TOKEN}}
         assertions:
           - assertions:
               - path: $.response.status
@@ -25,6 +27,7 @@ tests:
           method: POST
           url: control-tower/runs
           headers:
+            Authorization: Bearer ${{CT_TEST_TOKEN}}
             Content-Type: application/json
           body:
             definitions:
@@ -55,6 +58,8 @@ tests:
           type: httpRequest
           method: GET
           url: 'control-tower/runs/{{runId}}/status'
+          headers:
+            Authorization: Bearer ${{CT_TEST_TOKEN}}
         assertions:
           - assertions:
               - path: $.response.status
@@ -73,6 +78,8 @@ tests:
           type: httpRequest
           method: GET
           url: control-tower/runs/latest
+          headers:
+            Authorization: Bearer ${{CT_TEST_TOKEN}}
         assertions:
           - assertions:
               - path: $.response.status
@@ -86,6 +93,8 @@ tests:
           type: httpRequest
           method: POST
           url: control-tower/runs/stop
+          headers:
+            Authorization: Bearer ${{CT_TEST_TOKEN}}
         assertions:
           - assertions:
               - path: $.response.status
@@ -104,6 +113,8 @@ tests:
           type: httpRequest
           method: GET
           url: 'control-tower/runs/{{runId}}/status'
+          headers:
+            Authorization: Bearer ${{CT_TEST_TOKEN}}
         assertions:
           - assertions:
               - path: $.response.status
@@ -117,6 +128,8 @@ tests:
           type: httpRequest
           method: DELETE
           url: 'control-tower/runs/{{runId}}'
+          headers:
+            Authorization: Bearer ${{CT_TEST_TOKEN}}
         assertions:
           - assertions:
               - path: $.response.status
@@ -130,6 +143,8 @@ tests:
           type: httpRequest
           method: GET
           url: 'control-tower/runs/{{runId}}/status'
+          headers:
+            Authorization: Bearer ${{CT_TEST_TOKEN}}
         assertions:
           - assertions:
               - path: $.response.status
@@ -144,6 +159,8 @@ tests:
           type: httpRequest
           method: GET
           url: control-tower/namespaces/instances
+          headers:
+            Authorization: Bearer ${{CT_TEST_TOKEN}}
         assertions:
           - assertions:
               - path: $.response.status
@@ -163,18 +180,28 @@ tests:
             - type: httpRequest
               method: GET
               url: 'control-tower/logs/http/instance/{{fakeInstanceId}}'
+              headers:
+                Authorization: Bearer ${{CT_TEST_TOKEN}}
             - type: httpRequest
               method: GET
               url: 'control-tower/logs/console/instance/{{fakeInstanceId}}'
+              headers:
+                Authorization: Bearer ${{CT_TEST_TOKEN}}
             - type: httpRequest
               method: GET
               url: 'control-tower/logs/database/instance/{{fakeInstanceId}}'
+              headers:
+                Authorization: Bearer ${{CT_TEST_TOKEN}}
             - type: httpRequest
               method: GET
               url: 'control-tower/logs/test-execution/instance/{{fakeInstanceId}}'
+              headers:
+                Authorization: Bearer ${{CT_TEST_TOKEN}}
             - type: httpRequest
               method: GET
               url: 'control-tower/logs/assertion-results/instance/{{fakeInstanceId}}'
+              headers:
+                Authorization: Bearer ${{CT_TEST_TOKEN}}
   - name: Log ingestion endpoints (absorbed from LPS)
     variables:
       instanceId: inst-standalone-1
@@ -188,6 +215,7 @@ tests:
               method: POST
               url: control-tower/logs/http
               headers:
+                Authorization: Bearer ${{CT_TEST_TOKEN}}
                 Content-Type: application/json
               body:
                 instanceId: '{{instanceId}}'
@@ -201,6 +229,7 @@ tests:
               method: POST
               url: control-tower/logs/console
               headers:
+                Authorization: Bearer ${{CT_TEST_TOKEN}}
                 Content-Type: application/json
               body:
                 instanceId: '{{instanceId}}'
@@ -216,6 +245,7 @@ tests:
           method: POST
           url: control-tower/test-complete
           headers:
+            Authorization: Bearer ${{CT_TEST_TOKEN}}
             Content-Type: application/json
           body:
             testRunId: '{{instanceId}}'

@@ -2,7 +2,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { fetchJson, resolveUri } from '../lib/cli-utils';
-import { loadConfig } from '@dokkimi/config';
+import { ctAuthHeaders, loadConfig } from '@dokkimi/config';
 import { resolveDefinitions } from '@dokkimi/definition-resolver';
 import { findBaselinesDir, newBaselinesDir } from '../lib/baseline-upload';
 import { openFile } from '../lib/editor';
@@ -147,7 +147,7 @@ export async function updateVerdict(
   try {
     await fetch(`${ctUrl}/artifacts/${artifactId}/verdict`, {
       method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...ctAuthHeaders() },
       body: JSON.stringify({ verdict }),
       signal: AbortSignal.timeout(5000),
     });

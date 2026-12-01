@@ -248,6 +248,7 @@ func (l *TestExecutionLogger) sendLog(message TestExecutionLogMessage) {
 	}
 
 	req.Header.Set("Content-Type", "application/json")
+	setCTAuth(req)
 
 	// Send with timeout, but don't block if it fails
 	resp, err := l.httpClient.Do(req)

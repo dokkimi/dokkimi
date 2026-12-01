@@ -8,6 +8,7 @@ import (
 	"log"
 	"net"
 	"net/http"
+	"strings"
 	"sync"
 	"time"
 )
@@ -193,6 +194,9 @@ func (h *HealthChecker) postWithRetry(url string, body []byte) error {
 			return err
 		}
 		req.Header.Set("Content-Type", "application/json")
+		if strings.HasPrefix(url, h.config.ControlTowerURL) {
+			setCTAuth(req)
+		}
 
 		resp, err := h.httpClient.Do(req)
 		if err == nil {

@@ -35,6 +35,7 @@ CT's internal feature modules:
 | `log-query/`                          | Log read path (`GET /logs/*/instance/:id`)                                                                 |
 | `test-validation/` (formerly TVS)     | Receives and stores assertion results from test-agent, updates test status, calls `RunsService` in-process |
 | `health/`                             | Single aggregated `/health`; readiness updates from sidecars via `POST /health/status`                     |
+| `auth/`                               | Who may call Control Tower: the daemon token, instance tokens and the `Host` check (see below)             |
 
 ### Go (run inside Docker containers as sidecars)
 
@@ -265,6 +266,17 @@ Log ingestion is HTTP-only — interceptors, DB Proxy, Broker Proxy and the test
 | CT modules      | DB                                            | Prisma               | Store logs and assertion results                                                       |
 | test-validation | RunsService (in-process)                      | direct injected call | Signal validation complete → CT updates run status                                     |
 
+### Who may call Control Tower
+
+Every request passes one global guard (`auth/`):
+
+- **`Host` check, first.** The `Host` header must name `localhost`, `127.0.0.1`, `[::1]`, `0.0.0.0`, `host.docker.internal`, the configured `CONTROL_TOWER_HOST`, a name in `DOKKIMI_CT_ALLOWED_HOSTS`, or any IP address (the interceptor health-checks a service at its container IP). Anything else gets 403. This stops DNS rebinding, which needs a hostname the attacker controls.
+- **Daemon token.** Generated when Control Tower starts and written to `~/.dokkimi/ct-token` (mode 0600) before it listens, or taken from `DOKKIMI_CT_TOKEN` when that is set (a container, or a remote Control Tower and its clients), in which case no file is written. The CLI, MCP server and service manager send it as `Authorization: Bearer <token>`. It allows every route.
+- **Instance token.** `<instanceId>.<secret>`, issued when an instance is deployed and dropped at its teardown, kept only in memory. It is passed to that instance's sidecars only, as `DOKKIMI_TOKEN`, and allows only the routes marked `@SidecarRoute()`: `/logs/*`, `/health/status`, `/artifacts`, `/test-complete` and `/instances/:id/run-stage`. On those routes `SidecarBindingInterceptor` replaces the body's instance (`instanceId`, or `testRunId`) with the token's, on every entry of an array, and refuses an `instanceItemId` of another instance. `run-stage` must name the token's own instance.
+- **Open:** `GET /health` only. Anything else without a valid token gets 401.
+
+Sidecars add the token only to requests bound for Control Tower, never to the test agent's endpoints or to traffic they proxy for the service under test. CORS allows no origin by default (`cors.origins`).
+
 ### Log delivery reliability ("captured means observable")
 
 Sidecars (interceptor, db-proxy, broker-proxy) dual-write every captured log: to Control
@@ -295,7 +307,7 @@ The CLI uses `@dokkimi/service-manager` to manage Control Tower as a background 
 
    A PID identifies a process only together with its start time: a PID is reused once its process ends, often after a reboot. The CLI only kills, or waits on, a PID from `daemon.json` or `daemon.lock` whose process started at the recorded time.
 
-2. **Health checks**: Control Tower's `GET /health` returns `{ status, service, version, activeRun }`; `status` is `unhealthy` (still HTTP 200) when its database fails, and counts as not ready.
+2. **Health checks**: Control Tower's `GET /health` is open, but without the daemon token returns only `{ status, service }`. With it, it returns `{ status, service, version, activeRun, concurrency, checks }`, which the restart check above reads, so the service manager sends the token. `status` is `unhealthy` (still HTTP 200) when its database fails, and counts as not ready.
 
 3. **Logs**: Each service writes to `~/.dokkimi/logs/{service}.log` via a rotating file writer (10 MB max, 1 backup).
 

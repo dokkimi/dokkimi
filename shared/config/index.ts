@@ -7,4 +7,5 @@ export * from './assertions';
 export * from './user-prefs';
 export * from './version';
 export * from './paths';
+export * from './ct-token';
 export * from './outcome';

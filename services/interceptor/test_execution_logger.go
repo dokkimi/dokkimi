@@ -128,6 +128,7 @@ func (l *TestExecutionLogger) send(msg TestExecutionLogMessage) {
 		return
 	}
 	req.Header.Set("Content-Type", "application/json")
+	setCTAuth(req)
 
 	resp, err := l.httpClient.Do(req)
 	if err != nil {

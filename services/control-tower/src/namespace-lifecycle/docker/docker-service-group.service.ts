@@ -22,6 +22,7 @@ import {
   mountFileName,
 } from '../../storage/run-storage.service';
 import * as fs from 'fs';
+import { CtAuthService } from '../../auth/ct-auth.service';
 
 @Injectable()
 export class DockerServiceGroupService {
@@ -33,6 +34,7 @@ export class DockerServiceGroupService {
     private readonly caService: DockerCaService,
     private readonly deployConfig: DockerDeployConfigService,
     private readonly runStorage: RunStorageService,
+    private readonly ctAuth: CtAuthService,
   ) {}
 
   async createGlobalInterceptor(
@@ -45,6 +47,7 @@ export class DockerServiceGroupService {
     const envEntries = buildInterceptorEnvVars(config, {
       namespace: instanceId,
       apiKey: 'dokkimi-interceptor-key',
+      ctToken: this.ctAuth.instanceToken(instanceId),
       dnsIP: dockerDnsIP,
       origin: '',
       testAgentUrl: `http://test-agent-service:${config.services.testAgent.port}`,
@@ -82,6 +85,7 @@ export class DockerServiceGroupService {
     const config = getConfig();
     const envEntries = buildTestAgentEnvVars(config, {
       namespace: networkName,
+      ctToken: this.ctAuth.instanceToken(instanceId),
       browserURL: hasUi
         ? `http://chromium:${config.services.chromium.port}`
         : undefined,
@@ -141,6 +145,7 @@ export class DockerServiceGroupService {
     const interceptorEnv = buildInterceptorEnvVars(config, {
       namespace: instanceId,
       apiKey: 'dokkimi-interceptor-key',
+      ctToken: this.ctAuth.instanceToken(instanceId),
       dnsIP: dockerDnsIP,
       origin: item.name,
       instanceItemName: item.name,
@@ -314,6 +319,7 @@ export class DockerServiceGroupService {
     const interceptorEnv = buildInterceptorEnvVars(config, {
       namespace: instanceId,
       apiKey: 'dokkimi-interceptor-key',
+      ctToken: this.ctAuth.instanceToken(instanceId),
       dnsIP: dockerDnsIP,
       origin: 'chromium',
       instanceItemName: 'chromium',

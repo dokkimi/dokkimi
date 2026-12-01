@@ -1,4 +1,6 @@
 export interface InterceptorEnvVars extends Record<string, string | undefined> {
+  /** The instance token: lets this sidecar call Control Tower's sidecar routes */
+  DOKKIMI_TOKEN: string;
   // Required
   PORT: string;
   CONTROL_TOWER_URL: string;
@@ -17,6 +19,8 @@ export interface InterceptorEnvVars extends Record<string, string | undefined> {
 }
 
 export interface TestAgentEnvVars extends Record<string, string | undefined> {
+  /** The instance token: lets this sidecar call Control Tower's sidecar routes */
+  DOKKIMI_TOKEN: string;
   PORT: string;
   CONTROL_TOWER_URL: string;
   CONFIG_MAP_NAME?: string;
@@ -31,6 +35,8 @@ export interface TestAgentEnvVars extends Record<string, string | undefined> {
 }
 
 export interface BrokerProxyEnvVars extends Record<string, string | undefined> {
+  /** The instance token: lets this sidecar call Control Tower's sidecar routes */
+  DOKKIMI_TOKEN: string;
   BROKER_TYPE: string;
   BROKER_PORT: string;
   PROXY_PORT: string;
@@ -43,6 +49,8 @@ export interface BrokerProxyEnvVars extends Record<string, string | undefined> {
 }
 
 export interface DbProxyEnvVars extends Record<string, string | undefined> {
+  /** The instance token: lets this sidecar call Control Tower's sidecar routes */
+  DOKKIMI_TOKEN: string;
   DATABASE_TYPE: string;
   DATABASE_PORT: string;
   INSTANCE_ITEM_NAME: string;

@@ -54,10 +54,31 @@ describe('HealthController', () => {
 
       mockHealthService.getHealthStatus.mockResolvedValue(mockHealth);
 
-      const result = await controller.getHealth();
+      const result = await controller.getHealth({ kind: 'daemon' });
 
       expect(result).toEqual(mockHealth);
       expect(healthService.getHealthStatus).toHaveBeenCalledTimes(1);
+    });
+
+    it('returns only service and status without the daemon token', async () => {
+      mockHealthService.getHealthStatus.mockResolvedValue({
+        status: 'healthy',
+        service: 'control-tower',
+        version: '1.2.3',
+        activeRun: false,
+      });
+
+      expect(await controller.getHealth(null)).toEqual({
+        status: 'healthy',
+        service: 'control-tower',
+      });
+      expect(
+        await controller.getHealth({
+          kind: 'instance',
+          instanceId: 'i',
+          itemIds: new Set(),
+        }),
+      ).toEqual({ status: 'healthy', service: 'control-tower' });
     });
   });
 });

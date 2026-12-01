@@ -1,4 +1,4 @@
-import { loadConfig, buildServiceUrl } from '@dokkimi/config';
+import { loadConfig, buildServiceUrl, ctAuthHeaders } from '@dokkimi/config';
 
 let cachedCtUrl: string | null = null;
 
@@ -29,6 +29,8 @@ export async function ctFetch<T>(
   let res: Response;
   try {
     res = await fetch(url.toString(), {
+      // The daemon token, read on each call: a restarted daemon has a new one
+      headers: ctAuthHeaders(),
       signal: AbortSignal.timeout(10_000),
     });
   } catch (err) {

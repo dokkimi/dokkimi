@@ -112,6 +112,7 @@ beforeEach(() => {
     mockDockerClient as any,
     mockDatabaseConfig as any,
     mockRunStorage as any,
+    { instanceToken: () => 'tok' } as any,
   );
 });
 

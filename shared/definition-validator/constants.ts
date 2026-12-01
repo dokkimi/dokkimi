@@ -2,6 +2,12 @@
 export const ITEM_NAME_RE = /^[a-z0-9]([-a-z0-9]*[a-z0-9])?$/;
 export const ITEM_NAME_MAX_LENGTH = 63;
 export const DEFINITION_NAME_MAX_LENGTH = 100;
+/**
+ * A definition's name becomes a folder in its run's storage, so it can't hold
+ * a path separator or a control character, or be only dots (`.`, `..`).
+ */
+// eslint-disable-next-line no-control-regex
+export const DEFINITION_NAME_RE = /^(?!\.+$)[^/\\\x00-\x1f\x7f]+$/;
 export const DESCRIPTION_MAX_LENGTH = 500;
 
 export const VALID_ITEM_TYPES = [

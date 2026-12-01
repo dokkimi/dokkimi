@@ -38,7 +38,7 @@ YAML anchors and merge keys (`<<: *base`) work in YAML files. A file with nothin
 
 Dokkimi distinguishes file types by their JSON shape, not by folder or naming convention:
 
-**Runnable definition** — has top-level `name` (string) + `items` (array), and needs at least one test in `tests`. A `$schema` key (for editors) is allowed and removed before the run:
+**Runnable definition** — has top-level `name` (string, up to 100 characters, not only dots, with no `/`, `\` or control characters) + `items` (array), and needs at least one test in `tests`. A `$schema` key (for editors) is allowed and removed before the run:
 
 ```json
 {

@@ -1,5 +1,10 @@
-import { Injectable, Logger, NotFoundException } from '@nestjs/common';
-import { runDirPath } from '@dokkimi/config';
+import {
+  BadRequestException,
+  Injectable,
+  Logger,
+  NotFoundException,
+} from '@nestjs/common';
+import { DOKKIMI_DIR, runDirPath } from '@dokkimi/config';
 import { PrismaService } from '../prisma/prisma.service';
 import * as fs from 'fs/promises';
 import * as path from 'path';
@@ -16,6 +21,34 @@ export interface ArtifactPath {
   filename: string;
   fullPath: string;
   uri: string;
+}
+
+/**
+ * Joins `parts` onto `base` and returns the result, refusing any path that is
+ * not strictly inside `base` (`base` itself included). Every storage path
+ * built from a request or definition value goes through it.
+ */
+export function pathInside(base: string, ...parts: string[]): string {
+  const root = path.resolve(base);
+  const full = path.resolve(root, ...parts);
+  if (!full.startsWith(root + path.sep)) {
+    // The parts only: the full path would show the user's home folder
+    throw new BadRequestException(
+      `Path is outside its folder: ${parts.join('/')}`,
+    );
+  }
+  return full;
+}
+
+/**
+ * A run's folder, `~/.dokkimi/runs/<project>/<time>`. It must be strictly
+ * inside `~/.dokkimi/runs`, whatever the project path says.
+ */
+function runDir(projectPath: string, createdAt: Date): string {
+  return pathInside(
+    path.join(DOKKIMI_DIR, 'runs'),
+    runDirPath(projectPath, createdAt),
+  );
 }
 
 /**
@@ -39,22 +72,32 @@ export class RunStorageService {
     return this.instancePaths.has(instanceId);
   }
 
+  /**
+   * Throws if any of a run's definition folders would be outside its storage,
+   * so a run is refused before its record is saved, not left behind PENDING.
+   */
+  checkRunPaths(projectPath: string, definitionNames: string[]): void {
+    const snapshots = path.join(runDir(projectPath, new Date()), 'snapshots');
+    for (const name of definitionNames) {
+      pathInside(snapshots, name);
+    }
+  }
+
   registerInstance(
     instanceId: string,
     projectPath: string,
     createdAt: Date,
     definitionName: string,
   ): void {
-    const dir = path.join(
-      runDirPath(projectPath, createdAt),
-      'snapshots',
+    const dir = pathInside(
+      path.join(runDir(projectPath, createdAt), 'snapshots'),
       definitionName,
     );
     this.instancePaths.set(instanceId, dir);
   }
 
   async deleteRunDir(projectPath: string, createdAt: Date): Promise<void> {
-    const dir = runDirPath(projectPath, createdAt);
+    const dir = runDir(projectPath, createdAt);
     try {
       await fs.rm(dir, { recursive: true });
       this.logger.log(`Deleted run directory: ${dir}`);
@@ -142,14 +185,7 @@ export class RunStorageService {
           const safeName = path
             .basename(initFile.filename)
             .replace(/[^a-zA-Z0-9_.-]/g, '_');
-          const filename = `${paddedIndex}_${safeName}`;
-          const fullPath = path.join(dir, filename);
-          if (!fullPath.startsWith(dir + path.sep)) {
-            this.logger.warn(
-              `Skipping init file with unsafe name: "${initFile.filename}"`,
-            );
-            continue;
-          }
+          const fullPath = pathInside(dir, `${paddedIndex}_${safeName}`);
           await fs.writeFile(fullPath, initFile.content);
         }
       }
@@ -190,13 +226,7 @@ export class RunStorageService {
       const dir = await this.resolveMountFilesDir(instanceId, item.name);
       await fs.mkdir(dir, { recursive: true });
       for (const [i, mf] of item.mountFiles.entries()) {
-        const fullPath = path.join(dir, mountFileName(i, mf.source));
-        if (!fullPath.startsWith(dir + path.sep)) {
-          this.logger.warn(
-            `Skipping mount file with unsafe name: "${mf.source}"`,
-          );
-          continue;
-        }
+        const fullPath = pathInside(dir, mountFileName(i, mf.source));
         await fs.writeFile(fullPath, mf.content);
       }
     }
@@ -232,16 +262,12 @@ export class RunStorageService {
         ? `${name}.${ext}`
         : `${position.stepIndex}.${position.subStepIndex}-failure.${ext}`;
 
-    const dir = path.join(artifactsRoot, folder);
-    await fs.mkdir(dir, { recursive: true });
-
-    const fullPath = path.join(dir, filename);
-    if (
-      path.basename(fullPath) !== filename ||
-      !fullPath.startsWith(dir + path.sep)
-    ) {
-      throw new Error(`Refusing to write artifact to unsafe path: ${fullPath}`);
+    const dir = pathInside(artifactsRoot, folder);
+    const fullPath = pathInside(dir, filename);
+    if (path.dirname(fullPath) !== dir) {
+      throw new BadRequestException(`Artifact name has a folder: ${filename}`);
     }
+    await fs.mkdir(dir, { recursive: true });
     await fs.writeFile(fullPath, payload);
 
     return { folder, filename, fullPath, uri: fullPath };
@@ -292,9 +318,11 @@ export class RunStorageService {
       );
     }
 
-    const dir = path.join(
-      runDirPath(instance.run.projectPath, instance.run.createdAt),
-      'snapshots',
+    const dir = pathInside(
+      path.join(
+        runDir(instance.run.projectPath, instance.run.createdAt),
+        'snapshots',
+      ),
       instance.name,
     );
     this.instancePaths.set(instanceId, dir);
@@ -302,7 +330,7 @@ export class RunStorageService {
   }
 
   private initFilesDir(instanceId: string, itemName: string): string {
-    return path.join(this.instanceDir(instanceId), 'db-init-files', itemName);
+    return pathInside(this.instanceDir(instanceId), 'db-init-files', itemName);
   }
 
   private async resolveInitFilesDir(
@@ -310,7 +338,7 @@ export class RunStorageService {
     itemName: string,
   ): Promise<string> {
     const dir = await this.resolveInstanceDir(instanceId);
-    return path.join(dir, 'db-init-files', itemName);
+    return pathInside(dir, 'db-init-files', itemName);
   }
 
   private async resolveMountFilesDir(
@@ -318,7 +346,7 @@ export class RunStorageService {
     itemName: string,
   ): Promise<string> {
     const dir = await this.resolveInstanceDir(instanceId);
-    return path.join(dir, 'mount-files', itemName);
+    return pathInside(dir, 'mount-files', itemName);
   }
 
   absoluteUri(uri: string): string {
@@ -339,17 +367,8 @@ export class RunStorageService {
     name: string,
     payload: Buffer,
   ): Promise<{ fullPath: string; uri: string }> {
-    const dir = await this.resolveBaselinesDir(instanceId);
-    await fs.mkdir(dir, { recursive: true });
-
-    const filename = `${name}.png`;
-    const fullPath = path.join(dir, filename);
-    if (
-      path.basename(fullPath) !== filename ||
-      !fullPath.startsWith(dir + path.sep)
-    ) {
-      throw new Error(`Refusing to write baseline to unsafe path: ${fullPath}`);
-    }
+    const fullPath = await this.baselinePath(instanceId, name);
+    await fs.mkdir(path.dirname(fullPath), { recursive: true });
     await fs.writeFile(fullPath, payload);
 
     return { fullPath, uri: fullPath };
@@ -357,7 +376,11 @@ export class RunStorageService {
 
   async baselinePath(instanceId: string, name: string): Promise<string> {
     const dir = await this.resolveBaselinesDir(instanceId);
-    return path.join(dir, `${name}.png`);
+    const fullPath = pathInside(dir, `${name}.png`);
+    if (path.dirname(fullPath) !== dir) {
+      throw new BadRequestException(`Baseline name has a folder: ${name}`);
+    }
+    return fullPath;
   }
 
   async hasBaseline(instanceId: string, name: string): Promise<boolean> {

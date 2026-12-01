@@ -190,6 +190,7 @@ func (h *HealthChecker) sendStatusUpdate(update HealthStatusUpdate) {
 			return
 		}
 		req.Header.Set("Content-Type", "application/json")
+		setCTAuth(req)
 
 		resp, err := h.httpClient.Do(req)
 		if err == nil {

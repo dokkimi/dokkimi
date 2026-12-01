@@ -3,6 +3,7 @@ jest.mock('@dokkimi/config', () => ({
     services: { controlTower: { host: 'localhost', port: 19001 } },
   }),
   buildServiceUrl: () => 'http://localhost:19001',
+  ctAuthHeaders: () => ({ Authorization: 'Bearer daemon-token' }),
 }));
 
 const mockFetch = jest.fn();
@@ -20,6 +21,7 @@ beforeEach(async () => {
       services: { controlTower: { host: 'localhost', port: 19001 } },
     }),
     buildServiceUrl: () => 'http://localhost:19001',
+    ctAuthHeaders: () => ({ Authorization: 'Bearer daemon-token' }),
   }));
   const mod = await import('./ct-client');
   ctFetch = mod.ctFetch;
@@ -38,6 +40,14 @@ function jsonResponse(data: unknown, status = 200) {
 }
 
 describe('ctFetch', () => {
+  it('sends the daemon token', async () => {
+    mockFetch.mockResolvedValue(jsonResponse({}));
+    await ctFetch('/runs/latest');
+    expect(mockFetch.mock.calls[0][1].headers).toEqual({
+      Authorization: 'Bearer daemon-token',
+    });
+  });
+
   it('fetches JSON from the correct URL', async () => {
     mockFetch.mockResolvedValue(jsonResponse({ hello: 'world' }));
 

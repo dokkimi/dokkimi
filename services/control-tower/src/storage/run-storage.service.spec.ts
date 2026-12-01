@@ -1,4 +1,8 @@
-import { RunStorageService, mountFileName } from './run-storage.service';
+import {
+  RunStorageService,
+  mountFileName,
+  pathInside,
+} from './run-storage.service';
 import { runDirPath } from '@dokkimi/config';
 import * as fs from 'fs/promises';
 import * as fsSync from 'fs';
@@ -297,6 +301,48 @@ describe('RunStorageService', () => {
     });
   });
 
+  describe('run folder containment', () => {
+    it('refuses a definition name that leaves its run', () => {
+      expect(() =>
+        service.registerInstance('x', testProjectPath, testCreatedAt, '../x'),
+      ).toThrow();
+    });
+
+    it('checkRunPaths refuses an all-dots name, and shows no full path', () => {
+      expect(() => service.checkRunPaths(testProjectPath, ['ok', '.'])).toThrow(
+        'Path is outside its folder: .',
+      );
+      expect(() => service.checkRunPaths(testProjectPath, ['..'])).toThrow();
+      expect(() =>
+        service.checkRunPaths(testProjectPath, ['ok', 'v1..2']),
+      ).not.toThrow();
+    });
+
+    it('refuses a project path that leaves runs', () => {
+      expect(() =>
+        service.registerInstance('x', '/a/../../..', testCreatedAt, 'defs'),
+      ).toThrow();
+    });
+
+    it('deleteRunDir refuses a folder outside runs', async () => {
+      const outside = path.join(tempDir, 'keep');
+      await fs.mkdir(outside, { recursive: true });
+      await expect(
+        service.deleteRunDir('/a/../../..', testCreatedAt),
+      ).rejects.toThrow();
+      expect(fsSync.existsSync(outside)).toBe(true);
+    });
+
+    it('refuses an item name that leaves the instance folder', async () => {
+      await expect(
+        service.getInitFilesDir('inst-1', '../../x'),
+      ).rejects.toThrow();
+      await expect(
+        service.getMountFilesDir('inst-1', '../../x'),
+      ).rejects.toThrow();
+    });
+  });
+
   describe('deleteRunDir', () => {
     it('should delete the entire run directory', async () => {
       await service.writeDefinition('inst-1', { test: true });
@@ -325,6 +371,14 @@ describe('RunStorageService', () => {
       expect(await service.hasBaseline('inst-1', 'missing')).toBe(false);
     });
 
+    it('refuses a baseline name with a folder', async () => {
+      await expect(service.baselinePath('inst-1', '../x')).rejects.toThrow();
+      await expect(service.baselinePath('inst-1', 'a/b')).rejects.toThrow();
+      await expect(
+        service.persistBaseline('inst-1', '../x', Buffer.from('p')),
+      ).rejects.toThrow();
+    });
+
     it('should return the correct baseline path', async () => {
       const p = await service.baselinePath('inst-1', 'mybase');
       expect(p).toContain(path.join('baselines', 'mybase.png'));
@@ -336,5 +390,29 @@ describe('RunStorageService', () => {
       const abs = service.absoluteUri('/some/absolute/path');
       expect(abs).toBe('/some/absolute/path');
     });
+  });
+});
+
+describe('pathInside', () => {
+  it('returns a path inside its base', () => {
+    expect(pathInside('/base', 'a', 'b.txt')).toBe(
+      path.resolve('/base/a/b.txt'),
+    );
+  });
+
+  it('refuses a path that climbs out', () => {
+    expect(() => pathInside('/base', '../x')).toThrow();
+    expect(() => pathInside('/base', 'a/../../x')).toThrow();
+    expect(() => pathInside('/base', '/etc/passwd')).toThrow();
+  });
+
+  it('refuses the base itself', () => {
+    expect(() => pathInside('/base')).toThrow();
+    expect(() => pathInside('/base', '.')).toThrow();
+    expect(() => pathInside('/base', 'a/..')).toThrow();
+  });
+
+  it('refuses a sibling that shares its prefix', () => {
+    expect(() => pathInside('/base', '../base-other/x')).toThrow();
   });
 });

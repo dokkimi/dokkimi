@@ -96,6 +96,7 @@ func (u *ArtifactUploader) Upload(
 		return "", fmt.Errorf("build request: %w", err)
 	}
 	req.Header.Set("Content-Type", contentType)
+	setCTAuth(req)
 
 	resp, err := u.httpClient.Do(req)
 	if err != nil {

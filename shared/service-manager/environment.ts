@@ -1,7 +1,7 @@
 import path from 'path';
 import fs from 'fs';
 import os from 'os';
-import { Concurrency, DokkimiConfig } from '@dokkimi/config';
+import { Concurrency, DokkimiConfig, ctAuthHeaders } from '@dokkimi/config';
 import { execSilent, isCommandAvailable, startDocker } from '@dokkimi/platform';
 
 const SERVICE_ID = 'control-tower';
@@ -28,7 +28,10 @@ export interface Health {
  */
 export async function checkHealth(url: string): Promise<Health> {
   try {
+    // The daemon token: without it /health says only whether it is ready,
+    // not the version, concurrency and active run the restart check reads
     const res = await fetch(`${url}/health`, {
+      headers: ctAuthHeaders(),
       signal: AbortSignal.timeout(5000),
     });
     if (!res.ok) {

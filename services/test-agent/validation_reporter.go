@@ -86,6 +86,7 @@ func (vr *ValidationReporter) ReportStepResults(instanceID string, stepIndex int
 		return
 	}
 	req.Header.Set("Content-Type", "application/json")
+	setCTAuth(req)
 
 	resp, err := vr.httpClient.Do(req)
 	if err != nil {

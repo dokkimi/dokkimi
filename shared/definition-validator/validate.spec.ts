@@ -49,6 +49,36 @@ describe('validateDefinition', () => {
     expect(r.errors.some((e) => e.includes('exceeds'))).toBe(true);
   });
 
+  it.each(['../x', 'a/b', 'a\\b', '..', '.', '...', 'a\u0000b'])(
+    'errors on a name that could leave its folder: %j',
+    (name) => {
+      const r = makeResult();
+      validateDefinition(
+        { tests: ONE_TEST, name, items: [] },
+        '/f.json',
+        r,
+        fs,
+      );
+      expect(r.errors.some((e) => e.includes("can't be only dots"))).toBe(true);
+    },
+  );
+
+  it.each(['My tests v1.2', 'v1..2', '.hidden'])(
+    'accepts the name %j',
+    (name) => {
+      const r = makeResult();
+      validateDefinition(
+        { tests: ONE_TEST, name, items: [] },
+        '/f.json',
+        r,
+        fs,
+      );
+      expect(r.errors.some((e) => e.includes("can't be only dots"))).toBe(
+        false,
+      );
+    },
+  );
+
   it('errors when items is not an array', () => {
     const r = makeResult();
     validateDefinition(

@@ -42,6 +42,7 @@ describe('RunsService', () => {
     deleteRunDir: jest.fn(),
     deleteGeneratedFiles: jest.fn(),
     registerInstance: jest.fn(),
+    checkRunPaths: jest.fn(),
   };
 
   const mockLifecycle = {
@@ -92,6 +93,16 @@ describe('RunsService', () => {
   // ============================================
 
   describe('createRun', () => {
+    it('saves nothing when a path is refused', async () => {
+      mockPrisma.run.findFirst.mockResolvedValue(null);
+      mockRunStorage.checkRunPaths.mockImplementationOnce(() => {
+        throw new Error('Path is outside its folder: .');
+      });
+
+      await expect(service.createRun(['.'])).rejects.toThrow('outside');
+      expect(mockPrisma.run.create).not.toHaveBeenCalled();
+    });
+
     it('should create a run with instance stubs', async () => {
       mockPrisma.run.findFirst.mockResolvedValue(null);
 

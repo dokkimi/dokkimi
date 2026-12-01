@@ -124,6 +124,7 @@ func (l *QueryLogger) sendLog(message DatabaseLogMessage) {
 			return
 		}
 		req.Header.Set("Content-Type", "application/json")
+		setCTAuth(req)
 
 		resp, err := l.httpClient.Do(req)
 		if err != nil {

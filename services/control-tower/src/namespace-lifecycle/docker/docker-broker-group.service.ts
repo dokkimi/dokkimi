@@ -5,6 +5,7 @@ import { DOKKIMI_IMAGES } from '../../constants/image-tags';
 import { DefinitionItem } from '../deployment-context.types';
 import { BrokerConfigService } from '../builders/broker-config.service';
 import { envArrayToRecord } from './env.utils';
+import { CtAuthService } from '../../auth/ct-auth.service';
 
 @Injectable()
 export class DockerBrokerGroupService {
@@ -13,6 +14,7 @@ export class DockerBrokerGroupService {
   constructor(
     private readonly dockerClient: DockerClientService,
     private readonly brokerConfig: BrokerConfigService,
+    private readonly ctAuth: CtAuthService,
   ) {}
 
   async createBrokerGroup(
@@ -46,6 +48,7 @@ export class DockerBrokerGroupService {
     const internalPort = brokerCfg.internalPort;
 
     const brokerProxyEnvEntries = buildBrokerProxyEnvVars(config, {
+      ctToken: this.ctAuth.instanceToken(instanceId),
       brokerType: item.broker,
       brokerPort: String(internalPort),
       proxyPort: String(proxyPort),

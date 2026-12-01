@@ -262,6 +262,7 @@ func (l *Logger) sendLog(message HttpLogMessage) {
 			return
 		}
 		req.Header.Set("Content-Type", "application/json")
+		setCTAuth(req)
 
 		resp, err := l.httpClient.Do(req)
 		if err != nil {

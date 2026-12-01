@@ -6,3 +6,5 @@ env:
   LPS_TAG: latest
   TVS_TAG: latest
   CWS_TAG: latest
+  # Control Tower's daemon token in the control-tower definitions
+  CT_TEST_TOKEN: ct-integration-token

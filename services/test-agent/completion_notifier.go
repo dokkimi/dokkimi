@@ -53,6 +53,7 @@ func (n *CompletionNotifier) NotifyCompletion(testRunID string, status string, m
 	}
 
 	req.Header.Set("Content-Type", "application/json")
+	setCTAuth(req)
 
 	resp, err := n.httpClient.Do(req)
 	if err != nil {

@@ -173,6 +173,7 @@ func (gr *GelfReceiver) forwardToControlTower(consoleLog ConsoleLogMessage) {
 		return
 	}
 	req.Header.Set("Content-Type", "application/json")
+	setCTAuth(req)
 
 	resp, err := gr.httpClient.Do(req)
 	if err != nil {

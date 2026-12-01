@@ -19,6 +19,8 @@ function toEnvArray<T extends Record<string, string | undefined>>(
 }
 
 export interface InterceptorConfig {
+  /** The instance token, from Control Tower's auth service */
+  ctToken: string;
   namespace: string;
   apiKey: string;
   dnsIP?: string; // DNS IP for resolving service names (e.g. Docker DNS 127.0.0.11)
@@ -51,6 +53,7 @@ export function buildInterceptorEnvVars(
   const envVars: InterceptorEnvVars = {
     PORT: config.services.interceptor.port.toString(),
     CONTROL_TOWER_URL: buildClusterServiceUrl(config.services.controlTower),
+    DOKKIMI_TOKEN: runtimeConfig.ctToken,
     NAMESPACE: runtimeConfig.namespace,
     API_KEY: runtimeConfig.apiKey,
     DNS_IP: runtimeConfig.dnsIP,
@@ -69,6 +72,8 @@ export function buildInterceptorEnvVars(
 }
 
 export interface TestAgentConfig {
+  /** The instance token, from Control Tower's auth service */
+  ctToken: string;
   namespace: string;
   /**
    * CDP endpoint for the co-located chromium sidecar. Only set when the run's
@@ -92,6 +97,7 @@ export function buildTestAgentEnvVars(
   const envVars: TestAgentEnvVars = {
     PORT: config.services.testAgent.port.toString(),
     CONTROL_TOWER_URL: buildClusterServiceUrl(config.services.controlTower),
+    DOKKIMI_TOKEN: runtimeConfig.ctToken,
     CONFIG_MAP_NAME: 'dokkimi-interceptor-config',
     BROWSER_URL: runtimeConfig.browserURL,
     HTTP_TIMEOUT_MS: config.timeouts.httpRequest.toString(),
@@ -103,6 +109,8 @@ export function buildTestAgentEnvVars(
 }
 
 export interface DbProxyConfig {
+  /** The instance token, from Control Tower's auth service */
+  ctToken: string;
   databaseType: string;
   databasePort: string;
   instanceItemName: string;
@@ -155,6 +163,7 @@ export function buildDbProxyEnvVars(
     INSTANCE_ITEM_NAME: runtimeConfig.instanceItemName,
     NAMESPACE: runtimeConfig.namespace,
     CONTROL_TOWER_URL: buildClusterServiceUrl(config.services.controlTower),
+    DOKKIMI_TOKEN: runtimeConfig.ctToken,
     NAMESPACE_ITEM_ID: runtimeConfig.namespaceItemId,
     TEST_AGENT_URL: runtimeConfig.testAgentUrl,
     QUERY_PORT: queryPort,
@@ -167,6 +176,8 @@ export function buildDbProxyEnvVars(
 }
 
 export interface BrokerProxyConfig {
+  /** The instance token, from Control Tower's auth service */
+  ctToken: string;
   brokerType: string;
   brokerPort: string;
   proxyPort: string;
@@ -201,6 +212,7 @@ export function buildBrokerProxyEnvVars(
     INSTANCE_ITEM_NAME: runtimeConfig.instanceItemName,
     NAMESPACE: runtimeConfig.namespace,
     CONTROL_TOWER_URL: buildClusterServiceUrl(config.services.controlTower),
+    DOKKIMI_TOKEN: runtimeConfig.ctToken,
     NAMESPACE_ITEM_ID: runtimeConfig.namespaceItemId,
     TEST_AGENT_URL: runtimeConfig.testAgentUrl,
     HEALTH_CHECK_ENDPOINT: runtimeConfig.healthCheckEndpoint,

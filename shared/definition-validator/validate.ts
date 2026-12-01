@@ -3,6 +3,7 @@ import {
   VALID_CONFIG_KEYS,
   VALID_BROWSER_CONFIG_KEYS,
   DEFINITION_NAME_MAX_LENGTH,
+  DEFINITION_NAME_RE,
 } from './constants';
 import {
   ValidationResult,
@@ -35,6 +36,11 @@ export function validateDefinition(
     err(r, 'missing or empty "name"');
   } else if (parsed.name.length > DEFINITION_NAME_MAX_LENGTH) {
     err(r, `"name" exceeds ${DEFINITION_NAME_MAX_LENGTH} characters`);
+  } else if (!DEFINITION_NAME_RE.test(parsed.name)) {
+    err(
+      r,
+      '"name" can\'t be only dots, or contain "/", "\\" or control characters',
+    );
   }
 
   if (!Array.isArray(parsed.items)) {

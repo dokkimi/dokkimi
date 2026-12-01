@@ -78,7 +78,6 @@ export interface DokkimiConfig {
   cors?: {
     enabled?: boolean;
     origins?: string[];
-    allowAnyLocalhost?: boolean;
   };
 }
 

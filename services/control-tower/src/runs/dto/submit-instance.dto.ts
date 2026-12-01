@@ -9,8 +9,13 @@ import {
   MaxLength,
   ValidateNested,
   Allow,
+  Matches,
 } from 'class-validator';
 import { Type } from 'class-transformer';
+import {
+  DEFINITION_NAME_RE,
+  ITEM_NAME_RE,
+} from '@dokkimi/definition-validator';
 
 class InitFileDto {
   @IsString()
@@ -35,6 +40,7 @@ class MountFileDto {
 
 class DefinitionItemDto {
   @IsString()
+  @Matches(ITEM_NAME_RE, { message: 'item name must be a DNS label' })
   name!: string;
 
   @IsString()
@@ -192,6 +198,10 @@ class DefinitionItemDto {
 
 export class DefinitionDto {
   @IsString()
+  @Matches(DEFINITION_NAME_RE, {
+    message:
+      'name can\'t be only dots, or contain "/", "\\" or control characters',
+  })
   name!: string;
 
   @IsOptional()

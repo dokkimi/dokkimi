@@ -21,7 +21,7 @@ import CodeBlock from '../../components/CodeBlock.astro';
   <p>Dokkimi distinguishes file types by their JSON shape, not by folder or naming convention:</p>
 
   <h3>Runnable definition</h3>
-  <p>Has top-level <code>name</code> (string) + <code>items</code> (array), and needs at least one test in <code>tests</code>. A <code>$schema</code> key (for editors) is allowed and removed before the run:</p>
+  <p>Has top-level <code>name</code> (string, up to 100 characters, not only dots, with no <code>/</code>, <code>\</code> or control characters) + <code>items</code> (array), and needs at least one test in <code>tests</code>. A <code>$schema</code> key (for editors) is allowed and removed before the run:</p>
   <CodeBlock code={`{
   "name": "my-test-suite",
   "config": { "timeoutSeconds": 300 },

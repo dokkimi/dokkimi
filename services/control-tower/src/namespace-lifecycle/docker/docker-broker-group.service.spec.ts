@@ -23,6 +23,7 @@ describe('DockerBrokerGroupService ports', () => {
   const service = new DockerBrokerGroupService(
     { runContainer } as never,
     new BrokerConfigService(),
+    { instanceToken: () => 'tok' } as never,
   );
 
   beforeEach(() => runContainer.mockClear());

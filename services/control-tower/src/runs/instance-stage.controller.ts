@@ -8,6 +8,7 @@ import {
   InternalServerErrorException,
   Logger,
 } from '@nestjs/common';
+import { SidecarRoute } from '../auth/auth.decorators';
 import { NamespaceLifecycleService } from '../namespace-lifecycle/namespace-lifecycle.service';
 
 @Controller('instances')
@@ -17,6 +18,7 @@ export class InstanceStageController {
   constructor(private readonly lifecycle: NamespaceLifecycleService) {}
 
   @Post(':instanceId/run-stage')
+  @SidecarRoute({ instanceParam: 'instanceId' })
   async runStage(
     @Param('instanceId') instanceId: string,
     @Body() body: { stage: number },

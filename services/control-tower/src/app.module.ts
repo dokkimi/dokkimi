@@ -13,6 +13,7 @@ import { LogProcessingModule } from './log-processing/log-processing.module';
 import { ArtifactsModule } from './artifacts/artifacts.module';
 import { BaselinesModule } from './baselines/baselines.module';
 import { StorageModule } from './storage/storage.module';
+import { AuthModule } from './auth/auth.module';
 import { getConfig, resolveConcurrency } from '@dokkimi/config';
 
 @Module({
@@ -39,6 +40,7 @@ import { getConfig, resolveConcurrency } from '@dokkimi/config';
       ],
     }),
     PrismaModule,
+    AuthModule,
     LoggingModule.forRoot({ serviceName: 'CT', serviceColor: '\x1b[36m' }),
     TelemetryModule.forRoot({ serviceName: 'control-tower' }),
     NamespaceModule,

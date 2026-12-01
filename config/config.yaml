@@ -96,9 +96,7 @@ images:
 # API Keys (for service-to-service authentication)
 apiKeys: {}
 
-# CORS configuration
+# CORS: the web origins allowed to read Control Tower's replies. None by
+# default: no browser app calls Control Tower.
 cors:
-  origins:
-    - http://localhost:5173
-    - http://localhost:3000
-  allowAnyLocalhost: true
+  origins: []

@@ -6,3 +6,9 @@ healthCheck: /health
 env:
   - name: DOKKIMI_DATABASE_URL
     value: postgresql://dokkimi:dokkimi@postgres-db:5432/dokkimi
+  # Its daemon token, sent by the steps; no token file in a container
+  - name: DOKKIMI_CT_TOKEN
+    value: ${{CT_TEST_TOKEN}}
+  # The steps address it by its item name
+  - name: DOKKIMI_CT_ALLOWED_HOSTS
+    value: control-tower

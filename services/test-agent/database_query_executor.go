@@ -278,6 +278,7 @@ func (e *DatabaseQueryExecutor) logQueryResult(
 	}
 
 	req.Header.Set("Content-Type", "application/json")
+	setCTAuth(req)
 
 	resp, err := e.httpClient.Do(req)
 	if err != nil {

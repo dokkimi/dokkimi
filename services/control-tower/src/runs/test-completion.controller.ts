@@ -7,6 +7,7 @@ import {
   Logger,
 } from '@nestjs/common';
 import { RunsService } from './runs.service';
+import { SidecarRoute } from '../auth/auth.decorators';
 import { TestCompletionDto } from './dto/test-completion.dto';
 
 @Controller('test-complete')
@@ -16,6 +17,7 @@ export class TestCompletionController {
   constructor(private readonly runsService: RunsService) {}
 
   @Post()
+  @SidecarRoute({ instanceField: 'testRunId' })
   @HttpCode(HttpStatus.ACCEPTED)
   async handleTestCompletion(
     @Body() dto: TestCompletionDto,

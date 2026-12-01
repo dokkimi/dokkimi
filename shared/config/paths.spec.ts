@@ -27,6 +27,17 @@ describe('projectRunsDir', () => {
     expect(result.slice(DOKKIMI_DIR.length)).not.toContain(':');
   });
 
+  it('normalises before stripping, so .. stays inside runs', () => {
+    expect(projectRunsDir('/a/../../..')).toBe(path.join(DOKKIMI_DIR, 'runs'));
+    expect(projectRunsDir('/Users/x/../y/proj')).toBe(
+      path.join(DOKKIMI_DIR, 'runs', 'Users/y/proj'),
+    );
+  });
+
+  it('maps an empty path to runs itself', () => {
+    expect(projectRunsDir('')).toBe(path.join(DOKKIMI_DIR, 'runs'));
+  });
+
   it('is idempotent for an already-relative path', () => {
     expect(projectRunsDir('Users/x/proj')).toBe(
       path.join(DOKKIMI_DIR, 'runs', 'Users/x/proj'),

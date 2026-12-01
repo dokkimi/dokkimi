@@ -14,6 +14,7 @@ import { FileInterceptor } from '@nestjs/platform-express';
 // Without it, `Express.Multer.File` is undefined under tsc.
 import 'multer';
 import { ArtifactsService, ArtifactRow } from './artifacts.service';
+import { SidecarRoute } from '../auth/auth.decorators';
 import { UploadArtifactDto } from './dto/upload-artifact.dto';
 
 const MAX_ARTIFACT_BYTES = 10 * 1024 * 1024; // 10 MB ceiling per the design doc
@@ -23,6 +24,8 @@ export class ArtifactsController {
   constructor(private readonly artifacts: ArtifactsService) {}
 
   @Post()
+  // Above FileInterceptor, so it runs once the multipart body is parsed
+  @SidecarRoute({ instanceField: 'instanceId' })
   @UseInterceptors(
     FileInterceptor('payload', {
       limits: { fileSize: MAX_ARTIFACT_BYTES },

@@ -511,8 +511,15 @@ func callCTRunStage(ctURL string, instanceId string, stage int, timeout time.Dur
 	body := fmt.Sprintf(`{"stage":%d}`, stage)
 	url := fmt.Sprintf("%s/instances/%s/run-stage", ctURL, instanceId)
 
+	req, err := http.NewRequest(http.MethodPost, url, strings.NewReader(body))
+	if err != nil {
+		return fmt.Errorf("building request: %w", err)
+	}
+	req.Header.Set("Content-Type", "application/json")
+	setCTAuth(req)
+
 	client := &http.Client{Timeout: max(timeout, time.Millisecond)}
-	resp, err := client.Post(url, "application/json", strings.NewReader(body))
+	resp, err := client.Do(req)
 	if err != nil {
 		return fmt.Errorf("HTTP request failed: %w", err)
 	}
