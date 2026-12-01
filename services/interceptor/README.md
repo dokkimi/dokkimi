@@ -140,8 +140,9 @@ If `DOKKIMI_CA_CERT_PATH` and `DOKKIMI_CA_KEY_PATH` are not both set, the interc
 # Build the binary
 go build -o interceptor .
 
-# Or with optimizations for production
-CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -a -installsuffix cgo -ldflags "-s -w" -o interceptor .
+# Or as the image builds it, for Linux on this machine's architecture
+# (add GOARCH=amd64 or GOARCH=arm64 for another)
+CGO_ENABLED=0 GOOS=linux go build -a -installsuffix cgo -ldflags "-s -w" -o interceptor .
 ```
 
 ### Build Docker Image
@@ -150,8 +151,13 @@ The Dockerfile uses a multi-stage build for minimal image size:
 
 ```bash
 # From the repository root
-docker build -f Dockerfile.interceptor -t interceptor:latest .
+docker build -t ghcr.io/dokkimi/interceptor:latest services/interceptor
+
+# Or every Go sidecar image at once
+./scripts/rebuild-go-services.sh
 ```
+
+It builds for the machine's own architecture. The published images are built for both `linux/amd64` and `linux/arm64`.
 
 The resulting image:
 

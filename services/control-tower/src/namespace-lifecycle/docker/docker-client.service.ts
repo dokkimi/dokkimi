@@ -289,8 +289,20 @@ export class DockerClientService implements OnApplicationBootstrap {
     }
     const stream = await this.docker.pull(image, pullOpts);
     await new Promise<void>((resolve, reject) => {
-      this.docker.modem.followProgress(stream, (err: Error | null) =>
-        err ? reject(err) : resolve(),
+      this.docker.modem.followProgress(
+        stream,
+        (err: Error | null, output?: Array<{ error?: string }>) => {
+          // A pull Docker refuses (no image for this platform, access denied)
+          // ends without a stream error: the reason is a line of its output
+          const refused = output?.find((line) => line.error);
+          if (err) {
+            reject(err);
+          } else if (refused) {
+            reject(new Error(`Pulling ${image} failed: ${refused.error}`));
+          } else {
+            resolve();
+          }
+        },
       );
     });
     this.logger.log(`Pulled image: ${image}`);

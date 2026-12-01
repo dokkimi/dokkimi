@@ -7,6 +7,21 @@ import CodeBlock from '../../components/CodeBlock.astro';
   <h1>Release Notes</h1>
   <p class="subtitle">What's new in each release.</p>
 
+  <h2>v0.6.1</h2>
+  <p><time datetime="2026-12-01">December 1, 2026</time></p>
+
+  <h3>Apple Silicon and other arm64 machines</h3>
+  <ul>
+    <li><strong>Runs work on arm64 again</strong> &mdash; 0.6.0's sidecar images were published for amd64 only, in a form that Docker on an arm64 machine refuses to pull, so on an Apple Silicon Mac every run failed with &ldquo;No such image&rdquo;. If you installed 0.6.0, upgrade with <code>npm install -g dokkimi@latest</code> or <code>brew upgrade dokkimi</code>.</li>
+    <li><strong>Native arm64 images</strong> &mdash; The sidecar images are now built for both <code>linux/amd64</code> and <code>linux/arm64</code>, so on arm64 they run natively instead of under emulation.</li>
+    <li><strong>A failed image pull says why</strong> &mdash; A pull Docker refused was reported as done, and the run then failed with &ldquo;No such image&rdquo;. It now fails with Docker's reason.</li>
+  </ul>
+
+  <h3>Security updates</h3>
+  <ul>
+    <li><strong>Sidecar dependencies</strong> &mdash; The interceptor, test agent, MongoDB proxy and Kafka proxy are built with current versions of their compression and crypto libraries (<code>andybalholm/brotli</code>, <code>klauspost/compress</code>, <code>golang.org/x/crypto</code>, <code>golang.org/x/text</code>), and the Kafka proxy with Go 1.26 like the others, fixing known vulnerabilities in the versions 0.6.0 shipped.</li>
+  </ul>
+
   <h2>v0.6.0</h2>
   <p><time datetime="2026-12-01">December 1, 2026</time></p>
   <p>A reliability and security release. Several kinds of test that passed without checking anything now fail, so a suite that passed on 0.5.10 can fail on 0.6.0: see <a href="#checked-nothing">Tests that checked nothing</a>.</p>

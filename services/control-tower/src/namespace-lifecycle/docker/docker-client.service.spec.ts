@@ -476,5 +476,31 @@ describe('DockerClientService', () => {
 
       expect(mockDocker.pull).toHaveBeenCalledWith('new-image:latest', {});
     });
+
+    it('fails when Docker refuses the pull in its output', async () => {
+      mockDocker
+        .getImage()
+        .inspect.mockRejectedValueOnce(new Error('not found'));
+      mockDocker.pull.mockResolvedValue({ on: jest.fn() });
+      // As Docker sends it: no stream error, the reason in an output line
+      mockDocker.modem.followProgress.mockImplementation(
+        (_stream: unknown, cb: (err: null, output: unknown[]) => void) =>
+          cb(null, [
+            { status: '0.6.0: Pulling from dokkimi/interceptor' },
+            {
+              error:
+                'no matching manifest for linux/arm64/v8 in the manifest list entries',
+              errorDetail: {
+                message:
+                  'no matching manifest for linux/arm64/v8 in the manifest list entries',
+              },
+            },
+          ]),
+      );
+
+      await expect(service.pullImage('new-image:latest')).rejects.toThrow(
+        'Pulling new-image:latest failed: no matching manifest for linux/arm64/v8',
+      );
+    });
   });
 });

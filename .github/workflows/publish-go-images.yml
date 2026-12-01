@@ -56,6 +56,12 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      # Builds use Buildx, not the runner's default Docker setup. On Docker 29
+      # the default made each image a list with an amd64 entry only, which
+      # arm64 hosts such as Apple Silicon Macs refused to pull.
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
       - name: Log in to GHCR
         uses: docker/login-action@v3
         with:
@@ -72,6 +78,8 @@ jobs:
         with:
           context: ${{ matrix.context }}
           file: ${{ matrix.dockerfile }}
+          # The Dockerfiles cross-compile, so arm64 needs no emulation
+          platforms: linux/amd64,linux/arm64
           push: true
           build-args: VERSION=${{ steps.version.outputs.version }}
           tags: |

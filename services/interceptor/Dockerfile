@@ -1,5 +1,7 @@
 # Build stage
-FROM golang:1.26-alpine AS builder
+# Runs on the build machine and cross-compiles for the target platform
+FROM --platform=$BUILDPLATFORM golang:1.26-alpine AS builder
+ARG TARGETOS TARGETARCH
 
 WORKDIR /app
 
@@ -17,7 +19,7 @@ COPY . .
 ARG VERSION=dev
 RUN --mount=type=cache,target=/go/pkg/mod \
     --mount=type=cache,target=/root/.cache/go-build \
-    CGO_ENABLED=0 GOOS=linux GOARCH=amd64 \
+    CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH \
     go build \
       -installsuffix cgo \
       -ldflags="-s -w -X main.Version=${VERSION}" \
@@ -26,7 +28,8 @@ RUN --mount=type=cache,target=/go/pkg/mod \
       .
 
 # Get ca-certificates from Alpine
-FROM alpine:3.21 AS certs
+# Only provides the CA certificate file, so it runs on the build machine too
+FROM --platform=$BUILDPLATFORM alpine:3.21 AS certs
 RUN apk --no-cache add ca-certificates
 
 # Runtime stage - scratch with only binary and ca-certificates
