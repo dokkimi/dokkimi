@@ -137,7 +137,12 @@ import CodeBlock from '../../components/CodeBlock.astro';
     <li>NaN and Infinity are logged as the strings <code>"NaN"</code>, <code>"Infinity"</code> and <code>"-Infinity"</code>.</li>
   </ul>
   <div class="callout">
-    <p><strong>Limitation:</strong> a single PostgreSQL message over 16 MB (for example a query parameter or a row that large) closes the connection.</p>
+    <p><strong>Limitations:</strong></p>
+    <ul>
+      <li>A single PostgreSQL message over 16 MB (for example a query parameter or a row that large) closes the connection.</li>
+      <li>MySQL connections through the proxy don't use TLS. The <code>dbUser</code> logs in with any client, but another user that an init script creates may fail its first login from Java's Connector/J, the <code>mysql</code> CLI or other <code>libmysqlclient</code>-based drivers with <code>Authentication requires secure connection</code> (or <code>Public Key Retrieval is not allowed</code>). Add <code>allowPublicKeyRetrieval=true</code> to the JDBC URL, or <code>--get-server-public-key</code> for the CLI.</li>
+      <li>A MongoDB <code>find</code> or <code>aggregate</code> is logged once its cursor is read to the end or closed. If an app reads only part of the results and leaves the cursor open, the query is logged only when the run ends, too late for a step's checks.</li>
+    </ul>
   </div>
   <div class="callout">
     <p><strong>DATABASE vs SERVICE.</strong> Infrastructure that needs query-level interception and logging should use the DATABASE item type. If you need a data store that Dokkimi doesn't support natively (like Elasticsearch or DynamoDB), you can run it as a <a href="/docs/services#infrastructure-services">SERVICE</a> — it works the same way, you just won't get automatic query logging.</p>
