@@ -6,7 +6,7 @@ require (
 	github.com/dokkimi/dokkimi/services/db-proxy/shared v0.0.0
 	github.com/golang/snappy v1.0.0
 	github.com/klauspost/compress v1.20.5
-	go.mongodb.org/mongo-driver/v2 v2.2.0
+	go.mongodb.org/mongo-driver/v2 v2.4.2
 )
 
 replace github.com/dokkimi/dokkimi/services/db-proxy/shared => ../shared
