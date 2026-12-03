@@ -11,51 +11,52 @@ items:
   - $ref: ../shared/mock-auth0-jwks.yaml
 
 tests:
-  - name: Publish a new post
+  - name: Publish a post through the UI
     steps:
       # Drive the browser through the publish flow
-      - action:
+      - name: Create and publish a post
+        action:
           type: ui
-          url: http://web-app:3000/posts/new
-          subSteps:
-            - action: type
-              selector: '#title'
-              value: 'My new post'
-            - action: click
-              selector: '[data-testid="publish-btn"]'
-            - action: waitForSelector
-              selector: '[data-testid="success-toast"]'
-            - action: screenshot
-              name: post-published
+          target: web-app
+          steps:
+            - visit: /posts/new
+            - type:
+                selector: '#title'
+                text: 'My new post'
+            - click: '[data-testid="publish-btn"]'
+            - waitFor: '[data-testid="success-toast"]'
+            - screenshot: post-published
         assertions:
           # Verify the API call went through correctly
           - match:
-              path: $.traffic
+              path: '$.traffic'
               where:
-                - path: $$.origin
+                - path: '$$.origin'
                   operator: eq
                   value: web-app
-                - path: $$.request.method
+                - path: '$$.request.method'
                   operator: eq
                   value: POST
-                - path: $$.request.url
+                - path: '$$.request.url'
                   operator: contains
                   value: api-gateway/v1/posts
               count: 1
             assertions:
-              - path: $.match.response.status
+              - path: '$.match.response.status'
                 operator: eq
                 value: 201
 
-      # Query the database directly to verify
-      - action:
+      # Confirm it was persisted
+      - name: Verify post in database
+        action:
           type: dbQuery
           database: postgres-db
           query: "SELECT title FROM posts WHERE title = 'My new post'"
         assertions:
-          - count: $.response.data
-            operator: eq
-            value: 1`;
+          - assertions:
+              - path: $.response.data[0].title
+                operator: eq
+                value: My new post`;
 ---
 
 <section id="how-it-works" class="how-it-works">

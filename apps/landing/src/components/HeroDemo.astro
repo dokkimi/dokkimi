@@ -179,31 +179,52 @@
 
   // --- Data ---
   const YAML_LINES = [
-    'services:',
-    '  auth-api:',
+    'name: auth-flow',
+    'items:',
+    '  - type: SERVICE',
+    '    name: auth-api',
     '    image: auth-api:latest',
     '    port: 3000',
-    '  user-db:',
-    '    type: postgres',
-    '    seed: ./fixtures/users.sql',
+    '    healthCheck: /health',
+    '  - type: DATABASE',
+    '    name: user-db',
+    '    database: postgres',
+    '    initFilePath: ./fixtures/users.sql',
     '',
     'tests:',
-    '  auth-flow:',
+    '  - name: Register and log in',
     '    steps:',
-    '      - POST /auth/register:',
+    '      - name: Register',
+    '        action:',
+    '          type: httpRequest',
+    '          method: POST',
+    '          url: auth-api/auth/register',
     '          body:',
     '            email: test@demo.com',
     '            password: secret123',
-    '          assert:',
-    '            status: 201',
-    '            body.token: $exists',
-    '      - POST /auth/login:',
+    '        assertions:',
+    '          - assertions:',
+    '              - path: $.response.status',
+    '                operator: eq',
+    '                value: 201',
+    '              - path: $.response.body.token',
+    '                operator: exists',
+    '      - name: Log in',
+    '        action:',
+    '          type: httpRequest',
+    '          method: POST',
+    '          url: auth-api/auth/login',
     '          body:',
     '            email: test@demo.com',
     '            password: secret123',
-    '          assert:',
-    '            status: 200',
-    '            body.user.email: test@demo.com',
+    '        assertions:',
+    '          - assertions:',
+    '              - path: $.response.status',
+    '                operator: eq',
+    '                value: 200',
+    '              - path: $.response.body.user.email',
+    '                operator: eq',
+    '                value: test@demo.com',
   ];
 
   // --- Helpers ---
@@ -234,7 +255,7 @@
     if (rest.startsWith('#')) return indent + span(rest, C.dim);
     if (rest.startsWith('- ')) {
       const inner = rest.slice(2);
-      return indent + span('- ', C.text) + highlightYamlValue(inner);
+      return indent + span('- ', C.text) + (inner.includes(':') ? highlightYaml(inner) : highlightYamlValue(inner));
     }
 
     const colonIdx = rest.indexOf(':');
@@ -336,7 +357,7 @@
           stateLabel = 'PENDING';
           stateColor = C.dim;
         }
-        const padName = inst.name.padEnd(28);
+        const padName = inst.name.padEnd(30);
         const padState = stateLabel.padEnd(12);
         out += '  ' + prefix + ' ' + span(padName, C.text) + span(padState, stateColor);
         if (inst.dur) out += span(`(${inst.dur})`, C.dim);
@@ -345,8 +366,7 @@
       }
       out += '\n';
       if (status === 'running') {
-        out += '  ' + span('0 passed', C.dim) + '  ' + span('·', C.dim) + '  ' + span('0 failed', C.dim) + '  ' + span('·', C.dim) + '  ' + span('1 running', C.dim) + '  ' + span('·', C.dim) + '  ' + span('0 pending', C.dim);
-        out += '\n\n' + span('Press q/Ctrl+C to stop', C.dim);
+        out += span('Press q/Ctrl+C to stop', C.dim);
       } else {
         out += span('1 of 1 definitions passed.', C.green) + '  ' + span(`(total ${inst[0]?.dur || '3.2s'})`, C.dim);
       }
@@ -376,7 +396,7 @@
     elapsed[0] = 34;
 
     let out = span('Running 1 definition...', C.text, true) + '  ' + span('3.4s', C.dim) + '\n\n';
-    out += '  ' + span('✔', C.green) + ' ' + span('auth-flow'.padEnd(28), C.text) + span('PASSED'.padEnd(12), C.green) + span('(3.2s)', C.dim) + '\n\n';
+    out += '  ' + span('✔', C.green) + ' ' + span('auth-flow'.padEnd(30), C.text) + span('PASSED'.padEnd(12), C.green) + span('(3.2s)', C.dim) + '\n\n';
     out += span('1 of 1 definitions passed.', C.green) + '  ' + span('(total 3.2s)', C.dim);
     body.innerHTML = out;
     scrollToBottom();
@@ -393,42 +413,34 @@
     titleEl.textContent = 'Terminal';
     setProgress(68);
 
-    const assertions = [
-      { section: 'POST /auth/register', checks: [
-        { path: '$.status', op: 'equals', val: '201', pass: true },
-        { path: '$.body.token', op: 'exists', val: '', pass: true },
+    // One assertion report per step, as `dokkimi inspect` prints it
+    const steps = [
+      { name: 'Register', checks: [
+        '$.response.status eq 201',
+        '$.response.body.token exists',
       ]},
-      { section: 'POST /auth/login', checks: [
-        { path: '$.status', op: 'equals', val: '200', pass: true },
-        { path: '$.body.user.email', op: 'equals', val: '"test@demo.com"', pass: true },
+      { name: 'Log in', checks: [
+        '$.response.status eq 200',
+        '$.response.body.user.email eq "test@demo.com"',
       ]},
     ];
 
     let out = '';
-    out += span('Assertions', C.text, true) + '\n\n';
-    out += '  ' + span('4 passed', C.green) + '  ' + span('0 failed', C.dim) + '\n';
-
-    body.innerHTML = out;
-    scrollToBottom();
-    await sleep(400, signal);
-
     let checkCount = 0;
-    const totalChecks = assertions.reduce((a, s) => a + s.checks.length, 0);
+    const totalChecks = steps.reduce((a, s) => a + s.checks.length, 0);
 
-    for (const section of assertions) {
+    for (const step of steps) {
       signal.throwIfAborted();
-      out += '\n  ' + span(`── HTTP calls: ${section.section} ──`, C.dim) + '\n\n';
+      out += (out ? '\n\n' : '') + '  ' + span(step.name, C.text, true) + '\n\n';
+      out += '  ' + span(`${step.checks.length} passed`, C.green) + '\n';
+      out += '\n  ' + span('── Step result ──', C.dim) + '\n\n';
       body.innerHTML = out;
       scrollToBottom();
       await sleep(300, signal);
 
-      for (const check of section.checks) {
+      for (const check of step.checks) {
         signal.throwIfAborted();
-        const icon = check.pass ? span('✓', C.green) : span('✗', C.red);
-        const desc = check.val
-          ? `${check.path} ${span(check.op, C.dim)} ${span(check.val, C.green)}`
-          : `${check.path} ${span(check.op, C.dim)}`;
-        out += '  ' + icon + ' ' + desc + '\n';
+        out += '  ' + span('✓', C.green) + ' ' + check + '\n';
         body.innerHTML = out;
         scrollToBottom();
         checkCount++;
@@ -438,9 +450,6 @@
     }
 
     await sleep(500, signal);
-    out += '\n' + span('─'.repeat(44), C.dim) + '\n';
-    out += span('auth-flow', C.text, true) + '  ' + span('PASSED', C.green) + '  ' + span('3.2s', C.dim) + '\n';
-    out += span('4/4 assertions passed', C.green) + '  ' + span('·', C.dim) + '  ' + span('2 HTTP requests captured', C.dim) + '  ' + span('·', C.dim) + '  ' + span('3 containers', C.dim);
     body.innerHTML = out;
     scrollToBottom();
     setProgress(100);

@@ -5,11 +5,11 @@ import {
   getConcurrencyPrefs,
   setConcurrencyPrefs,
   getTelemetryPrefs,
-  setTelemetryPrefs,
   getMaxRunHistory,
   setMaxRunHistory,
   getUserPrefs,
 } from '@dokkimi/config';
+import { setTelemetryEnabled } from '@dokkimi/telemetry';
 import { findDokkimiDir } from '../lib/dokkimi-dir';
 
 const DEFAULT_MAX_CONCURRENT_TESTS = 6;
@@ -238,12 +238,8 @@ export function registerSetConfig(server: McpServer): void {
                 isError: true,
               };
             }
-            const current = getTelemetryPrefs();
-            setTelemetryPrefs({
-              distinctId: current?.distinctId ?? '',
-              enabled: value,
-              firstRunNoticeSeen: current?.firstRunNoticeSeen ?? true,
-            });
+            // Also stops this running server's own tracking
+            setTelemetryEnabled(value);
             break;
           }
         }
