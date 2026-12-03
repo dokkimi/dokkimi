@@ -31,6 +31,13 @@ function getPosthogConfig(): { apiKey: string; host: string } | null {
   return null;
 }
 
+// The DO_NOT_TRACK convention: set to anything but empty, 0 or false, it
+// turns telemetry off whatever the saved preference says
+function doNotTrack(): boolean {
+  const value = (process.env.DO_NOT_TRACK ?? '').trim().toLowerCase();
+  return value !== '' && value !== '0' && value !== 'false';
+}
+
 function loadDokkimiVersion(): string {
   try {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -147,6 +154,9 @@ export interface TelemetryOptions {
  * and initializes the PostHog client if enabled.
  */
 export function initTelemetry(options: TelemetryOptions = {}): void {
+  if (doNotTrack()) {
+    return;
+  }
   try {
     const ciId = getCiDistinctId();
     let state = readState();
@@ -176,7 +186,7 @@ export function initTelemetry(options: TelemetryOptions = {}): void {
       process.stderr.write(
         '\n\x1b[90mDokkimi collects anonymous usage data to improve the CLI.\n' +
           'No definition content, service names, or test data is collected.\n' +
-          'You can opt out at any time: dokkimi config\x1b[0m\n\n',
+          'You can opt out at any time: dokkimi config, or set DO_NOT_TRACK=1\x1b[0m\n\n',
       );
       if (state) {
         state.firstRunNoticeSeen = true;
@@ -326,8 +336,14 @@ function flushDetached(): void {
 
 /**
  * Enable or disable telemetry. Writes to ~/.dokkimi/telemetry.json.
+ *
+ * Turning it off sends one last event, under the same random ID, so opt-outs
+ * can be counted. Events already recorded are still sent; nothing after it is.
  */
 export function setTelemetryEnabled(value: boolean): void {
+  if (!value && enabled) {
+    trackEvent('telemetry_opted_out', {});
+  }
   const state = readState();
   if (state) {
     state.enabled = value;
@@ -340,12 +356,9 @@ export function setTelemetryEnabled(value: boolean): void {
     });
   }
   enabled = value;
-  if (!value) {
-    pendingEvents = [];
-    if (client) {
-      client.shutdown().catch(() => {});
-      client = null;
-    }
+  if (!value && client) {
+    client.shutdown().catch(() => {});
+    client = null;
   }
 }
 
@@ -353,6 +366,9 @@ export function setTelemetryEnabled(value: boolean): void {
  * Check if telemetry is currently enabled.
  */
 export function isTelemetryEnabled(): boolean {
+  if (doNotTrack()) {
+    return false;
+  }
   const state = readState();
   return state?.enabled ?? true;
 }

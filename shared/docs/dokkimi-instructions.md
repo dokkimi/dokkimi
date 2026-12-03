@@ -2229,7 +2229,7 @@ Approved baselines are written there. A baseline that can't be written (for exam
 
 Interactive settings editor for Dokkimi. Opens a full-screen menu where you can view and change concurrency limits and telemetry preferences. All changes are written to `~/.dokkimi/config.json`.
 
-Settings include concurrency controls and a telemetry on/off toggle.
+Settings include concurrency controls and a telemetry on/off toggle. Setting the `DO_NOT_TRACK` environment variable (to anything but empty, `0` or `false`) also turns telemetry off, whatever the toggle says. Turning the toggle off sends one last event recording the opt-out; nothing is sent after it. `DO_NOT_TRACK` sends nothing at all.
 
 After changing settings that affect running services, a menu offers to reboot Dokkimi services immediately or exit with a reminder to run `dokkimi reboot`.
 

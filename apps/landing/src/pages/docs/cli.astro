@@ -246,7 +246,7 @@ dokkimi validate .dokkimi/auth.json  # Validate a specific file`} lang="bash" />
   <p>After an upgrade, the next command restarts Control Tower at the new version, unless tests are running; then it is restarted on a later command.</p>
 
   <h3>dokkimi config</h3>
-  <p>Interactive settings editor. Opens a full-screen menu with categories for concurrency (max parallel environments, max booting environments) and telemetry. Settings are saved to <code>~/.dokkimi/config.json</code>.</p>
+  <p>Interactive settings editor. Opens a full-screen menu with categories for concurrency (max parallel environments, max booting environments) and telemetry. Settings are saved to <code>~/.dokkimi/config.json</code>. Setting the <code>DO_NOT_TRACK</code> environment variable (to anything but empty, <code>0</code> or <code>false</code>) also turns telemetry off, whatever the toggle says. Turning the toggle off sends one last event recording the opt-out; nothing is sent after it. <code>DO_NOT_TRACK</code> sends nothing at all.</p>
 
   <h3>dokkimi mcp</h3>
   <p>Starts the MCP server in stdio mode for AI tool integration. This is registered automatically on install for Claude Code and Cursor — you typically only need this command to manually restart the server if it stops responding.</p>
