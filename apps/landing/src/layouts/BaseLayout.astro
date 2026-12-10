@@ -42,6 +42,7 @@ const { title, description = 'The only testing framework that does integration, 
     <link rel="preload" href="/logo-teal.png" as="image" />
 
     <title>{title}</title>
+    <slot name="head" />
 
     <script type="application/ld+json" set:html={JSON.stringify({
       "@context": "https://schema.org",

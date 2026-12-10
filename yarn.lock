@@ -2672,6 +2672,7 @@ __metadata:
     astro: "npm:^7.0.0"
     astro-portabletext: "npm:^0.13.0"
     groq: "npm:^6.9.2"
+    gsap: "npm:3.12.5"
   languageName: unknown
   linkType: soft
 
@@ -13957,6 +13958,13 @@ __metadata:
   version: 6.9.2
   resolution: "groq@npm:6.9.2"
   checksum: 10c0/fe3a061a98d302d9f1d2c158c3b61e23ed5f995f74557d147d756d8013a2385e98f34f553a0e9071409e437a82d3c61a90227d59611a7fff0a8795eb0e3c188d
+  languageName: node
+  linkType: hard
+
+"gsap@npm:3.12.5":
+  version: 3.12.5
+  resolution: "gsap@npm:3.12.5"
+  checksum: 10c0/cb38e89bd577fc18c9cf77e4aeb83617603b1e0fa768fe8ca1acd836fd852936722e186a88c9cf6ece42e53407edd45324be2bfe35a41f424c5f2c2b33fd1a98
   languageName: node
   linkType: hard
 

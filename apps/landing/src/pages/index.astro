@@ -1,45 +1,260 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
-import Nav from '../components/Nav.astro';
-import Hero from '../components/Hero.astro';
-import Features from '../components/Features.astro';
-import HowItWorks from '../components/HowItWorks.astro';
-import BuiltForAI from '../components/BuiltForAI.astro';
-import Coverage from '../components/Coverage.astro';
-import LearnMore from '../components/LearnMore.astro';
-import Pricing from '../components/Pricing.astro';
-import FinalCta from '../components/FinalCta.astro';
-import Footer from '../components/Footer.astro';
+import '../styles/home.css';
 ---
 
-<BaseLayout title="Dokkimi — Integration, E2E & Visual Regression Testing" description="The only testing framework that does integration, E2E, and visual regression testing. All without a staging environment. Isolated Docker environments, traffic interception, browser automation, and screenshot diffing.">
-  <Nav />
-  <main>
-    <Hero />
-    <BuiltForAI />
-    <Features />
-    <Coverage />
-    <HowItWorks />
-    <LearnMore />
-    <Pricing />
-    <FinalCta />
-  </main>
-  <Footer />
+<BaseLayout
+  title="Dokkimi | Test what your services say to each other"
+  description="Dokkimi runs your services together and records everything they send each other, so you and your AI can check it before you merge. Free on your laptop and in CI."
+>
+  <Fragment slot="head">
+    <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=Figtree:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  </Fragment>
+  <div class="home">
+    <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+      <defs>
+        <symbol id="cube" viewBox="0 0 20 20">
+          <polygon points="10,2.5 17.5,6.25 10,10 2.5,6.25" fill="#B9CDB6" stroke="#23222B" stroke-width="1.1" stroke-linejoin="round"/>
+          <polygon points="2.5,6.25 10,10 10,18 2.5,14.25" fill="#9DB59A" stroke="#23222B" stroke-width="1.1" stroke-linejoin="round"/>
+          <polygon points="10,10 17.5,6.25 17.5,14.25 10,18" fill="#7E9A7B" stroke="#23222B" stroke-width="1.1" stroke-linejoin="round"/>
+          <circle cx="10" cy="6.25" r="2" fill="#3C5BD8"/>
+        </symbol>
+        <symbol id="st" viewBox="0 0 16 16">
+          <circle cx="8" cy="8" r="7"/>
+          <path class="tick" d="M4.8 8.3l2.2 2.2 4.2-4.6"/>
+          <path class="x" d="M5.5 5.5l5 5M10.5 5.5l-5 5"/>
+        </symbol>
+      </defs>
+    </svg>
+
+    <header class="nav" id="nav">
+      <div class="wrap">
+        <a class="brand" href="#top" aria-label="Dokkimi home"><svg width="20" height="20" aria-hidden="true"><use href="#cube"/></svg>dokkimi</a>
+        <nav class="navlinks" aria-label="Main">
+          <a class="tl" href="/docs">Docs</a>
+          <a class="tl" href="/tutorials">Tutorials</a>
+          <a class="tl" href="/blogs">Blog</a>
+          <a class="tl" href="https://github.com/dokkimi/dokkimi" target="_blank" rel="noopener noreferrer">GitHub</a>
+          <a class="pill-btn" href="#install" data-cta="get_started" data-plan="nav">Install</a>
+        </nav>
+      </div>
+    </header>
+
+    <main id="top">
+
+    <!-- 1. HERO -->
+    <section class="hero">
+      <div class="wrap hero-grid">
+        <div class="hero-copy">
+          <h1>Test what your services say to each other.</h1>
+          <p class="lead">Dokkimi runs your services together and records everything they send each other, so you and your AI can check it before you merge.</p>
+          <div class="cmd" data-cmd="npm install -g dokkimi">
+            <code><span class="ps">$ </span><span class="ct">npm install -g dokkimi</span></code>
+            <button class="copy" type="button">Copy</button>
+          </div>
+          <div class="more">
+            <a class="textlink" href="/docs" style="align-self:flex-start" data-cta="read_docs" data-plan="hero">Read the docs →</a>
+            <p class="small">Free on your laptop and in CI. Works with the Docker images you already have.</p>
+          </div>
+        </div>
+        <div class="hero-art">
+          <div class="stage" id="heroStage">
+            <svg id="heroSvg" role="img" aria-label="Animation: an order passes between gateway, orders, the database, payments, a mocked payment processor and a message queue. Payments sends the processor 6450 instead of 6540, the check fails, an AI agent fixes payments, and every check passes." viewBox="0 0 760 520"></svg>
+          </div>
+          <div class="ledger card passed" id="ledger" aria-live="polite">
+            <div class="ledger-head"><span class="label">Checkout · ord_1001</span><span class="passpill">5 passed</span></div>
+            <ol class="lrows">
+              <li class="lrow ok"><svg class="st" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7"/><path class="tick" d="M4.8 8.3l2.2 2.2 4.2-4.6"/><path class="x" d="M5.5 5.5l5 5M10.5 5.5l-5 5"/></svg><span>gateway sent orders ord_1001, once</span></li>
+              <li class="lrow ok"><svg class="st" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7"/><path class="tick" d="M4.8 8.3l2.2 2.2 4.2-4.6"/><path class="x" d="M5.5 5.5l5 5M10.5 5.5l-5 5"/></svg><span>the order was saved</span></li>
+              <li class="lrow ok"><svg class="st" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7"/><path class="tick" d="M4.8 8.3l2.2 2.2 4.2-4.6"/><path class="x" d="M5.5 5.5l5 5M10.5 5.5l-5 5"/></svg><span>orders asked payments to charge 6540</span></li>
+              <li class="lrow ok"><svg class="st" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7"/><path class="tick" d="M4.8 8.3l2.2 2.2 4.2-4.6"/><path class="x" d="M5.5 5.5l5 5M10.5 5.5l-5 5"/></svg><div><span>payments charged the processor 6540</span><div class="reason"><span>payments sent 6450, expected 6540</span></div></div></li>
+              <li class="lrow ok"><svg class="st" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7"/><path class="tick" d="M4.8 8.3l2.2 2.2 4.2-4.6"/><path class="x" d="M5.5 5.5l5 5M10.5 5.5l-5 5"/></svg><span>payment.completed was published</span></li>
+            </ol>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. PROBLEM -->
+    <section class="alt problem" id="problem">
+      <div class="wrap">
+        <div class="center">
+          <h2>Every service passed its tests. The order still went wrong.</h2>
+          <p class="lead">Payments sent the processor 6450 when the order said 6540. Its own tests passed and the processor took the charge, so a customer was the first to notice.</p>
+        </div>
+        <div class="prob-fig" id="probFig">
+          <svg class="land" id="probLand" role="img" aria-label="Payments passes its own tests and the payment processor accepts the charge. The message between them says amount 6450, but the order said 6540." viewBox="0 0 1160 420"></svg>
+          <svg class="port" id="probPort" role="img" aria-label="Payments passes its own tests and the payment processor accepts the charge. The message between them says amount 6450, but the order said 6540." viewBox="0 0 400 760"></svg>
+          <p class="fig-cap">both sides pass. the message between them is wrong.</p>
+          <div class="ticket card" id="ticket">
+            <div class="ticket-head"><i></i><span class="label">Support · illustrative</span></div>
+            <h3>“I was charged $64.50 for a $65.40 order.”</h3>
+            <p>3 days after release</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. HOW -->
+    <section class="how" id="how">
+      <div class="wrap">
+        <div class="how-head">
+          <h2>Run your services together and read their mail.</h2>
+          <p class="lead">Describe your system in a few short files. Dokkimi starts your Docker images in a private network, on your laptop or in CI, and keeps a transcript of everything they say. Your services' code stays as it is.</p>
+        </div>
+        <div class="how-grid">
+          <div>
+            <div class="yaml card">
+              <span class="fold" aria-hidden="true"></span>
+              <span class="fname">.dokkimi/checkout.yaml</span>
+    <pre id="yamlPre"><span class="ln"><span class="k">name:</span> checkout</span><span class="ln"><span class="k">items:</span></span><span class="ln" data-b="2">  <span class="d">-</span> <span class="k">type:</span> SERVICE</span><span class="ln" data-b="2">    <span class="k">name:</span> payments</span><span class="ln" data-b="2">    <span class="k">image:</span> payments:latest</span><span class="ln" data-b="2">    <span class="k">port:</span> 3000</span><span class="ln" data-b="2">    <span class="k">healthCheck:</span> /health</span><span class="ln" data-b="3">  <span class="d">-</span> <span class="k">type:</span> DATABASE</span><span class="ln" data-b="3">    <span class="k">name:</span> postgres</span><span class="ln" data-b="3">    <span class="k">database:</span> postgres</span><span class="ln" data-b="5">  <span class="d">-</span> <span class="k">type:</span> MOCK</span><span class="ln" data-b="5">    <span class="k">name:</span> processor</span><span class="ln" data-b="5">    <span class="k">mockTarget:</span> api.processor.example</span><span class="ln" data-b="5">    <span class="k">mockPath:</span> /v1/charges</span></pre>
+            </div>
+            <p class="foot">Trimmed to three items for the page. The docs have the full format.</p>
+          </div>
+          <div class="island-col">
+            <div class="island-fig" id="islandFig">
+              <svg id="islandSvg" role="img" aria-label="The services, database, queue and a cardboard stand-in for the payment processor, built on an island that is the isolated network. A recorder post stands beside each one." viewBox="0 0 620 460"></svg>
+              <button class="replay" type="button" id="howReplay">Replay</button>
+            </div>
+            <div class="said card" id="said">
+              <div class="said-head"><span class="label">Everything they said</span><span class="said-tag">checkout · illustrative</span></div>
+              <ol class="said-rows">
+                <li><span class="rt">gateway → orders</span><code>POST /orders &#123;"id":"ord_1001"&#125;</code><span class="res">201</span></li>
+                <li><span class="rt">orders → postgres</span><code>INSERT INTO orders ('ord_1001', 6540)</code><span class="res">1 row</span></li>
+                <li><span class="rt">orders → payments</span><code>POST /charge &#123;"amount":6540&#125;</code><span class="res">200</span></li>
+                <li><span class="rt">payments → processor</span><code>POST /v1/charges &#123;"amount":6<b class="bug">45</b>0&#125;</code><span class="res">mock 200</span></li>
+                <li><span class="rt">payments → rabbitmq</span><code>publish payment.completed</code><span class="res">ack</span></li>
+              </ol>
+            </div>
+          </div>
+        </div>
+        <ol class="captions">
+          <li><span class="num">1</span><div><b>Your real services run together.</b><span>The same images you deploy, with no code changes.</span></div></li>
+          <li><span class="num">2</span><div><b>A recorder sits beside each one.</b><span>It writes down every request, query and queue message.</span></div></li>
+          <li><span class="num">3</span><div><b>Outside APIs get stand-ins.</b><span>Your code still calls the real URL, HTTPS included, and nothing real gets charged or emailed.</span></div></li>
+        </ol>
+      </div>
+    </section>
+
+    <!-- 4. AI -->
+    <section class="ai" id="ai">
+      <div class="wrap">
+        <div class="center">
+          <h2>Your coding agent can write the checks too.</h2>
+          <p class="lead">Dokkimi connects to Claude Code and Cursor on its own. Ask for what should happen, and the agent writes the check, runs it and fixes the code until it passes. You read one short check instead of every changed line.</p>
+        </div>
+        <div class="desk" id="desk">
+          <div class="transcript card">
+            <div class="tbar">Claude Code · illustrative</div>
+            <div class="tbody">
+              <div class="step" data-s="1"><span class="g-person"></span><div><p class="say">Make sure checkout charges the processor the right amount, once.</p></div></div>
+              <div class="step" data-s="2"><span class="g-agent"></span><div><p class="say agent">I'll add a check to checkout.yaml.</p>
+    <div class="code acheck"><div class="al"><code>- match:</code></div><div class="al"><code>    path: $.traffic</code></div><div class="al"><code>    where:</code></div><div class="al an"><code>      - &#123; path: $$.origin, operator: eq, value: payments &#125;</code><i class="lead-l"></i><span class="note">from payments</span><em class="cn">1</em></div><div class="al an"><code>      - &#123; path: $$.to, operator: eq, value: api.processor.example &#125;</code><i class="lead-l"></i><span class="note">to the payment processor</span><em class="cn">2</em></div><div class="al an"><code>    count: 1</code><i class="lead-l"></i><span class="note">exactly once</span><em class="cn">3</em></div><div class="al"><code>  assertions:</code></div><div class="al an"><code>    - &#123; path: $.match.request.body.amount, operator: eq, value: 6540 &#125;</code><i class="lead-l"></i><span class="note">with this amount</span><em class="cn">4</em></div><ol class="anotes"><li><em>1</em>from payments</li><li><em>2</em>to the payment processor</li><li><em>3</em>exactly once</li><li><em>4</em>with this amount</li></ol></div></div></div>
+              <div class="step" data-s="3"><span class="g-tool"></span><div class="tool"><div>$ dokkimi run checkout</div><div class="r-bad">✗ payments → api.processor.example: amount was 6450, expected 6540</div></div></div>
+              <div class="step" data-s="4"><span class="g-agent"></span><div><p class="say agent">The amount is built from the wrong field. Fixing payments.</p>
+                <div class="diff"><div class="m">- amount: order.subtotal</div><div class="p">+ amount: order.total</div></div></div></div>
+              <div class="step" data-s="5"><span class="g-tool"></span><div class="tool"><div>$ dokkimi run checkout</div><div class="r-ok">✓ 5 passed</div></div></div>
+            </div>
+          </div>
+          <svg class="desk-svg" id="deskSvg" viewBox="0 0 1160 170" preserveAspectRatio="xMidYMax meet" aria-hidden="true"></svg>
+          <button class="replay" type="button" id="aiReplay">Replay</button>
+        </div>
+        <p class="desk-note">Works with any coding agent that can run a command.</p>
+      </div>
+    </section>
+
+    <!-- 5. CI -->
+    <section class="ci" id="ci">
+      <div class="wrap ci-grid">
+        <div class="pr-wrap" id="prWrap">
+          <div class="label">Pull request · illustrative</div>
+          <div class="pr card" id="prCard">
+            <div class="pr-title">Add gift cards to payments <span>#214</span></div>
+            <div class="pr-sub">4 checks ran on this pull request</div>
+            <div class="pr-comment">
+              <div class="pr-who"><svg width="18" height="18" aria-hidden="true"><use href="#cube"/></svg><b>dokkimi</b> commented<span class="pr-sum">3 passed · <em>1 failed</em></span></div>
+              <ul class="pr-rows" id="prRows">
+                <li class="bad" data-r="bad"><svg class="st" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7"/><path class="tick" d="M4.8 8.3l2.2 2.2 4.2-4.6"/><path class="x" d="M5.5 5.5l5 5M10.5 5.5l-5 5"/></svg><span>checkout</span><span class="dur" data-v="9.8">9.8s</span>
+                  <div class="pr-fail"><div class="pf-rt">payments → api.processor.example</div><div>POST /v1/charges · amount: 6<b>45</b>0</div><div class="pf-exp">expected amount: 6540</div></div></li>
+                <li class="ok"><svg class="st" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7"/><path class="tick" d="M4.8 8.3l2.2 2.2 4.2-4.6"/><path class="x" d="M5.5 5.5l5 5M10.5 5.5l-5 5"/></svg><span>refund-full</span><span class="dur" data-v="8.1">8.1s</span></li>
+                <li class="ok"><svg class="st" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7"/><path class="tick" d="M4.8 8.3l2.2 2.2 4.2-4.6"/><path class="x" d="M5.5 5.5l5 5M10.5 5.5l-5 5"/></svg><span>refund-partial</span><span class="dur" data-v="8.4">8.4s</span></li>
+                <li class="ok"><svg class="st" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7"/><path class="tick" d="M4.8 8.3l2.2 2.2 4.2-4.6"/><path class="x" d="M5.5 5.5l5 5M10.5 5.5l-5 5"/></svg><span>declined-card</span><span class="dur" data-v="7.6">7.6s</span></li>
+              </ul>
+            </div>
+          </div>
+        </div>
+        <div class="ci-copy">
+          <h2>Every pull request gets checked the same way.</h2>
+          <p class="lead">A GitHub Action runs your checks on each pull request and posts the results right on the PR, including the exact message that was wrong. Reviewers see it without running anything.</p>
+          <a class="textlink" href="/docs">Set up the GitHub Action →</a>
+        </div>
+      </div>
+    </section>
+
+    <!-- 6. WORKS WITH -->
+    <section class="alt works" id="works">
+      <div class="wrap">
+        <div class="legend-head">
+          <h2>It fits the stack you already run.</h2>
+          <p class="lead">Any language and any framework, as long as it runs in Docker.</p>
+        </div>
+        <div class="legend">
+          <span class="tag">LEGEND</span>
+          <div class="groups">
+            <div class="grp"><svg class="gl" id="glDb" viewBox="0 0 28 28" aria-hidden="true"></svg><div class="label">Databases</div><ul><li>Postgres</li><li>MySQL</li><li>MongoDB</li><li>Redis</li></ul></div>
+            <div class="grp"><svg class="gl" id="glQ" viewBox="0 0 28 28" aria-hidden="true"></svg><div class="label">Message brokers</div><ul><li>RabbitMQ</li><li>Kafka</li></ul></div>
+            <div class="grp"><svg class="gl" id="glRun" viewBox="0 0 28 28" aria-hidden="true"></svg><div class="label">Runs on</div><ul><li>Docker</li><li>your laptop</li><li>GitHub Actions</li></ul></div>
+            <div class="grp"><svg class="gl" viewBox="0 0 28 28" aria-hidden="true"><rect x="7" y="7" width="14" height="14" rx="3" fill="#3C5BD8"/></svg><div class="label">AI agents</div><ul><li>Claude Code</li><li>Cursor</li></ul></div>
+          </div>
+          <div class="keys">
+            <span><svg width="30" height="20" viewBox="0 0 30 20" aria-hidden="true"><rect x=".5" y="2.5" width="29" height="15" rx="3" fill="#FFFDF8" stroke="#DDD4C5"/><rect x="2" y="5" width="2" height="10" rx="1" fill="#BD9553"/><path d="M7 8h14M7 12h9" stroke="#9A948C" stroke-width="1.4" stroke-linecap="round"/></svg>= a request, query or message</span>
+            <span><svg width="16" height="24" viewBox="0 0 16 24" aria-hidden="true"><line x1="8" y1="10" x2="8" y2="22" stroke="#23222B" stroke-width="1.2"/><rect x="2.5" y="2.5" width="11" height="8" rx="2.5" fill="#FFFDF8" stroke="#23222B" stroke-width="1.2"/><circle cx="8" cy="6.5" r="2" fill="#3C5BD8"/><ellipse cx="8" cy="22" rx="4" ry="1.6" fill="rgba(35,34,43,.12)"/></svg>= recorded by Dokkimi</span>
+            <span><svg width="26" height="24" viewBox="0 0 26 24" aria-hidden="true"><line x1="17" y1="9" x2="23" y2="21" stroke="#B39A72" stroke-width="2" stroke-linecap="round"/><path d="M3 22 L3 7 L7 7 L7 3 L17 3 L17 7 L20 7 L20 22 Z" fill="#CDB58E" stroke="#23222B" stroke-width="1" stroke-dasharray="3 2" stroke-linejoin="round"/><rect x="6" y="11" width="4" height="4" fill="#B39A72"/><rect x="13" y="11" width="4" height="4" fill="#B39A72"/></svg>= a mock, with the real URL left in your code</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 7. CLOSE -->
+    <section class="close" id="install">
+      <div class="wrap center">
+        <div class="mini"><svg id="miniSvg" viewBox="0 0 240 140" aria-hidden="true"></svg></div>
+        <h2>Find out what your services are really saying.</h2>
+        <p class="lead">Install it, point it at your images and run your first check today.</p>
+        <div class="install">
+          <div class="tabs" role="tablist" aria-label="Install with">
+            <button class="tab" role="tab" aria-selected="true" data-cmd="npm install -g dokkimi" type="button">npm</button>
+            <button class="tab" role="tab" aria-selected="false" data-cmd="brew install dokkimi/tap/dokkimi" type="button">Homebrew</button>
+          </div>
+          <div class="cmd" id="closeCmd" data-cmd="npm install -g dokkimi" data-location="final_cta">
+            <code><span class="ps">$ </span><span class="ct">npm install -g dokkimi</span></code>
+            <button class="copy" type="button">Copy</button>
+          </div>
+        </div>
+        <p class="small">Needs Docker and Node 22 or newer. Free to run locally and in CI.</p>
+        <div class="links2"><a class="textlink" href="/docs" data-cta="read_docs" data-plan="final_cta">Read the docs →</a><a class="textlink" href="https://github.com/dokkimi/dokkimi" target="_blank" rel="noopener noreferrer">Star on GitHub →</a></div>
+      </div>
+    </section>
+    </main>
+
+    <footer>
+      <div class="wrap">
+        <a class="brand sm" href="#top"><svg width="18" height="18" aria-hidden="true"><use href="#cube"/></svg>dokkimi</a>
+        <nav aria-label="Footer">
+          <a href="/docs">Docs</a>
+          <a href="/tutorials">Tutorials</a>
+          <a href="/blogs">Blog</a>
+          <a href="https://github.com/dokkimi/dokkimi/discussions" target="_blank" rel="noopener noreferrer">Community</a>
+          <a href="https://github.com/dokkimi/dokkimi" target="_blank" rel="noopener noreferrer">GitHub</a>
+          <a href="https://www.npmjs.com/package/dokkimi" target="_blank" rel="noopener noreferrer">npm</a>
+          <a href="https://github.com/dokkimi/dokkimi/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">Elastic License 2.0</a>
+          <a href="/cookie-policy">Cookie policy</a>
+        </nav>
+      </div>
+    </footer>
+  </div>
 </BaseLayout>
 
 <script>
-  // Scroll-reveal observer
-  const observer = new IntersectionObserver(
-    (entries) => {
-      entries.forEach((entry) => {
-        if (entry.isIntersecting) {
-          entry.target.classList.add('visible');
-          observer.unobserve(entry.target);
-        }
-      });
-    },
-    { threshold: 0.1, rootMargin: '0px 0px -40px 0px' }
-  );
-
-  document.querySelectorAll('.reveal').forEach((el) => observer.observe(el));
+  import '../scripts/home.js';
 </script>
