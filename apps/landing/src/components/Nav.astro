@@ -1,169 +1,192 @@
 ---
-
 ---
 
-<nav class="nav">
-  <div class="container nav-inner">
-    <a href="/" class="logo"><img src="/logo-teal.png" alt="Dokkimi" class="logo-img" width="476" height="524" />Dokkimi</a>
-    <button class="menu-toggle" aria-label="Toggle menu" aria-expanded="false">
-      <span class="bar"></span>
-      <span class="bar"></span>
-      <span class="bar"></span>
-    </button>
-    <div class="nav-links">
-      <a href="/#how">How It Works</a>
+<header class="nav" id="site-nav">
+  <div class="nav-inner">
+    <a class="brand" href="/" aria-label="Dokkimi home"
+      ><img src="/logo-teal.png" alt="" width="27" height="30" />Dokkimi</a
+    >
+    <nav class="nav-links" aria-label="Main">
       <a href="/docs">Docs</a>
       <a href="/tutorials">Tutorials</a>
       <a href="/blogs">Blog</a>
-      <a href="https://github.com/dokkimi/dokkimi/discussions" target="_blank" rel="noopener noreferrer">Community</a>
-      <a href="/docs" class="nav-cta" data-cta="get_started" data-plan="nav">Get Started</a>
+      <a href="https://github.com/dokkimi/dokkimi" target="_blank" rel="noopener noreferrer">GitHub</a>
+    </nav>
+    <a class="nav-btn" href="/#install" data-cta="get_started" data-plan="nav">Install</a>
+    <button class="menu-btn" type="button" aria-label="Menu" aria-expanded="false"><span></span><span></span><span></span></button>
+  </div>
+  <div class="menu-panel">
+    <div class="nav-inner menu-inner">
+      <a href="/docs">Docs</a>
+      <a href="/tutorials">Tutorials</a>
+      <a href="/blogs">Blog</a>
+      <a href="https://github.com/dokkimi/dokkimi" target="_blank" rel="noopener noreferrer">GitHub</a>
     </div>
   </div>
-</nav>
-
-<script>
-  const toggle = document.querySelector('.menu-toggle');
-  const links = document.querySelector('.nav-links');
-
-  toggle?.addEventListener('click', () => {
-    const expanded = toggle.getAttribute('aria-expanded') === 'true';
-    toggle.setAttribute('aria-expanded', String(!expanded));
-    links?.classList.toggle('open');
-  });
-
-  // Close menu when a link is clicked. (nav_click is tracked in GTM via a
-  // native click trigger - no inline dataLayer push needed.)
-  links?.querySelectorAll('a').forEach((link) => {
-    link.addEventListener('click', () => {
-      toggle?.setAttribute('aria-expanded', 'false');
-      links.classList.remove('open');
-    });
-  });
-</script>
+</header>
 
 <style>
   .nav {
-    position: fixed;
+    position: sticky;
     top: 0;
-    left: 0;
-    right: 0;
-    z-index: 100;
-    background: rgba(10, 10, 15, 0.85);
-    backdrop-filter: blur(12px);
-    border-bottom: 1px solid var(--color-border);
+    z-index: 50;
+    background: rgba(251, 247, 239, 0.92);
+    -webkit-backdrop-filter: blur(8px);
+    backdrop-filter: blur(8px);
+    border-bottom: 1px solid transparent;
+    transition: border-color 0.2s;
   }
-
+  .nav.scrolled {
+    border-bottom-color: var(--color-border);
+  }
   .nav-inner {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
+    max-width: 1240px;
+    margin: 0 auto;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
     height: 64px;
-  }
-
-  .logo {
     display: flex;
     align-items: center;
-    gap: 8px;
-    font-size: 1.25rem;
-    font-weight: 700;
+    gap: 28px;
+  }
+  @media (min-width: 720px) {
+    .nav-inner {
+      padding-left: max(24px, env(safe-area-inset-left, 0px));
+      padding-right: max(24px, env(safe-area-inset-right, 0px));
+    }
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    text-decoration: none;
     color: var(--color-text);
-    letter-spacing: -0.02em;
+    font-family: var(--font-display);
+    font-weight: 700;
+    font-size: 22px;
+    letter-spacing: -0.01em;
   }
-
-  .logo-img {
-    height: 28px;
-    width: auto;
+  .brand:hover {
+    color: var(--color-text);
   }
-
-  .logo:hover {
-    color: var(--color-primary-soft);
+  .brand img {
+    width: 27px;
+    height: 30px;
   }
-
   .nav-links {
     display: flex;
-    align-items: center;
-    gap: 32px;
+    gap: 26px;
+    margin-left: auto;
   }
-
   .nav-links a {
-    font-size: 0.875rem;
-    font-weight: 500;
-    color: var(--color-text-muted);
-    transition: color 0.2s;
-  }
-
-  .nav-links a:hover {
     color: var(--color-text);
+    text-decoration: none;
+    font-size: 15px;
+    font-weight: 500;
   }
-
-  .nav-cta {
-    padding: 6px 16px;
+  .nav-links a:hover {
+    color: var(--color-primary);
+  }
+  .nav-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font: 600 14px/1 var(--font-sans);
+    padding: 9px 18px;
+    min-height: 40px;
+    border-radius: 999px;
+    border: 2px solid var(--color-text);
+    box-shadow: 3px 3px 0 var(--color-text);
     background: var(--color-primary);
-    border: 1px solid var(--color-primary);
-    border-radius: 6px;
-    color: white !important;
-    transition: background 0.2s, border-color 0.2s, transform 0.15s;
+    color: #fff;
+    text-decoration: none;
+    white-space: nowrap;
+    transition:
+      transform 0.15s,
+      box-shadow 0.15s;
   }
-
-  .nav-cta:hover {
-    background: var(--color-primary-soft);
-    border-color: var(--color-primary-soft);
-    color: white !important;
-    transform: translateY(-1px);
+  .nav-btn:hover {
+    color: #fff;
+    transform: translate(-1px, -1px);
+    box-shadow: 4px 4px 0 var(--color-text);
   }
-
-  .menu-toggle {
+  .menu-btn {
     display: none;
+    width: 44px;
+    height: 44px;
+    border: 0;
     background: none;
-    border: none;
+    padding: 10px;
     cursor: pointer;
-    padding: 4px;
-    flex-direction: column;
-    gap: 5px;
+    border-radius: 10px;
   }
-
-  .bar {
+  .menu-btn span {
     display: block;
-    width: 22px;
     height: 2px;
     background: var(--color-text);
-    border-radius: 1px;
-    transition: transform 0.2s, opacity 0.2s;
+    border-radius: 2px;
+    margin: 5px 0;
   }
-
-  .menu-toggle[aria-expanded='true'] .bar:nth-child(1) {
-    transform: translateY(7px) rotate(45deg);
+  .menu-panel {
+    display: none;
+    border-top: 1px solid var(--color-border);
+    background: var(--color-bg);
   }
-
-  .menu-toggle[aria-expanded='true'] .bar:nth-child(2) {
-    opacity: 0;
+  .menu-inner {
+    height: auto;
+    display: block;
   }
-
-  .menu-toggle[aria-expanded='true'] .bar:nth-child(3) {
-    transform: translateY(-7px) rotate(-45deg);
+  .menu-panel a {
+    display: flex;
+    align-items: center;
+    min-height: 48px;
+    color: var(--color-text);
+    text-decoration: none;
+    font-weight: 500;
+    border-bottom: 1px solid var(--color-border);
   }
-
-  @media (max-width: 1024px) {
-    .menu-toggle {
-      display: flex;
+  .nav.open .menu-panel {
+    display: block;
+  }
+  @media (max-width: 760px) {
+    .nav-inner {
+      gap: 12px;
     }
-
     .nav-links {
       display: none;
-      position: absolute;
-      top: 64px;
-      left: 0;
-      right: 0;
-      flex-direction: column;
-      background: rgba(10, 10, 15, 0.95);
-      backdrop-filter: blur(12px);
-      border-bottom: 1px solid var(--color-border);
-      padding: 16px 24px;
-      gap: 16px;
     }
-
-    .nav-links.open {
-      display: flex;
+    .nav-btn {
+      margin-left: auto;
+    }
+    .menu-btn {
+      display: block;
+    }
+  }
+  @media (max-width: 360px) {
+    .nav-btn {
+      display: none;
+    }
+    .menu-btn {
+      margin-left: auto;
     }
   }
 </style>
+
+<script>
+  // nav_click is tracked in GTM through a native click trigger, so no
+  // dataLayer push is needed here.
+  const nav = document.getElementById('site-nav');
+  if (nav) {
+    const onScroll = () => nav.classList.toggle('scrolled', window.scrollY > 8);
+    window.addEventListener('scroll', onScroll, { passive: true });
+    onScroll();
+    const menuBtn = nav.querySelector('.menu-btn');
+    menuBtn?.addEventListener('click', () => {
+      const open = nav.classList.toggle('open');
+      menuBtn.setAttribute('aria-expanded', String(open));
+    });
+    nav.querySelectorAll('.menu-panel a').forEach((link) => {
+      link.addEventListener('click', () => nav.classList.remove('open'));
+    });
+  }
+</script>

@@ -1,5 +1,7 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
+import Nav from '../components/Nav.astro';
+import Footer from '../components/Footer.astro';
 import '../styles/home.css';
 ---
 
@@ -7,23 +9,8 @@ import '../styles/home.css';
   title="Dokkimi | Test what your services say to each other"
   description="Dokkimi runs your services together and records everything they send each other, so you and your AI can check it before you merge. Free on your laptop and in CI."
 >
-  <Fragment slot="head">
-    <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,700&family=Caveat:wght@600&family=Instrument+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
-  </Fragment>
   <div class="home">
-    <header class="nav">
-      <div class="wrap">
-        <a class="brand" href="/" aria-label="Dokkimi home"><img src="/logo-teal.png" alt="" width="27" height="30">Dokkimi</a>
-        <nav class="nav-links" aria-label="Main">
-          <a href="/docs">Docs</a><a href="/tutorials">Tutorials</a><a href="https://github.com/dokkimi/dokkimi">GitHub</a>
-        </nav>
-        <a class="btn btn-primary" href="#install" data-cta="get_started" data-plan="nav">Install</a>
-        <button class="menu-btn" aria-label="Menu" aria-expanded="false"><span></span><span></span><span></span></button>
-      </div>
-      <div class="menu-panel"><div class="wrap" style="height:auto;display:block">
-        <a href="/docs">Docs</a><a href="/tutorials">Tutorials</a><a href="https://github.com/dokkimi/dokkimi">GitHub</a>
-      </div></div>
-    </header>
+    <Nav />
 
     <main>
     <!-- 1 hero -->
@@ -296,21 +283,7 @@ import '../styles/home.css';
     </section>
     </main>
 
-    <footer class="foot">
-      <div class="wrap">
-        <div class="foot-grid">
-          <div>
-            <a class="brand" href="/" aria-label="Dokkimi home"><img src="/logo-teal.png" alt="" width="29" height="32">Dokkimi</a>
-            <p class="foot-tag">Free, with the source on GitHub. Source-available under the Elastic License 2.0.</p>
-          </div>
-          <div class="foot-cols">
-            <div><h4>Product</h4><a href="/docs">Docs</a><a href="/tutorials">Tutorials</a><a href="/blogs">Blog</a><a href="/docs/release-notes">Release notes</a></div>
-            <div><h4>Project</h4><a href="https://github.com/dokkimi/dokkimi">GitHub</a><a href="https://github.com/dokkimi/dokkimi/discussions">Community</a></div>
-          </div>
-        </div>
-        <div class="foot-bottom"><span>Needs Docker and Node 22+.</span><span>&copy; 2026 Dokkimi</span></div>
-      </div>
-    </footer>
+    <Footer />
   </div>
 </BaseLayout>
 

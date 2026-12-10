@@ -125,28 +125,6 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
       done(KEY);
     }
   });
-
-  /* nav */
-  var nav = document.querySelector('.nav');
-  if (nav) {
-    var onScroll = function () {
-      nav.classList.toggle('scrolled', window.scrollY > 8);
-    };
-    window.addEventListener('scroll', onScroll, { passive: true });
-    onScroll();
-    var mb = nav.querySelector('.menu-btn');
-    if (mb) {
-      mb.addEventListener('click', function () {
-        var o = nav.classList.toggle('open');
-        mb.setAttribute('aria-expanded', o ? 'true' : 'false');
-      });
-    }
-    nav.querySelectorAll('.menu-panel a').forEach(function (a) {
-      a.addEventListener('click', function () {
-        nav.classList.remove('open');
-      });
-    });
-  }
 })();
 
 /* shared: characters with moods, and the pen layer */
