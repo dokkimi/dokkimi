@@ -3,3241 +3,2985 @@ import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 
 (function () {
-  'use strict';
-  var C = {
-    paper: '#F6F2EA',
-    card: '#FFFDF8',
-    ink: '#23222B',
-    ink2: '#5E5A63',
-    ink3: '#9A948C',
-    line: '#DDD4C5',
-    gt: '#E4DCCB',
-    gs: '#CFC3AC',
-    road: '#F3EEE4',
-    water: '#DCE6E4',
-    accent: '#3C5BD8',
-    ok: '#2E8A57',
-    bad: '#D0412F',
-    badbg: '#FBE7E2',
-    okbg: '#E3F2E8',
+  /* tiny YAML / JSON / path highlighter */
+  var esc = function (s) {
+    return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   };
-  var F = {
-    sage: ['#9DB59A', '#B9CDB6', '#7E9A7B'],
-    slate: ['#8FA3BF', '#B0C0D6', '#7186A4'],
-    ochre: ['#D9B26F', '#E8CB95', '#BD9553'],
-    plum: ['#A895B0', '#C3B4C9', '#8C7996'],
-    kraft: ['#CDB58E', '#DECAA7', '#B39A72'],
-  };
-  var MONO = "'JetBrains Mono', ui-monospace, Menlo, monospace",
-    SANS = 'Figtree, system-ui, sans-serif';
-  var NS = 'http://www.w3.org/2000/svg';
-  var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  var G = gsap,
-    hasGsap = !reduce;
-  G.registerPlugin(ScrollTrigger);
-  var ST = ScrollTrigger;
-
-  function el(t, a, p) {
-    var e = document.createElementNS(NS, t);
-    if (a) {
-      for (var k in a) {
-        if (a[k] != null) {
-          e.setAttribute(k, a[k]);
+  var RE =
+    /(\/\/[^\n]*|(?:^|\s)#[^\n]*)|("(?:[^"\\\n]|\\.)*")(\s*:)?|(\${1,2})(?=[.\w])|(-?\b\d+(?:\.\d+)?\b)|([A-Za-z_][\w-]*)(?=\s*:(?:\s|$))|([{}[\],:])/gm;
+  function highlight(src) {
+    var out = '',
+      last = 0,
+      m;
+    RE.lastIndex = 0;
+    while ((m = RE.exec(src))) {
+      out += esc(src.slice(last, m.index));
+      last = RE.lastIndex;
+      if (m[1]) {
+        out += '<span class="tk-c">' + esc(m[1]) + '</span>';
+      } else if (m[2]) {
+        if (m[3]) {
+          out +=
+            '<span class="tk-k">' +
+            esc(m[2]) +
+            '</span><span class="tk-p">' +
+            esc(m[3]) +
+            '</span>';
+        } else {
+          var d = m[2].match(/^"(\${1,2})(.*)$/);
+          out += d
+            ? '<span class="tk-s">"</span><span class="tk-d">' +
+              d[1] +
+              '</span><span class="tk-s">' +
+              esc(d[2]) +
+              '</span>'
+            : '<span class="tk-s">' + esc(m[2]) + '</span>';
         }
+      } else if (m[4]) {
+        out += '<span class="tk-d">' + m[4] + '</span>';
+      } else if (m[5]) {
+        out += '<span class="tk-n">' + m[5] + '</span>';
+      } else if (m[6]) {
+        out += '<span class="tk-k">' + m[6] + '</span>';
+      } else if (m[7]) {
+        out += '<span class="tk-p">' + esc(m[7]) + '</span>';
       }
     }
-    if (p) {
-      p.appendChild(e);
-    }
-    return e;
+    return out + esc(src.slice(last));
   }
-  function txt(s, a, p) {
-    var e = el('text', a, p);
-    e.textContent = s;
-    return e;
-  }
-  function P(a) {
-    return a
-      .map(function (p) {
-        return p[0].toFixed(1) + ',' + p[1].toFixed(1);
-      })
-      .join(' ');
-  }
-  function scene(svg, s, o) {
-    o = o || {};
-    var sc = {
-      svg: svg,
-      s: s,
-      sw: o.sw || 1.25,
-      k: o.k || 1,
-      fs: o.fs || 12.5,
-    };
-    sc.iso = function (gx, gy, gz) {
-      return [(gx - gy) * 32 * s, (gx + gy) * 16 * s - (gz || 0) * 32 * s];
-    };
-    sc.uv = function (u, v, z) {
-      return [u * 32 * s, v * 16 * s - (z || 0) * 32 * s];
-    };
-    return sc;
-  }
-  function stroke(sc, extra) {
-    var o = {
-      stroke: C.ink,
-      'stroke-width': sc.sw,
-      'stroke-linejoin': 'round',
-    };
-    if (extra) {
-      for (var k in extra) {
-        o[k] = extra[k];
-      }
-    }
-    return o;
-  }
-  function poly(sc, p, pts, fill, extra) {
-    var a = stroke(sc, extra);
-    a.points = P(pts);
-    a.fill = fill;
-    return el('polygon', a, p);
-  }
+  window.dkHighlight = highlight;
+  document.querySelectorAll('pre[data-hl] code').forEach(function (c) {
+    c.innerHTML = highlight(c.textContent);
+  });
 
-  /* ---------- primitives ---------- */
-  function plate(sc, p, gx, gy, W, D, t) {
-    var I = sc.iso,
-      g = el('g', null, p);
-    poly(
-      sc,
-      g,
-      [
-        I(gx, gy + D, 0),
-        I(gx + W, gy + D, 0),
-        I(gx + W, gy + D, -t),
-        I(gx, gy + D, -t),
-      ],
-      C.gs,
-    );
-    poly(
-      sc,
-      g,
-      [
-        I(gx + W, gy, 0),
-        I(gx + W, gy + D, 0),
-        I(gx + W, gy + D, -t),
-        I(gx + W, gy, -t),
-      ],
-      C.gs,
-    );
-    poly(
-      sc,
-      g,
-      [
-        I(gx + W, gy, 0),
-        I(gx + W, gy + D, 0),
-        I(gx + W, gy + D, -t),
-        I(gx + W, gy, -t),
-      ],
-      'rgba(35,34,43,.07)',
-      { stroke: 'none' },
-    );
-    poly(
-      sc,
-      g,
-      [I(gx, gy, 0), I(gx + W, gy, 0), I(gx + W, gy + D, 0), I(gx, gy + D, 0)],
-      C.gt,
-    );
-    return g;
-  }
-  function roadSeg(sc, p, a, b, w, fill) {
-    var dx = b[0] - a[0],
-      dy = b[1] - a[1],
-      L = Math.hypot(dx, dy) || 1,
-      px = ((-dy / L) * w) / 2,
-      py = ((dx / L) * w) / 2,
-      I = sc.iso;
-    return el(
-      'polygon',
-      {
-        points: P([
-          I(a[0] + px, a[1] + py),
-          I(b[0] + px, b[1] + py),
-          I(b[0] - px, b[1] - py),
-          I(a[0] - px, a[1] - py),
-        ]),
-        fill: fill || C.road,
-      },
-      p,
-    );
-  }
-  function boxFaces(sc, g, gx, gy, w, d, h, f, z0) {
-    var I = sc.iso;
-    z0 = z0 || 0;
-    var z1 = z0 + h;
-    poly(
-      sc,
-      g,
-      [
-        I(gx, gy + d, z0),
-        I(gx + w, gy + d, z0),
-        I(gx + w, gy + d, z1),
-        I(gx, gy + d, z1),
-      ],
-      f[0],
-    );
-    poly(
-      sc,
-      g,
-      [
-        I(gx + w, gy, z0),
-        I(gx + w, gy + d, z0),
-        I(gx + w, gy + d, z1),
-        I(gx + w, gy, z1),
-      ],
-      f[2],
-    );
-    return poly(
-      sc,
-      g,
-      [
-        I(gx, gy, z1),
-        I(gx + w, gy, z1),
-        I(gx + w, gy + d, z1),
-        I(gx, gy + d, z1),
-      ],
-      f[1],
-    );
-  }
-  function windows(sc, g, b, door) {
-    var I = sc.iso,
-      n = Math.max(1, Math.floor(b.h / 0.5)),
-      wins = [],
-      zstep = (b.h - 0.22) / n,
-      wh = Math.min(0.24, zstep * 0.5);
-    for (var i = 0; i < n; i++) {
-      var z = 0.16 + i * zstep + (zstep - wh) / 2;
-      [0.2, 0.6].forEach(function (f) {
-        var a = b.w * f,
-          ww = b.w * 0.2;
-        if (!(door && i === 0)) {
-          wins.push(
-            el(
-              'polygon',
-              {
-                points: P([
-                  I(b.gx + a, b.gy + b.d, z),
-                  I(b.gx + a + ww, b.gy + b.d, z),
-                  I(b.gx + a + ww, b.gy + b.d, z + wh),
-                  I(b.gx + a, b.gy + b.d, z + wh),
-                ]),
-                fill: C.card,
-                'fill-opacity': 0.85,
-              },
-              g,
-            ),
-          );
-        }
-        var a2 = b.d * f,
-          ww2 = b.d * 0.2;
-        wins.push(
-          el(
-            'polygon',
-            {
-              points: P([
-                I(b.gx + b.w, b.gy + a2, z),
-                I(b.gx + b.w, b.gy + a2 + ww2, z),
-                I(b.gx + b.w, b.gy + a2 + ww2, z + wh),
-                I(b.gx + b.w, b.gy + a2, z + wh),
-              ]),
-              fill: C.card,
-              'fill-opacity': 0.85,
-            },
-            g,
-          ),
-        );
-      });
-    }
-    return wins;
-  }
-  function door(sc, g, b, f, hgt) {
-    var I = sc.iso,
-      a = b.w * 0.4,
-      dw = b.w * 0.2,
-      dh = hgt || Math.min(0.5, b.h * 0.42);
-    return el(
-      'polygon',
-      {
-        points: P([
-          I(b.gx + a, b.gy + b.d, 0),
-          I(b.gx + a + dw, b.gy + b.d, 0),
-          I(b.gx + a + dw, b.gy + b.d, dh),
-          I(b.gx + a, b.gy + b.d, dh),
-        ]),
-        fill: f[2],
-        stroke: C.ink,
-        'stroke-width': sc.sw * 0.8,
-        'stroke-linejoin': 'round',
-      },
-      g,
-    );
-  }
-  function recorder(sc, p, gx, gy) {
-    var I = sc.iso,
-      a = I(gx, gy, 0),
-      b = I(gx, gy, 0.6),
-      k = sc.k,
-      g = el('g', { class: 'rec' }, p);
-    el(
-      'ellipse',
-      {
-        cx: a[0],
-        cy: a[1],
-        rx: 4.5 * k,
-        ry: 2 * k,
-        fill: 'rgba(35,34,43,.12)',
-      },
-      g,
-    );
-    el(
-      'line',
-      {
-        x1: a[0],
-        y1: a[1],
-        x2: b[0],
-        y2: b[1],
-        stroke: C.ink,
-        'stroke-width': sc.sw,
-      },
-      g,
-    );
-    el(
-      'rect',
-      {
-        x: b[0] - 6 * k,
-        y: b[1] - 9 * k,
-        width: 12 * k,
-        height: 9 * k,
-        rx: 2.5 * k,
-        fill: C.card,
-        stroke: C.ink,
-        'stroke-width': sc.sw,
-      },
-      g,
-    );
-    var lamp = el(
-      'circle',
-      {
-        cx: b[0],
-        cy: b[1] - 4.5 * k,
-        r: 2.2 * k,
-        fill: C.accent,
-        opacity: 0.6,
-      },
-      g,
-    );
-    return { g: g, lamp: lamp, x: b[0], y: b[1] - 9 * k };
-  }
-  function sign(sc, p, cx, bottomY, name, role, side) {
-    var fs = sc.fs,
-      rf = fs * 0.8,
-      w = Math.max(name.length * fs * 0.56, role.length * rf * 0.61) + 16,
-      h = role ? fs * 2.65 : fs * 1.8,
-      g = el('g', { class: 'sign' }, p),
-      x,
-      y;
-    if (side === 'left') {
-      x = cx - w;
-      y = bottomY - h / 2;
-    } else if (side === 'right') {
-      x = cx;
-      y = bottomY - h / 2;
-    } else if (side === 'below') {
-      x = cx - w / 2;
-      y = bottomY + 8 * sc.k;
-      el(
-        'line',
-        {
-          x1: cx,
-          y1: bottomY - 2,
-          x2: cx,
-          y2: y,
-          stroke: C.ink,
-          'stroke-width': sc.sw,
-        },
-        g,
-      );
-    } else {
-      x = cx - w / 2;
-      y = bottomY - h - 7 * sc.k;
-      el(
-        'line',
-        {
-          x1: cx,
-          y1: y + h,
-          x2: cx,
-          y2: bottomY,
-          stroke: C.ink,
-          'stroke-width': sc.sw,
-        },
-        g,
-      );
-    }
-    el(
-      'rect',
-      {
-        x: x,
-        y: y,
-        width: w,
-        height: h,
-        rx: 3,
-        fill: C.card,
-        stroke: C.ink,
-        'stroke-width': sc.sw,
-      },
-      g,
-    );
-    txt(
-      name,
-      {
-        x: x + w / 2,
-        y: y + (role ? fs * 1.15 : fs * 1.23),
-        'text-anchor': 'middle',
-        'font-family': SANS,
-        'font-weight': 600,
-        'font-size': fs,
-        fill: C.ink,
-      },
-      g,
-    );
-    if (role) {
-      txt(
-        role,
-        {
-          x: x + w / 2,
-          y: y + fs * 1.15 + rf * 1.25,
-          'text-anchor': 'middle',
-          'font-family': MONO,
-          'font-size': rf,
-          fill: C.ink3,
-        },
-        g,
-      );
-    }
-    return g;
-  }
-  function minY(pts) {
-    return Math.min.apply(
-      null,
-      pts.map(function (p) {
-        return p[1];
-      }),
-    );
-  }
-
-  function drawUnit(sc, p, u, opt) {
-    var I = sc.iso,
-      g = el('g', { class: 'unit' }, p),
-      f = F[u.fam],
-      out = { g: g, wins: [], u: u },
-      roofTop;
-    if (u.shape === 'silo') {
-      var r = u.r,
-        rx = r * 32 * sc.s * Math.SQRT2,
-        ry = r * 16 * sc.s * Math.SQRT2,
-        lh = u.lh || 0.42,
-        gap = 0.07,
-        c0 = I(u.cx, u.cy, 0);
-      el(
-        'ellipse',
-        {
-          cx: c0[0] + 3,
-          cy: c0[1] + 2,
-          rx: rx * 1.05,
-          ry: ry * 1.05,
-          fill: 'rgba(35,34,43,.08)',
-        },
-        g,
-      );
-      for (var i = 0; i < 3; i++) {
-        var z0 = i * (lh + gap),
-          z1 = z0 + lh,
-          b = I(u.cx, u.cy, z0),
-          t = I(u.cx, u.cy, z1),
-          x = b[0];
-        el(
-          'path',
-          {
-            d:
-              'M' +
-              (x - rx) +
-              ' ' +
-              t[1] +
-              ' L' +
-              (x - rx) +
-              ' ' +
-              b[1] +
-              ' A' +
-              rx +
-              ' ' +
-              ry +
-              ' 0 0 0 ' +
-              (x + rx) +
-              ' ' +
-              b[1] +
-              ' L' +
-              (x + rx) +
-              ' ' +
-              t[1] +
-              ' Z',
-            fill: f[0],
-          },
-          g,
-        );
-        el(
-          'path',
-          {
-            d:
-              'M' +
-              x +
-              ' ' +
-              (b[1] + ry) +
-              ' L' +
-              x +
-              ' ' +
-              (t[1] + ry) +
-              ' A' +
-              rx +
-              ' ' +
-              ry +
-              ' 0 0 0 ' +
-              (x + rx) +
-              ' ' +
-              t[1] +
-              ' L' +
-              (x + rx) +
-              ' ' +
-              b[1] +
-              ' A' +
-              rx +
-              ' ' +
-              ry +
-              ' 0 0 1 ' +
-              x +
-              ' ' +
-              (b[1] + ry) +
-              ' Z',
-            fill: f[2],
-          },
-          g,
-        );
-        el(
-          'path',
-          {
-            d:
-              'M' +
-              (x - rx) +
-              ' ' +
-              t[1] +
-              ' L' +
-              (x - rx) +
-              ' ' +
-              b[1] +
-              ' A' +
-              rx +
-              ' ' +
-              ry +
-              ' 0 0 0 ' +
-              (x + rx) +
-              ' ' +
-              b[1] +
-              ' L' +
-              (x + rx) +
-              ' ' +
-              t[1],
-            fill: 'none',
-            stroke: C.ink,
-            'stroke-width': sc.sw,
-            'stroke-linejoin': 'round',
-          },
-          g,
-        );
-        out.top = el(
-          'ellipse',
-          {
-            cx: x,
-            cy: t[1],
-            rx: rx,
-            ry: ry,
-            fill: f[1],
-            stroke: C.ink,
-            'stroke-width': sc.sw,
-          },
-          g,
-        );
-        roofTop = t[1] - ry;
-      }
-      out.base = I(u.cx, u.cy, 0);
-      out.base[1] += ry;
-      out.cx = c0[0];
-      if (opt.posts) {
-        out.post = u.post
-          ? recorder(sc, p, u.cx + u.post[0], u.cy + u.post[1])
-          : recorder(sc, p, u.cx - r - 0.15, u.cy + r * 0.75);
-      }
-    } else {
-      var bx = { gx: u.gx, gy: u.gy, w: u.w, d: u.d, h: u.h };
-      poly(
-        sc,
-        g,
-        [
-          I(u.gx + 0.15, u.gy + u.d + 0.15),
-          I(u.gx + u.w + 0.25, u.gy + u.d + 0.15),
-          I(u.gx + u.w + 0.25, u.gy + 0.1),
-          I(u.gx + u.w, u.gy),
-          I(u.gx, u.gy + u.d),
-        ],
-        'rgba(35,34,43,.08)',
-        { stroke: 'none' },
-      );
-      if (u.shape === 'queue') {
-        var cv = u.conv || 0.65,
-          cy0 = u.gy + u.d * 0.25,
-          cd = u.d * 0.45;
-        boxFaces(sc, g, u.gx + u.w, cy0, cv, cd, 0.16, [
-          '#5E5A63',
-          '#77737B',
-          '#4A4750',
-        ]);
-      }
-      boxFaces(sc, g, u.gx, u.gy, u.w, u.d, u.h, f);
-      out.wins = windows(sc, g, bx, true);
-      var hasDoor = u.shape !== 'queue';
-      if (hasDoor) {
-        door(
-          sc,
-          g,
-          bx,
-          f,
-          u.shape === 'gate' ? Math.min(0.55, u.h * 0.5) : null,
-        );
-      }
-      roofTop = I(u.gx, u.gy, u.h)[1];
-      if (u.shape === 'gate') {
-        var rh = 0.5,
-          m = u.gy + u.d / 2;
-        poly(
-          sc,
-          g,
-          [
-            I(u.gx, u.gy + u.d, u.h),
-            I(u.gx + u.w, u.gy + u.d, u.h),
-            I(u.gx + u.w, m, u.h + rh),
-            I(u.gx, m, u.h + rh),
-          ],
-          f[1],
-        );
-        poly(
-          sc,
-          g,
-          [
-            I(u.gx + u.w, u.gy, u.h),
-            I(u.gx + u.w, u.gy + u.d, u.h),
-            I(u.gx + u.w, m, u.h + rh),
-          ],
-          f[2],
-        );
-        roofTop = I(u.gx, m, u.h + rh)[1];
-      } else if (u.shape === 'awning') {
-        boxFaces(
-          sc,
-          g,
-          u.gx + u.w * 0.32,
-          u.gy + u.d,
-          u.w * 0.36,
-          0.28,
-          0.06,
-          [f[2], f[2], f[2]],
-          0.55,
-        );
-        boxFaces(
-          sc,
-          g,
-          u.gx + u.w * 0.62,
-          u.gy + u.d * 0.25,
-          u.w * 0.22,
-          u.d * 0.22,
-          0.25,
-          f,
-          u.h,
-        );
-        roofTop = Math.min(
-          roofTop,
-          I(u.gx + u.w * 0.62, u.gy + u.d * 0.25, u.h + 0.25)[1],
-        );
-      } else if (u.shape === 'vault') {
-        var vc = u.gx + u.w * 0.5,
-          vz = u.h * 0.24,
-          vr = Math.min(0.26, u.w * 0.14),
-          pts = [];
-        for (var a = 0; a < 24; a++) {
-          var th = (a / 24) * Math.PI * 2;
-          pts.push(
-            I(vc + Math.cos(th) * vr, u.gy + u.d, vz + Math.sin(th) * vr),
-          );
-        }
-        el(
-          'polygon',
-          {
-            points: P(pts),
-            fill: f[2],
-            stroke: C.ink,
-            'stroke-width': sc.sw * 0.8,
-          },
-          g,
-        );
-        var vcp = I(vc, u.gy + u.d, vz);
-        el('circle', { cx: vcp[0], cy: vcp[1], r: 1.6 * sc.k, fill: C.ink }, g);
-        boxFaces(
-          sc,
-          g,
-          u.gx + u.w * 0.15,
-          u.gy + u.d * 0.15,
-          u.w * 0.3,
-          u.d * 0.3,
-          0.18,
-          f,
-          u.h,
-        );
-      } else if (u.shape === 'queue') {
-        boxFaces(
-          sc,
-          g,
-          u.gx + 0.06,
-          u.gy + 0.06,
-          u.w - 0.12,
-          u.d - 0.12,
-          0.1,
-          F.ochre,
-          u.h,
-        );
-        roofTop = I(u.gx + 0.06, u.gy + 0.06, u.h + 0.1)[1];
-        var pg = el('g', { class: 'parcels' }, g);
-        out.parcels = pg;
-        var slot = (u.conv || 0.65) / 3.2;
-        for (var j = 0; j < 3; j++) {
-          boxFaces(
-            sc,
-            pg,
-            u.gx + u.w + 0.05 + j * slot,
-            cy0 + cd * 0.2,
-            slot * 0.7,
-            cd * 0.6,
-            0.16,
-            F.ochre,
-            0.16,
-          );
-        }
-        var s0 = I(0, 0, 0),
-          s1 = I(slot, 0, 0);
-        out.slot = [s1[0] - s0[0], s1[1] - s0[1]];
-      }
-      out.base = I(u.gx + u.w, u.gy + u.d, 0);
-      out.cx = I(u.gx + u.w / 2, u.gy + u.d / 2, 0)[0];
-      if (opt.posts) {
-        out.post =
-          u.signSide === 'left'
-            ? recorder(sc, p, u.gx + u.w + 0.25, u.gy + 0.15)
-            : recorder(sc, p, u.gx - 0.22, u.gy + u.d + 0.22);
-      }
-    }
-    out.roofTop = roofTop;
-    if (opt.signs) {
-      if (u.signSide === 'left') {
-        var lc =
-          u.shape === 'silo'
-            ? I(u.cx - u.r, u.cy + u.r, 0)
-            : I(u.gx, u.gy + u.d, u.h * 0.6);
-        out.sign = sign(
-          sc,
-          g,
-          lc[0] - 8 * sc.k - (u.shape === 'silo' ? u.r * 45 * sc.s : 0),
-          lc[1],
-          u.name,
-          opt.roles === false ? '' : u.role,
-          'left',
-        );
-      } else if (u.signSide === 'right') {
-        var rc =
-          u.shape === 'silo'
-            ? I(u.cx + u.r, u.cy - u.r, 0.7)
-            : I(u.gx + u.w, u.gy, u.h * 0.6);
-        out.sign = sign(
-          sc,
-          g,
-          rc[0] + 8 * sc.k + (u.shape === 'silo' ? u.r * 12 * sc.s : 0),
-          rc[1],
-          u.name,
-          opt.roles === false ? '' : u.role,
-          'right',
-        );
-      } else {
-        out.sign = sign(
-          sc,
-          g,
-          out.cx,
-          roofTop - 3,
-          u.name,
-          opt.roles === false ? '' : u.role,
-        );
-      }
-    }
-    return out;
-  }
-
-  function cutout(sc, p, c, opt) {
-    var I = sc.iso,
-      g = el('g', { class: 'cutout' }, p),
-      f = F.kraft,
-      L = c.gx1 - c.gx0,
-      H = c.H,
-      gy = c.gy;
-    var sh = [
-      I(c.gx0, gy, 0),
-      I(c.gx1, gy, 0),
-      I(c.gx1 + 0.5, gy - 0.9, 0),
-      I(c.gx0 + 0.2, gy - 0.4, 0),
-    ];
-    el('polygon', { points: P(sh), fill: 'rgba(35,34,43,.07)' }, g);
-    var s1 = I(c.gx1 - 0.3, gy, H * 0.55),
-      s2 = I(c.gx1 + 0.35, gy - 0.95, 0);
-    var stick = el(
-      'line',
-      {
-        x1: s1[0],
-        y1: s1[1],
-        x2: s2[0],
-        y2: s2[1],
-        stroke: f[2],
-        'stroke-width': 2.4 * sc.k,
-        'stroke-linecap': 'round',
-      },
-      g,
-    );
-    var fac = el('g', null, g);
-    var prof = [
-      I(c.gx0, gy, 0),
-      I(c.gx0, gy, H * 0.78),
-      I(c.gx0 + L * 0.16, gy, H * 0.78),
-      I(c.gx0 + L * 0.16, gy, H),
-      I(c.gx1 - L * 0.16, gy, H),
-      I(c.gx1 - L * 0.16, gy, H * 0.78),
-      I(c.gx1, gy, H * 0.78),
-      I(c.gx1, gy, 0),
-    ];
-    el('polygon', { points: P(prof), fill: f[0] }, fac);
-    [
-      [0.12, 0.42],
-      [0.56, 0.42],
-      [0.12, 0.08],
-      [0.7, 0.08],
-    ].forEach(function (q, i) {
-      var a = c.gx0 + L * q[0],
-        ww = L * 0.2,
-        z = H * q[1],
-        wh = H * 0.2;
-      if (i === 2) {
-        ww = L * 0.18;
-        wh = H * 0.26;
-      }
-      el(
-        'polygon',
-        {
-          points: P([
-            I(a, gy, z),
-            I(a + ww, gy, z),
-            I(a + ww, gy, z + wh),
-            I(a, gy, z + wh),
-          ]),
-          fill: f[2],
-        },
-        fac,
-      );
-    });
-    var dpa = c.gx0 + L * 0.42;
-    el(
-      'polygon',
-      {
-        points: P([
-          I(dpa, gy, 0),
-          I(dpa + L * 0.16, gy, 0),
-          I(dpa + L * 0.16, gy, H * 0.34),
-          I(dpa, gy, H * 0.34),
-        ]),
-        fill: f[2],
-      },
-      fac,
-    );
-    el(
-      'polygon',
-      {
-        points: P(prof),
-        fill: 'none',
-        stroke: C.ink,
-        'stroke-width': sc.sw,
-        'stroke-dasharray': '4 3',
-        'stroke-linejoin': 'round',
-      },
-      fac,
-    );
-    var tp = I(c.gx0 + L * 0.16, gy, H * 0.78);
-    var tg = el('g', null, fac),
-      tw = 36 * sc.k * 0.85,
-      th = 14 * sc.k * 0.85;
-    el(
-      'rect',
-      {
-        x: tp[0] - tw - 4,
-        y: tp[1] - th / 2 + 2,
-        width: tw,
-        height: th,
-        rx: th / 2,
-        fill: C.card,
-        stroke: C.ink3,
-        'stroke-width': 1,
-      },
-      tg,
-    );
-    txt(
-      'mock',
-      {
-        x: tp[0] - tw / 2 - 4,
-        y: tp[1] + 2 + th * 0.28,
-        'text-anchor': 'middle',
-        'font-family': MONO,
-        'font-size': 10 * sc.k * 0.85 + 0.5,
-        fill: C.ink2,
-      },
-      tg,
-    );
-    var top = minY(prof),
-      mid = I(c.gx0 + L / 2, gy, 0);
-    var out = { g: g, fac: fac, stick: stick, base: mid, top: top };
-    if (opt.signs && !c.signBelow) {
-      out.sign = sign(
-        sc,
-        g,
-        I(c.gx0 + L / 2, gy, H)[0],
-        top - 3,
-        'payment processor',
-        'api.processor.example',
-      );
-    }
-    return out;
-  }
-
-  /* postcards */
-  function postcard(p, l1, l2, fam, fs, o) {
-    o = o || {};
-    var cw = fs * 0.6,
-      padX = 10,
-      padY = Math.round(fs * 0.62),
-      lh = fs * 1.35,
-      n = l2 ? 2 : 1;
-    var len = Math.max(l1.length, (l2 || '').length, (o.l2b || '').length);
-    var w = Math.round(len * cw + padX * 2 + 5),
-      h = Math.round(padY * 2 + lh * n);
-    var g = el('g', { class: 'pc' }, p),
-      inner = el('g', null, g);
-    el(
-      'rect',
-      {
-        x: -w / 2 + 1,
-        y: -h + 3,
-        width: w,
-        height: h,
-        rx: 6,
-        fill: 'rgba(35,34,43,.08)',
-      },
-      inner,
-    );
-    var r = el(
-      'rect',
-      {
-        x: -w / 2,
-        y: -h,
-        width: w,
-        height: h,
-        rx: 6,
-        fill: C.card,
-        stroke: C.line,
-        'stroke-width': 1,
-      },
-      inner,
-    );
-    var stripe = el(
-      'rect',
-      {
-        x: -w / 2 + 2,
-        y: -h + 5,
-        width: 3,
-        height: h - 10,
-        rx: 1.5,
-        fill: F[fam][2],
-      },
-      inner,
-    );
-    var x0 = -w / 2 + padX + 5,
-      y1 = -h + padY + fs * 0.98;
-    var t1 = txt(
-      l1,
-      {
-        x: x0,
-        y: y1,
-        'font-family': MONO,
-        'font-size': fs,
-        'font-weight': 500,
-        fill: C.ink,
-      },
-      inner,
-    );
-    var out = {
-      g: g,
-      inner: inner,
-      r: r,
-      stripe: stripe,
-      t1: t1,
-      w: w,
-      h: h,
-      x0: x0,
-      cw: cw,
-      fs: fs,
-      lh: lh,
-      fam: fam,
-    };
-    if (l2) {
-      var y2 = y1 + lh;
-      out.y2 = y2;
-      if (o.l2b) {
-        /* odometer: characters that differ between l2 and l2b sit in clipped columns that roll up */
-        var id = 'clp' + Math.random().toString(36).slice(2, 8);
-        var cp = el('clipPath', { id: id }, inner);
-        el(
-          'rect',
-          { x: -w / 2, y: y2 - fs * 1.02, width: w, height: fs * 1.36 },
-          cp,
-        );
-        var cg = el('g', { 'clip-path': 'url(#' + id + ')' }, inner);
-        out.cols = [];
-        out.olds = [];
-        out.news = [];
-        for (var i = 0; i < l2.length; i++) {
-          var ch = l2.charAt(i),
-            nx = o.l2b.charAt(i),
-            cx = x0 + i * cw;
-          if (ch === ' ') {
-            continue;
-          }
-          if (ch === nx) {
-            txt(
-              ch,
-              {
-                x: cx,
-                y: y2,
-                'font-family': MONO,
-                'font-size': fs,
-                'font-weight': 500,
-                fill: C.ink,
-              },
-              cg,
-            );
-            continue;
-          }
-          var col = el('g', null, cg);
-          out.olds.push(
-            txt(
-              ch,
-              {
-                x: cx,
-                y: y2,
-                'font-family': MONO,
-                'font-size': fs,
-                'font-weight': 600,
-                fill: C.ink,
-              },
-              col,
-            ),
-          );
-          out.news.push(
-            txt(
-              nx,
-              {
-                x: cx,
-                y: y2 + lh,
-                'font-family': MONO,
-                'font-size': fs,
-                'font-weight': 600,
-                fill: C.ok,
-              },
-              col,
-            ),
-          );
-          out.cols.push(col);
-        }
-      } else {
-        out.t2 = txt(
-          l2,
-          { x: x0, y: y2, 'font-family': MONO, 'font-size': fs, fill: C.ink2 },
-          inner,
-        );
-      }
-    }
-    return out;
-  }
-  function placeCard(c, pt, rot) {
-    c.g.setAttribute(
-      'transform',
-      'translate(' +
-        (pt[0] + (c.dx || 0)).toFixed(1) +
-        ',' +
-        (pt[1] - 8).toFixed(1) +
-        ')',
-    );
-    c.inner.setAttribute('transform', 'rotate(' + (rot || 0).toFixed(2) + ')');
-  }
-  function along(pts, t) {
-    var segs = [],
-      tot = 0;
-    for (var i = 1; i < pts.length; i++) {
-      var l = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
-      segs.push(l);
-      tot += l;
-    }
-    var d = t * tot;
-    for (var j = 0; j < segs.length; j++) {
-      if (d <= segs[j] || j === segs.length - 1) {
-        var f = segs[j] ? Math.min(1, d / segs[j]) : 0;
-        return [
-          pts[j][0] + (pts[j + 1][0] - pts[j][0]) * f,
-          pts[j][1] + (pts[j + 1][1] - pts[j][1]) * f,
-        ];
-      }
-      d -= segs[j];
-    }
-    return pts[pts.length - 1];
-  }
-
-  /* ---------- town data ---------- */
-  /* Wide town: one street. Front row (gateway, orders, payments) faces it from the front,
-   postgres and rabbitmq sit behind it in the gaps, so every roof sign has clear sky. */
-  var LAND = {
-    island: [-1.6, 0, 12.0, 7],
-    out: [12.2, 2.5, 2.5, 2.6],
-    slab: {
-      pts: [
-        [-1.6, -1.6],
-        [10.4, 10.4],
-        [3.4, 17.4],
-        [-6.8, 7.2],
-        [-6.8, 3.6],
-      ],
-      sides: [
-        [2, 3],
-        [1, 2, 1],
-      ],
-    },
-    water: [
-      [10.2, 1.5],
-      [12.5, 1.5],
-      [12.5, 5.9],
-      [10.2, 5.9],
-    ],
-    trees: [
-      [-1.1, 0.5],
-      [-0.5, 0.35],
-      [5.6, 0.6],
-      [6.3, 0.45],
-      [9.9, 6.5],
-    ],
-    roads: [
-      [[-0.9, 3.75], [10.4, 3.75], 0.8],
-      [[-0.3, 3.75], [-0.3, 2.3], 0.6],
-      [[3.8, 3.75], [3.8, 2.75], 0.6],
-    ],
-    bridge: [[10.4, 3.75], [12.2, 3.75], 0.55],
-    units: [
-      {
-        id: 'gateway',
-        name: 'gateway',
-        role: 'service',
-        shape: 'gate',
-        fam: 'slate',
-        gx: 0,
-        gy: 4.4,
-        w: 2,
-        d: 1.8,
-        h: 1.15,
-      },
-      {
-        id: 'postgres',
-        name: 'postgres',
-        role: 'database',
-        shape: 'silo',
-        fam: 'plum',
-        cx: -0.3,
-        cy: 1.55,
-        r: 0.7,
-        post: [0.75, 0.6],
-      },
-      {
-        id: 'rabbitmq',
-        name: 'rabbitmq',
-        role: 'queue',
-        shape: 'queue',
-        fam: 'slate',
-        gx: 2.9,
-        gy: 1.45,
-        w: 1.8,
-        d: 1.3,
-        h: 0.95,
-        conv: 0.55,
-      },
-      {
-        id: 'orders',
-        name: 'orders',
-        role: 'service',
-        shape: 'awning',
-        fam: 'ochre',
-        gx: 4,
-        gy: 4.4,
-        w: 2,
-        d: 1.8,
-        h: 1.6,
-      },
-      {
-        id: 'payments',
-        name: 'payments',
-        role: 'service',
-        shape: 'vault',
-        fam: 'sage',
-        gx: 8,
-        gy: 4.4,
-        w: 2,
-        d: 1.8,
-        h: 2,
-      },
-    ],
-    cut: { gx0: 12.6, gx1: 14.2, gy: 4.35, H: 1.4, signBelow: true },
-    dOff: 0.36,
-    pts: {
-      gateway: [1, 3.75],
-      orders: [5, 3.75],
-      postgres: [-0.3, 2.3],
-      payments: [9, 3.75],
-      rabbitmq: [3.8, 2.8],
-      edge: [10.4, 3.75],
-      mid: [10.9, 3.75],
-      landing: [12.2, 3.75],
-      processor: [13.4, 4.5],
-    },
-  };
-  /* Phone town: one street running down the page, buildings alternate sides,
-   each sign hangs on the outside so nothing stacks. */
-  var PORT = {
-    slab: {
-      pts: [
-        [0, -1.8],
-        [3.9, 2.1],
-        [3.9, 15.4],
-        [0, 19.3],
-        [-3.9, 15.4],
-        [-3.9, 2.1],
-      ],
-      sides: [
-        [3, 4],
-        [2, 3, 1],
-      ],
-    },
-    out: [12.1, 12.1, 2, 2],
-    water: [
-      [9.4, 10.6],
-      [10.6, 9.4],
-      [12.4, 11.2],
-      [11.2, 12.4],
-    ],
-    trees: [
-      [1.95, 0.05],
-      [2.6, 0.4],
-    ],
-    roads: [[[0.1, 0.1], [9.6, 9.6], 0.5]],
-    bridge: [[9.55, 9.55], [12.1, 12.1], 0.45],
-    units: [
-      {
-        id: 'gateway',
-        name: 'gateway',
-        role: 'service',
-        shape: 'gate',
-        fam: 'slate',
-        gx: -0.5,
-        gy: 1.4,
-        w: 1.5,
-        d: 1.5,
-        h: 0.9,
-        signSide: 'left',
-      },
-      {
-        id: 'orders',
-        name: 'orders',
-        role: 'service',
-        shape: 'awning',
-        fam: 'ochre',
-        gx: 3.0,
-        gy: 1.1,
-        w: 1.5,
-        d: 1.5,
-        h: 1.25,
-        signSide: 'right',
-      },
-      {
-        id: 'postgres',
-        name: 'postgres',
-        role: 'database',
-        shape: 'silo',
-        fam: 'plum',
-        cx: 3.45,
-        cy: 5.35,
-        r: 0.62,
-        lh: 0.32,
-        signSide: 'left',
-        post: [0.8, -0.45],
-      },
-      {
-        id: 'payments',
-        name: 'payments',
-        role: 'service',
-        shape: 'vault',
-        fam: 'sage',
-        gx: 6.2,
-        gy: 4.3,
-        w: 1.5,
-        d: 1.5,
-        h: 1.55,
-        signSide: 'right',
-      },
-      {
-        id: 'rabbitmq',
-        name: 'rabbitmq',
-        role: 'queue',
-        shape: 'queue',
-        fam: 'slate',
-        gx: 5.9,
-        gy: 7.8,
-        w: 1.4,
-        d: 1.3,
-        h: 0.8,
-        conv: 0.35,
-        signSide: 'left',
-      },
-    ],
-    cut: { gx0: 12.35, gx1: 13.75, gy: 13.6, H: 1.15, signBelow: true },
-    pts: {
-      gateway: [1.2, 1.2],
-      orders: [2.8, 2.8],
-      postgres: [4.4, 4.4],
-      payments: [6.0, 6.0],
-      rabbitmq: [7.6, 7.6],
-      edge: [9.55, 9.55],
-      mid: [10.75, 10.75],
-      landing: [12.1, 12.1],
-      processor: [13.0, 13.4],
-    },
-  };
-  function depth(u) {
-    return u.shape === 'silo' ? u.cx + u.cy - u.r : u.gx + u.gy;
-  }
-
-  function buildTown(svg, L, opt) {
-    while (svg.firstChild) {
-      svg.removeChild(svg.firstChild);
-    }
-    var sc = scene(svg, opt.s, { sw: opt.sw, k: opt.k, fs: opt.fs }),
-      I = sc.iso;
-    var root = el('g', null, svg),
-      base = el('g', null, root),
-      objs = el('g', null, root),
-      top = el('g', null, root),
-      ui = el('g', null, root);
-    poly(
-      sc,
-      base,
-      L.water.map(function (p) {
-        return I(p[0], p[1], -0.3);
-      }),
-      C.water,
-      { stroke: 'none' },
-    );
-    if (L.slab) {
-      slab(sc, base, L.slab.pts, L.slab.sides, 0.35);
-    } else {
-      plate(sc, base, L.island[0], L.island[1], L.island[2], L.island[3], 0.35);
-    }
-    var outPlate = plate(
-      sc,
-      base,
-      L.out[0],
-      L.out[1],
-      L.out[2],
-      L.out[3],
-      0.35,
-    );
-    L.roads.forEach(function (r) {
-      roadSeg(sc, base, r[0], r[1], r[2]);
-    });
-    var br = L.bridge,
-      bg = el('g', { class: 'bridge' }, base);
-    roadSeg(sc, bg, br[0], br[1], br[2]);
-    var dx = br[1][0] - br[0][0],
-      dy = br[1][1] - br[0][1],
-      bl = Math.hypot(dx, dy),
-      px = ((-dy / bl) * br[2]) / 2,
-      py = ((dx / bl) * br[2]) / 2;
-    [1, -1].forEach(function (sg) {
-      var a = I(br[0][0] + px * sg, br[0][1] + py * sg),
-        b = I(br[1][0] + px * sg, br[1][1] + py * sg);
-      el(
-        'line',
-        {
-          x1: a[0],
-          y1: a[1],
-          x2: b[0],
-          y2: b[1],
-          stroke: C.ink,
-          'stroke-width': sc.sw,
-        },
-        bg,
-      );
-    });
-    L.trees.forEach(function (t) {
-      var a = I(t[0], t[1], 0),
-        b = I(t[0], t[1], 0.42),
-        k = sc.k;
-      el(
-        'ellipse',
-        { cx: a[0], cy: a[1], rx: 4 * k, ry: 2 * k, fill: 'rgba(35,34,43,.1)' },
-        base,
-      );
-      el(
-        'line',
-        {
-          x1: a[0],
-          y1: a[1],
-          x2: b[0],
-          y2: b[1],
-          stroke: C.ink,
-          'stroke-width': sc.sw,
-        },
-        base,
-      );
-      el(
-        'circle',
-        {
-          cx: b[0],
-          cy: b[1] - 3.5 * k,
-          r: 5 * k,
-          fill: F.sage[2],
-          stroke: C.ink,
-          'stroke-width': sc.sw,
-        },
-        base,
-      );
-    });
-    var units = {};
-    L.units
-      .slice()
-      .sort(function (a, b) {
-        return depth(a) - depth(b);
-      })
-      .forEach(function (u) {
-        units[u.id] = drawUnit(sc, objs, u, opt);
-      });
-    var cut = cutout(sc, objs, L.cut, opt);
-    if (opt.signs && L.cut.signBelow) {
-      var o = L.out,
-        cx = I(L.cut.gx0 + (L.cut.gx1 - L.cut.gx0) / 2, L.cut.gy, 0)[0],
-        by = I(o[0] + o[2], o[1] + o[3], -0.35)[1];
-      cut.sign = sign(
-        sc,
-        base,
-        cx,
-        by,
-        'payment processor',
-        'api.processor.example',
-        'below',
-      );
-    }
-    var pts = {};
-    for (var k in L.pts) {
-      pts[k] = I(L.pts[k][0], L.pts[k][1], 0);
-    }
-    return {
-      sc: sc,
-      root: root,
-      base: base,
-      objs: objs,
-      top: top,
-      ui: ui,
-      units: units,
-      cut: cut,
-      pts: pts,
-      outPlate: outPlate,
-      L: L,
-    };
-  }
-  function fitView(svg, g, pad) {
+  /* copy buttons: clipboard API inside the click handler, select-text fallback */
+  var isMac = /Mac|iPhone|iPad/.test(
+    navigator.platform || navigator.userAgent || '',
+  );
+  var KEY = isMac ? 'Press ⌘C' : 'Press Ctrl+C';
+  function selectText(el) {
     try {
-      var b = g.getBBox();
-      svg.setAttribute(
-        'viewBox',
-        [
-          b.x - pad[3],
-          b.y - pad[0],
-          b.width + pad[1] + pad[3],
-          b.height + pad[0] + pad[2],
-        ]
-          .map(function (n) {
-            return n.toFixed(1);
-          })
-          .join(' '),
-      );
+      var r = document.createRange();
+      r.selectNodeContents(el);
+      var s = window.getSelection();
+      s.removeAllRanges();
+      s.addRange(r);
     } catch {
-      /* nothing to do */
+      /* selection isn't available; the label still changes */
     }
   }
-
-  /* ---------- HERO ---------- */
-  var heroSvg = document.getElementById('heroSvg'),
-    ledger = document.getElementById('ledger'),
-    rows = [].slice.call(ledger.querySelectorAll('.lrow'));
-  var mqPhone = window.matchMedia('(max-width: 640px)');
-  var hero = null,
-    heroTl = null,
-    heroVisible = true;
-  function setRow(i, s) {
-    rows[i].classList.remove('ok', 'bad');
-    if (s) {
-      rows[i].classList.add(s);
-    }
-  }
-  function buildHero() {
-    var port = mqPhone.matches,
-      L = port ? PORT : LAND;
-    var T = buildTown(
-      heroSvg,
-      L,
-      port
-        ? {
-            s: 0.8,
-            fs: 12,
-            k: 0.95,
-            sw: 1.1,
-            signs: true,
-            posts: true,
-            roles: false,
-          }
-        : {
-            s: 1.0,
-            fs: 13,
-            k: 1.05,
-            sw: 1.2,
-            signs: true,
-            posts: true,
-            roles: false,
-          },
-    );
-    var fs = port ? 11.5 : 13.5,
-      fsD = port ? 13.5 : 17,
-      p = T.pts,
-      cards = {};
-    T.paths = {
-      A: [p.gateway, p.orders],
-      B: [p.orders, p.postgres],
-      C: [p.orders, p.payments],
-      D1: [p.payments, p.edge, p.mid],
-      D2: [p.mid, p.landing],
-      E: [p.payments, p.rabbitmq],
-    };
-    cards.A = postcard(T.top, 'POST /orders', 'ord_1001 · 6540', 'slate', fs);
-    cards.B = postcard(
-      T.top,
-      'INSERT INTO orders',
-      "('ord_1001', 6540)",
-      'ochre',
-      fs,
-    );
-    cards.C = postcard(T.top, 'POST /charge', 'amount: 6540', 'ochre', fs);
-    cards.E = postcard(
-      T.top,
-      'payment.completed',
-      'ord_1001 · 6540',
-      'sage',
-      fs,
-    );
-    cards.D = postcard(T.top, 'POST /v1/charges', 'amount: 6450', 'sage', fsD, {
-      l2b: 'amount: 6540',
-    });
-    ['A', 'B', 'C', 'E'].forEach(function (k) {
-      placeCard(cards[k], T.paths[k][0], 0);
-      cards[k].g.setAttribute('opacity', 0);
-    });
-    /* final state: D delivered, digits rolled to 6540 */
-    var D = cards.D;
-    D.dx = D.w * (L.dOff || 0);
-    placeCard(D, p.mid, 0);
-    D.cols.forEach(function (c) {
-      c.setAttribute('transform', 'translate(0,' + -D.lh + ')');
-    });
-    D.r.setAttribute('stroke', C.ok);
-    D.r.setAttribute('stroke-width', 1.5);
-    D.stripe.setAttribute('fill', C.ok);
-    /* expected tag */
-    var tg = el('g', { opacity: 0 }, D.inner),
-      tfs = fsD * 0.82,
-      tw = tfs * 0.6 * 13 + 18,
-      th = tfs * 1.8;
-    el(
-      'rect',
-      {
-        x: -tw / 2,
-        y: -D.h - th - 6,
-        width: tw,
-        height: th,
-        rx: th / 2,
-        fill: C.bad,
-      },
-      tg,
-    );
-    txt(
-      'expected 6540',
-      {
-        x: 0,
-        y: -D.h - 6 - th * 0.31,
-        'text-anchor': 'middle',
-        'font-family': MONO,
-        'font-size': tfs,
-        'font-weight': 500,
-        fill: '#fff',
-      },
-      tg,
-    );
-    D.tag = tg;
-    /* AI pill */
-    var pay = T.units.payments,
-      pfs = port ? 12 : 13,
-      pw1 = pfs * 0.55 * 21 + 52,
-      pw2 = pfs * 0.55 * 5 + 40,
-      ph = pfs * 2.3;
-    var py = (port ? pay.roofTop : pay.sign.getBBox().y) - ph - 10;
-    var pcx = pay.cx;
-    var pill = el('g', { opacity: 0 }, T.ui),
-      pin = el('g', null, pill),
-      pox = port ? 0 : pw1 / 2 - 22;
-    pcx += pox;
-    var prect = el(
-      'rect',
-      { x: -pw1 / 2, y: 0, width: pw1, height: ph, rx: ph / 2, fill: C.accent },
-      pin,
-    );
-    el(
-      'path',
-      {
-        d: 'M' + (-5 - pox) + ' ' + (ph - 0.5) + ' l5 6.5 l5 -6.5 Z',
-        fill: C.accent,
-      },
-      pin,
-    );
-    var ptext = txt(
-      'AI is fixing payments',
-      {
-        x: -pw1 / 2 + 16,
-        y: ph * 0.64,
-        'font-family': SANS,
-        'font-weight': 600,
-        'font-size': pfs,
-        fill: '#fff',
-      },
-      pin,
-    );
-    var dots = el('g', { class: 'typing' }, pin);
-    for (var i = 0; i < 3; i++) {
-      el(
-        'circle',
-        { cx: pw1 / 2 - 28 + i * 7, cy: ph / 2, r: 2, fill: '#fff' },
-        dots,
-      );
-    }
-    T.pill = {
-      g: pill,
-      rect: prect,
-      text: ptext,
-      dots: dots,
-      w1: pw1,
-      w2: pw2,
-      x: pcx,
-      y: py,
-      x2: pox ? -pw1 / 2 : -pw2 / 2,
-    };
-    T.cards = cards;
-    /* fit to the town plus the space the stopped card needs above the bridge */
-    var ghost = postcard(
-      T.top,
-      'POST /v1/charges',
-      'amount: 6450',
-      'sage',
-      fsD,
-    );
-    ghost.dx = D.dx;
-    placeCard(ghost, p.mid, 0);
-    /* reserve room for the expected tag when sizing the view */
-    el(
-      'rect',
-      { x: -tw / 2, y: -ghost.h - th - 6, width: tw, height: th },
-      ghost.inner,
-    );
-    fitView(heroSvg, T.root, port ? [14, 10, 8, 10] : [16, 20, 10, 16]);
-    T.top.removeChild(ghost.g);
-    /* clamp pill into view */
-    var vb = heroSvg.getAttribute('viewBox').split(' ').map(Number);
-    var minx = vb[0] + pw1 / 2 + 4,
-      maxx = vb[0] + vb[2] - pw1 / 2 - 4;
-    T.pill.x = Math.max(minx, Math.min(maxx, pcx));
-    T.pill.y = Math.max(vb[1] + 4, py);
-    pill.setAttribute(
-      'transform',
-      'translate(' + T.pill.x.toFixed(1) + ',' + T.pill.y.toFixed(1) + ')',
-    );
-    rows.forEach(function (r) {
-      r.classList.remove('bad');
-      r.classList.add('ok');
-    });
-    ledger.classList.add('passed');
-    return T;
-  }
-  function heroTimeline(T) {
-    var tl = G.timeline({ repeat: -1, paused: true }),
-      c = T.cards,
-      u = T.units,
-      D = c.D,
-      pill = T.pill,
-      lamps = [];
-    for (var k in u) {
-      if (u[k].post) {
-        lamps.push(u[k].post.lamp);
-      }
-    }
-    function reset() {
-      ['A', 'B', 'C', 'D', 'E'].forEach(function (k) {
-        G.set(c[k].g, { opacity: 0 });
-      });
-      placeCard(D, T.paths.D1[0], 0);
-      D.r.setAttribute('fill', C.card);
-      D.r.setAttribute('stroke', C.line);
-      D.r.setAttribute('stroke-width', 1);
-      D.stripe.setAttribute('fill', F.sage[2]);
-      G.set(D.cols, { y: 0 });
-      D.olds.forEach(function (t) {
-        t.setAttribute('fill', C.ink);
-      });
-      G.set(D.tag, { opacity: 0 });
-      lamps.forEach(function (l) {
-        l.setAttribute('fill', C.accent);
-        G.set(l, { opacity: 0.6, scale: 1 });
-      });
-      G.set(pill.g, { opacity: 0 });
-      pill.text.textContent = 'AI is fixing payments';
-      pill.rect.setAttribute('width', pill.w1);
-      pill.rect.setAttribute('x', -pill.w1 / 2);
-      pill.text.setAttribute('x', -pill.w1 / 2 + 16);
-      pill.dots.setAttribute('opacity', 1);
-      if (u.rabbitmq.parcels) {
-        G.set(u.rabbitmq.parcels, { x: 0, y: 0 });
-      }
-      G.set(T.cut.fac, { rotation: 0 });
-      rows.forEach(function (r) {
-        r.classList.remove('ok', 'bad');
-      });
-      ledger.classList.remove('passed');
-    }
-    function show(card, pt, at) {
-      tl.call(
-        function () {
-          placeCard(card, pt, 0);
-        },
-        null,
-        at,
-      );
-      tl.fromTo(
-        card.g,
-        { opacity: 0 },
-        { opacity: 1, duration: 0.2, immediateRender: false },
-        at,
-      );
-    }
-    function move(card, pts, at, dur, ease) {
-      var o = { t: 0 };
-      tl.fromTo(
-        o,
-        { t: 0 },
-        {
-          t: 1,
-          duration: dur,
-          ease: ease || 'power2.inOut',
-          immediateRender: false,
-          onUpdate: function () {
-            placeCard(
-              card,
-              along(pts, o.t),
-              Math.sin(o.t * Math.PI) *
-                2 *
-                (pts[pts.length - 1][0] >= pts[0][0] ? 1 : -1),
-            );
-          },
-        },
-        at,
-      );
-    }
-    function pulse(unit, at) {
-      var l = u[unit] && u[unit].post && u[unit].post.lamp;
-      if (!l) {
-        return;
-      }
-      tl.fromTo(
-        l,
-        { scale: 1, opacity: 0.6 },
-        {
-          scale: 1.6,
-          opacity: 1,
-          duration: 0.2,
-          yoyo: true,
-          repeat: 1,
-          transformOrigin: '50% 50%',
-          immediateRender: false,
-        },
-        at,
-      );
-    }
-    tl.call(reset, null, 0.01);
-    /* A */
-    show(c.A, T.paths.A[0], 0.4);
-    pulse('gateway', 0.5);
-    move(c.A, T.paths.A, 0.6, 1.0);
-    pulse('orders', 1.55);
-    tl.call(setRow, [0, 'ok'], 1.6);
-    tl.to(c.A.g, { opacity: 0, duration: 0.2 }, 1.6);
-    /* B */
-    show(c.B, T.paths.B[0], 1.8);
-    move(c.B, T.paths.B, 2.0, 1.0);
-    pulse('postgres', 2.95);
-    tl.to(
-      u.postgres.top,
-      { attr: { fill: C.okbg }, duration: 0.15, yoyo: true, repeat: 1 },
-      3.0,
-    );
-    tl.call(setRow, [1, 'ok'], 3.0);
-    tl.to(c.B.g, { opacity: 0, duration: 0.2 }, 3.0);
-    /* C */
-    show(c.C, T.paths.C[0], 3.2);
-    pulse('orders', 3.3);
-    move(c.C, T.paths.C, 3.4, 1.0);
-    pulse('payments', 4.35);
-    tl.call(setRow, [2, 'ok'], 4.4);
-    tl.to(c.C.g, { opacity: 0, duration: 0.2 }, 4.4);
-    /* D: payments sends 6450 and the card is stopped on the bridge */
-    show(D, T.paths.D1[0], 4.6);
-    pulse('payments', 4.7);
-    move(D, T.paths.D1, 4.8, 1.0, 'power2.out');
-    tl.to(
-      D.r,
-      {
-        attr: { fill: C.badbg, stroke: C.bad, 'stroke-width': 1.5 },
-        duration: 0.3,
-      },
-      5.85,
-    );
-    tl.to(D.stripe, { attr: { fill: C.bad }, duration: 0.3 }, 5.85);
-    tl.to(D.olds, { attr: { fill: C.bad }, duration: 0.25 }, 5.9);
-    tl.fromTo(
-      D.inner,
-      { x: 0 },
-      {
-        keyframes: [
-          { x: -4, duration: 0.06 },
-          { x: 4, duration: 0.08 },
-          { x: -2, duration: 0.08 },
-          { x: 0, duration: 0.08 },
-        ],
-        immediateRender: false,
-      },
-      5.85,
-    );
-    tl.fromTo(
-      D.tag,
-      { opacity: 0, y: 6 },
-      {
-        opacity: 1,
-        y: 0,
-        duration: 0.3,
-        ease: 'back.out(2)',
-        immediateRender: false,
-      },
-      6.0,
-    );
-    tl.to(
-      u.payments.post.lamp,
-      { attr: { fill: C.bad }, opacity: 1, duration: 0.2 },
-      5.85,
-    );
-    tl.call(setRow, [3, 'bad'], 5.95);
-    /* AI fixes payments, the digits roll to 6540 */
-    tl.fromTo(
-      pill.g,
-      { opacity: 0, y: 12 },
-      {
-        opacity: 1,
-        y: 0,
-        duration: 0.4,
-        ease: 'back.out(1.6)',
-        immediateRender: false,
-      },
-      7.4,
-    );
-    tl.to(
-      u.payments.wins,
-      { opacity: 0.3, duration: 0.12, stagger: 0.06, yoyo: true, repeat: 1 },
-      7.8,
-    );
-    tl.call(
-      function () {
-        pill.text.textContent = 'Fixed';
-        pill.rect.setAttribute('width', pill.w2);
-        pill.rect.setAttribute('x', pill.x2);
-        pill.text.setAttribute('x', pill.x2 + 16);
-        pill.dots.setAttribute('opacity', 0);
-      },
-      null,
-      9.3,
-    );
-    tl.to(pill.g, { opacity: 0, duration: 0.3 }, 9.9);
-    tl.to(D.tag, { opacity: 0, duration: 0.2 }, 9.3);
-    D.cols.forEach(function (col, i) {
-      tl.fromTo(
-        col,
-        { y: 0 },
-        {
-          y: -D.lh,
-          duration: 0.55,
-          ease: 'power3.inOut',
-          immediateRender: false,
-        },
-        9.35 + i * 0.14,
-      );
-    });
-    tl.to(D.r, { attr: { fill: C.okbg, stroke: C.ok }, duration: 0.3 }, 9.9);
-    tl.to(D.stripe, { attr: { fill: C.ok }, duration: 0.3 }, 9.9);
-    tl.to(
-      u.payments.post.lamp,
-      { attr: { fill: C.accent }, opacity: 0.6, duration: 0.3 },
-      9.9,
-    );
-    tl.call(setRow, [3, 'ok'], 9.95);
-    tl.to(D.r, { attr: { fill: C.card }, duration: 0.4 }, 10.6);
-    move(D, T.paths.D2, 10.6, 0.8);
-    tl.to(
-      T.cut.fac,
-      {
-        keyframes: [
-          { rotation: -2, duration: 0.14 },
-          { rotation: 1, duration: 0.14 },
-          { rotation: 0, duration: 0.2 },
-        ],
-        svgOrigin: T.cut.base[0] + ' ' + T.cut.base[1],
-      },
-      11.4,
-    );
-    /* E */
-    show(c.E, T.paths.E[0], 11.6);
-    pulse('payments', 11.7);
-    move(c.E, T.paths.E, 11.8, 1.0);
-    pulse('rabbitmq', 12.75);
-    if (u.rabbitmq.parcels) {
-      tl.fromTo(
-        u.rabbitmq.parcels,
-        { x: 0, y: 0 },
-        {
-          x: u.rabbitmq.slot[0],
-          y: u.rabbitmq.slot[1],
-          duration: 0.4,
-          immediateRender: false,
-        },
-        12.8,
-      );
-    }
-    tl.call(setRow, [4, 'ok'], 12.8);
-    tl.to(c.E.g, { opacity: 0, duration: 0.2 }, 12.9);
-    tl.call(
-      function () {
-        ledger.classList.add('passed');
-      },
-      null,
-      13.0,
-    );
-    tl.to(D.g, { opacity: 0, duration: 0.6 }, 15.5);
-    tl.to({}, { duration: 0.01 }, 16.1);
-    return tl;
-  }
-  function startHero() {
-    hero = buildHero();
-    if (!hasGsap) {
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-copy]');
+    if (!b) {
       return;
     }
-    if (heroTl) {
-      heroTl.kill();
+    var root = b.closest('[data-copy-root]') || b.parentElement;
+    var el =
+      root.querySelector('[data-copy-src]:not([hidden])') ||
+      root.querySelector('code');
+    if (!el) {
+      return;
     }
-    heroTl = heroTimeline(hero);
-    if (heroVisible && !document.hidden) {
-      heroTl.play(0);
-    }
-  }
-  startHero();
-  if (hasGsap) {
-    if (ST) {
-      ST.create({
-        trigger: '#heroStage',
-        start: 'top bottom',
-        end: 'bottom top',
-        onToggle: function (s) {
-          heroVisible = s.isActive;
-          if (!heroTl) {
-            return;
-          }
-          if (s.isActive && !document.hidden) {
-            heroTl.play();
-          } else {
-            heroTl.pause();
-          }
-        },
+    var lns = el.querySelectorAll('.ln');
+    var text = lns.length
+      ? Array.prototype.map
+          .call(lns, function (l) {
+            return l.textContent;
+          })
+          .join('\n')
+      : el.textContent.replace(/^\$\s*/, '');
+    var label = b.getAttribute('data-label') || b.textContent;
+    b.setAttribute('data-label', label);
+    var done = function (t) {
+      b.textContent = t;
+      setTimeout(function () {
+        b.textContent = label;
+      }, 1600);
+    };
+    if (/^(npm|brew) install/.test(text)) {
+      window.dataLayer = window.dataLayer || [];
+      window.dataLayer.push({
+        event: 'install_copy',
+        install_method: text.indexOf('brew') === 0 ? 'brew' : 'npm',
+        install_command: text,
+        form_location: root.id === 'install' ? 'hero' : 'final_cta',
       });
     }
-    document.addEventListener('visibilitychange', function () {
-      if (!heroTl) {
+    try {
+      if (!navigator.clipboard || !navigator.clipboard.writeText) {
+        throw new Error('no clipboard');
+      }
+      navigator.clipboard.writeText(text).then(
+        function () {
+          done('Copied');
+        },
+        function () {
+          selectText(el);
+          done(KEY);
+        },
+      );
+    } catch {
+      selectText(el);
+      done(KEY);
+    }
+  });
+
+  /* nav */
+  var nav = document.querySelector('.nav');
+  if (nav) {
+    var onScroll = function () {
+      nav.classList.toggle('scrolled', window.scrollY > 8);
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    onScroll();
+    var mb = nav.querySelector('.menu-btn');
+    if (mb) {
+      mb.addEventListener('click', function () {
+        var o = nav.classList.toggle('open');
+        mb.setAttribute('aria-expanded', o ? 'true' : 'false');
+      });
+    }
+    nav.querySelectorAll('.menu-panel a').forEach(function (a) {
+      a.addEventListener('click', function () {
+        nav.classList.remove('open');
+      });
+    });
+  }
+})();
+
+/* shared: characters with moods, and the pen layer */
+(function () {
+  var INK = '#17233B',
+    CARD = '#FFFDF8',
+    BRAND = '#2AA4E8',
+    PENR = '#C8372D',
+    PENG = '#1F7A50';
+  var NS = 'http://www.w3.org/2000/svg';
+  var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var G = typeof gsap !== 'undefined' && !reduce ? gsap : null;
+  var $$ = function (s, r) {
+    return Array.prototype.slice.call((r || document).querySelectorAll(s));
+  };
+
+  /* ---------- face system ---------- */
+  var PARTS = [
+    'brows',
+    'eyes',
+    'eyes-wide',
+    'eyes-happy',
+    'm-smile',
+    'm-talk',
+    'm-o',
+    'm-wobble',
+    'm-grin',
+    'blush',
+    'sweat',
+    'alert',
+    'spark',
+  ];
+  var MOOD = {
+    idle: ['eyes', 'm-smile'],
+    talk: ['eyes', 'm-talk'],
+    worried: ['brows', 'eyes', 'm-wobble', 'sweat'],
+    shocked: ['brows', 'eyes-wide', 'm-o', 'alert'],
+    happy: ['eyes-happy', 'm-grin', 'blush'],
+    proud: ['eyes-happy', 'm-smile', 'spark'],
+  };
+  var STAR = 'M0 -6 L1.5 -1.5 L6 0 L1.5 1.5 L0 6 L-1.5 1.5 L-6 0 L-1.5 -1.5Z';
+  function faceSVG(o) {
+    var on = MOOD[o.mood || 'idle'],
+      op = function (p) {
+        return ' opacity="' + (on.indexOf(p) >= 0 ? 1 : 0) + '"';
+      };
+    var mini = !!o.mini,
+      sw = mini ? 4.6 : 2,
+      er = mini ? 5.8 : 3.5,
+      wr = mini ? 9.5 : 5.5,
+      pr = mini ? 4.4 : 2.4,
+      hw = mini ? 5.4 : 2.4;
+    var s =
+      '<g class="face"' +
+      (o.tf ? ' transform="' + o.tf + '"' : '') +
+      '><g class="look"' +
+      (o.look
+        ? ' transform="translate(' + o.look[0] + ' ' + o.look[1] + ')"'
+        : '') +
+      '>';
+    s +=
+      '<g class="brows"' +
+      op('brows') +
+      ' fill="none" stroke="' +
+      INK +
+      '" stroke-width="' +
+      sw +
+      '" stroke-linecap="round"><path d="M27 22 L38 18"/><path d="M58 18 L69 22"/></g>';
+    s +=
+      '<g class="eyes"' +
+      op('eyes') +
+      '><circle cx="34" cy="30" r="' +
+      er +
+      '" fill="' +
+      INK +
+      '"/><circle cx="62" cy="30" r="' +
+      er +
+      '" fill="' +
+      INK +
+      '"/></g>';
+    s +=
+      '<g class="eyes-wide"' +
+      op('eyes-wide') +
+      '><circle cx="34" cy="30" r="' +
+      wr +
+      '" fill="#fff" stroke="' +
+      INK +
+      '" stroke-width="' +
+      sw +
+      '"/><circle cx="34" cy="31" r="' +
+      pr +
+      '" fill="' +
+      INK +
+      '"/><circle cx="62" cy="30" r="' +
+      wr +
+      '" fill="#fff" stroke="' +
+      INK +
+      '" stroke-width="' +
+      sw +
+      '"/><circle cx="62" cy="31" r="' +
+      pr +
+      '" fill="' +
+      INK +
+      '"/></g>';
+    s +=
+      '<g class="eyes-happy"' +
+      op('eyes-happy') +
+      ' fill="none" stroke="' +
+      INK +
+      '" stroke-width="' +
+      hw +
+      '" stroke-linecap="round"><path d="M29 32 Q34 25 39 32"/><path d="M57 32 Q62 25 67 32"/></g>';
+    s += '</g>';
+    if (o.mouth !== false) {
+      s +=
+        '<path class="m-smile"' +
+        op('m-smile') +
+        ' d="M40 46 Q48 52 56 46" fill="none" stroke="' +
+        INK +
+        '" stroke-width="' +
+        sw +
+        '" stroke-linecap="round"/>';
+      s +=
+        '<ellipse class="m-talk"' +
+        op('m-talk') +
+        ' cx="48" cy="48" rx="6" ry="4" fill="' +
+        INK +
+        '"/>';
+      s +=
+        '<circle class="m-o"' +
+        op('m-o') +
+        ' cx="48" cy="49" r="4.5" fill="' +
+        INK +
+        '"/>';
+      s +=
+        '<path class="m-wobble"' +
+        op('m-wobble') +
+        ' d="M38 49 Q42 45.5 46 49 T54 49 T58 49" fill="none" stroke="' +
+        INK +
+        '" stroke-width="' +
+        sw +
+        '" stroke-linecap="round"/>';
+      s +=
+        '<path class="m-grin"' +
+        op('m-grin') +
+        ' d="M38 44 Q48 57 58 44 Z" fill="' +
+        INK +
+        '" stroke="' +
+        INK +
+        '" stroke-width="' +
+        (mini ? 2 : 1) +
+        '" stroke-linejoin="round"/>';
+    }
+    s +=
+      '<g class="blush"' +
+      op('blush') +
+      ' fill="#F08C74" fill-opacity=".7"><ellipse cx="22" cy="42" rx="5" ry="3"/><ellipse cx="74" cy="42" rx="5" ry="3"/></g>';
+    s +=
+      '<g transform="translate(84 16)"><path class="sweat"' +
+      op('sweat') +
+      ' d="M0 0 C-4 6 -4 10 0 10 C4 10 4 6 0 0Z" fill="#BFE3F8" stroke="' +
+      INK +
+      '" stroke-width="' +
+      (mini ? 3 : 1.5) +
+      '"/></g>';
+    s +=
+      '<g transform="translate(48 -16)"><g class="alert"' +
+      op('alert') +
+      '><circle r="11" fill="#D9443B" stroke="' +
+      INK +
+      '" stroke-width="' +
+      sw +
+      '"/><text y="5" text-anchor="middle" style="font:700 15px \'Instrument Sans\',sans-serif" fill="#fff">!</text></g></g>';
+    s +=
+      '<g class="spark"' +
+      op('spark') +
+      '><g transform="translate(-6 4) scale(.8)"><path class="st" d="' +
+      STAR +
+      '" fill="#FFE27A" stroke="' +
+      INK +
+      '" stroke-width="1.2"/></g><g transform="translate(100 -2)"><path class="st" d="' +
+      STAR +
+      '" fill="#FFE27A" stroke="' +
+      INK +
+      '" stroke-width="1.2"/></g></g>';
+    return s + '</g>';
+  }
+  var SIZE = { svc: [96, 72], db: [72, 64], queue: [64, 50], out: [96, 72] };
+  function pinSVG(x, y) {
+    return (
+      '<g class="pin" transform="translate(' +
+      x +
+      ' ' +
+      y +
+      ')"><circle class="ring" r="8" fill="none" stroke="' +
+      BRAND +
+      '" stroke-width="2" opacity="0"/><circle r="8" fill="' +
+      CARD +
+      '" stroke="' +
+      INK +
+      '" stroke-width="2"/><circle class="dot" r="3.5" fill="' +
+      BRAND +
+      '"/></g>'
+    );
+  }
+  function tagSVG(name, x, y, end) {
+    var w = name.length * 7.25 + 20,
+      rx = end ? x - w : x - w / 2;
+    return (
+      '<g class="ntag"><rect x="' +
+      rx +
+      '" y="' +
+      y +
+      '" width="' +
+      w +
+      '" height="22" rx="11" fill="#fff" stroke="' +
+      INK +
+      '" stroke-width="1.5"/><text x="' +
+      (rx + w / 2) +
+      '" y="' +
+      (y + 15) +
+      '" text-anchor="middle" font-size="12" font-weight="500" fill="' +
+      INK +
+      '">' +
+      name +
+      '</text></g>'
+    );
+  }
+  function character(n) {
+    var w = SIZE[n.kind][0],
+      h = SIZE[n.kind][1],
+      mood = n.mood || 'idle',
+      s = '';
+    s +=
+      '<g class="ch" data-id="' +
+      n.id +
+      '" data-kind="' +
+      n.kind +
+      '" transform="translate(' +
+      n.x +
+      ' ' +
+      n.y +
+      ')' +
+      (n.s && n.s !== 1 ? ' scale(' + n.s + ')' : '') +
+      '"><g class="bod"><g class="act">';
+    if (n.kind === 'svc') {
+      s +=
+        '<rect x="3" y="3" width="96" height="72" rx="18" fill="' +
+        INK +
+        '"/><rect class="skin" width="96" height="72" rx="18" fill="' +
+        n.color +
+        '" stroke="' +
+        INK +
+        '" stroke-width="2"/>' +
+        faceSVG({ mood: mood, look: n.look }) +
+        pinSVG(90, 6);
+    } else if (n.kind === 'db') {
+      var body = 'M0 8 V56 A36 8 0 0 0 72 56 V8 A36 8 0 0 0 0 8 Z';
+      s +=
+        '<path d="' +
+        body +
+        '" transform="translate(3 3)" fill="' +
+        INK +
+        '"/><path d="' +
+        body +
+        '" fill="' +
+        n.color +
+        '" stroke="' +
+        INK +
+        '" stroke-width="2" stroke-linejoin="round"/><ellipse cx="36" cy="8" rx="36" ry="8" fill="' +
+        n.color +
+        '" stroke="' +
+        INK +
+        '" stroke-width="2"/>' +
+        faceSVG({
+          mood: mood,
+          look: n.look,
+          tf: 'translate(1.7 12.6) scale(.714)',
+        }) +
+        pinSVG(66, 8);
+    } else if (n.kind === 'queue') {
+      [36, 18, 0].forEach(function (y) {
+        s +=
+          '<rect x="3" y="' +
+          (y + 3) +
+          '" width="64" height="14" rx="7" fill="' +
+          INK +
+          '"/><rect y="' +
+          y +
+          '" width="64" height="14" rx="7" fill="' +
+          n.color +
+          '" stroke="' +
+          INK +
+          '" stroke-width="2"/>';
+      });
+      s +=
+        faceSVG({
+          mood: mood,
+          look: n.look,
+          mouth: false,
+          tf: 'translate(11.4 -6.4) scale(.43)',
+        }) + pinSVG(62, 0);
+    } else {
+      s +=
+        '<rect x="1" y="1" width="94" height="70" rx="17" fill="#fff" stroke="' +
+        INK +
+        '" stroke-width="2" stroke-dasharray="5 4"/>' +
+        '<g class="globe" fill="none" stroke="' +
+        INK +
+        '" stroke-width="1.5"><circle cx="48" cy="36" r="14"/><ellipse cx="48" cy="36" rx="6" ry="14"/><path d="M34 36h28"/></g>';
+      if (n.mock) {
+        s +=
+          '<rect x="29" y="-12" width="38" height="18" rx="9" fill="#F6D27A" stroke="' +
+          INK +
+          '" stroke-width="1.5"/><text x="48" y="1" text-anchor="middle" font-size="10" font-weight="600" fill="' +
+          INK +
+          '">mock</text>';
+      }
+      s += pinSVG(90, 6);
+    }
+    s += '</g></g>';
+    if (n.name && !n.noTag) {
+      s += tagSVG(
+        n.name,
+        n.tagEnd != null ? n.tagEnd : w / 2,
+        h + 10,
+        n.tagEnd != null,
+      );
+    }
+    return s + '</g>';
+  }
+  /* mini tiles for the rooms: 30x22 (svc, out) or 24x22 (db, queue) */
+  var MSIZE = { svc: [30, 22], db: [24, 22], queue: [24, 22], out: [30, 22] };
+  function miniNode(n) {
+    var w = MSIZE[n.kind][0],
+      h = MSIZE[n.kind][1],
+      s =
+        '<g class="ch mini" data-id="' +
+        n.id +
+        '" transform="translate(' +
+        n.x.toFixed(1) +
+        ' ' +
+        n.y.toFixed(1) +
+        ')"><g class="bod"><g class="act">';
+    if (n.kind === 'svc') {
+      s +=
+        '<rect x="2" y="2" width="30" height="22" rx="7" fill="' +
+        INK +
+        '"/><rect width="30" height="22" rx="7" fill="' +
+        n.color +
+        '" stroke="' +
+        INK +
+        '" stroke-width="1.5"/>' +
+        faceSVG({
+          mini: true,
+          mood: n.mood,
+          mouth: n.mouth,
+          tf: 'translate(0 .5) scale(.3125)',
+        });
+    } else if (n.kind === 'db') {
+      var b = 'M0 4 V18 A12 4 0 0 0 24 18 V4 A12 4 0 0 0 0 4Z';
+      s +=
+        '<path d="' +
+        b +
+        '" transform="translate(2 2)" fill="' +
+        INK +
+        '"/><path d="' +
+        b +
+        '" fill="#E9DCC4" stroke="' +
+        INK +
+        '" stroke-width="1.5"/><ellipse cx="12" cy="4" rx="12" ry="4" fill="#E9DCC4" stroke="' +
+        INK +
+        '" stroke-width="1.5"/>' +
+        faceSVG({
+          mini: true,
+          mood: n.mood,
+          mouth: n.mouth,
+          tf: 'translate(.5 4.5) scale(.24)',
+        });
+    } else if (n.kind === 'queue') {
+      [16, 8, 0].forEach(function (y) {
+        s +=
+          '<rect x="1.5" y="' +
+          (y + 1.5) +
+          '" width="24" height="6" rx="3" fill="' +
+          INK +
+          '"/><rect y="' +
+          y +
+          '" width="24" height="6" rx="3" fill="#E9DCC4" stroke="' +
+          INK +
+          '" stroke-width="1.3"/>';
+      });
+      s += faceSVG({
+        mini: true,
+        mood: n.mood,
+        mouth: false,
+        tf: 'translate(.5 -4) scale(.24)',
+      });
+    } else {
+      s +=
+        '<rect x=".75" y=".75" width="28.5" height="20.5" rx="7" fill="#fff" stroke="' +
+        INK +
+        '" stroke-width="1.3" stroke-dasharray="3 2.5"/><g class="globe" fill="none" stroke="' +
+        INK +
+        '" stroke-width="1"><circle cx="15" cy="11" r="6"/><ellipse cx="15" cy="11" rx="2.6" ry="6"/><path d="M9 11h12"/></g>';
+    }
+    s +=
+      '<g class="pin"><circle cx="' +
+      (w - 2) +
+      '" cy="1" r="2.6" fill="' +
+      CARD +
+      '" stroke="' +
+      INK +
+      '" stroke-width="1"/><circle class="dot" cx="' +
+      (w - 2) +
+      '" cy="1" r="1.1" fill="' +
+      BRAND +
+      '"/></g>';
+    s += '</g></g>';
+    if (n.tag) {
+      s +=
+        '<text class="ntag" x="' +
+        w / 2 +
+        '" y="' +
+        (h + 11) +
+        '" text-anchor="middle" font-size="9.5" fill="#4A5568">' +
+        n.id +
+        '</text>';
+    }
+    return s + '</g>';
+  }
+  function setMood(ch, mood, anim) {
+    if (!ch) {
+      return;
+    }
+    var on = MOOD[mood];
+    ch.setAttribute('data-mood', mood);
+    PARTS.forEach(function (p) {
+      var el = ch.querySelector('.' + p);
+      if (!el) {
         return;
       }
-      if (document.hidden) {
-        heroTl.pause();
-      } else if (heroVisible) {
-        heroTl.play();
+      var v = on.indexOf(p) >= 0 ? 1 : 0;
+      if (G) {
+        if (anim) {
+          G.to(el, { opacity: v, duration: 0.14, overwrite: 'auto' });
+        } else {
+          G.set(el, { opacity: v });
+        }
+      } else {
+        el.setAttribute('opacity', v);
       }
     });
-  }
-  var rebuildTimer;
-  function onMq() {
-    clearTimeout(rebuildTimer);
-    rebuildTimer = setTimeout(function () {
-      startHero();
-      buildIsland(true);
-    }, 60);
-  }
-  if (mqPhone.addEventListener) {
-    mqPhone.addEventListener('change', onMq);
-  } else if (mqPhone.addListener) {
-    mqPhone.addListener(onMq);
-  }
-
-  /* ---------- PROBLEM ---------- */
-  function slab(sc, p, pts, sides, t) {
-    var g = el('g', null, p),
-      U = sc.uv;
-    sides.forEach(function (s) {
-      var a = pts[s[0]],
-        b = pts[s[1]];
-      poly(
-        sc,
-        g,
-        [U(a[0], a[1]), U(b[0], b[1]), U(b[0], b[1], -t), U(a[0], a[1], -t)],
-        C.gs,
-      );
-      if (s[2]) {
-        poly(
-          sc,
-          g,
-          [U(a[0], a[1]), U(b[0], b[1]), U(b[0], b[1], -t), U(a[0], a[1], -t)],
-          'rgba(35,34,43,.07)',
-          { stroke: 'none' },
-        );
-      }
-    });
-    poly(
-      sc,
-      g,
-      pts.map(function (q) {
-        return U(q[0], q[1]);
-      }),
-      C.gt,
-    );
-    return g;
-  }
-  function doorTag(sc, p, hx, hy, dir, lines, fs, drop) {
-    var g = el('g', null, p),
-      cw = fs * 0.6,
-      len = Math.max.apply(
-        null,
-        lines.map(function (s) {
-          return s.length;
-        }),
-      ),
-      w = len * cw + 44,
-      lh = fs * 1.4,
-      h = lines.length * lh + 14;
-    var tx = dir > 0 ? hx + 10 : hx - 10 - w,
-      ty = hy + drop;
-    el('circle', { cx: hx, cy: hy, r: 2, fill: C.ink }, g);
-    el(
-      'path',
-      {
-        d:
-          'M' +
-          hx +
-          ' ' +
-          hy +
-          ' L' +
-          (tx + (dir > 0 ? 18 : w - 18)) +
-          ' ' +
-          ty,
-        stroke: C.ink3,
-        'stroke-width': 1,
-        fill: 'none',
-      },
-      g,
-    );
-    el(
-      'rect',
-      {
-        x: tx + 1,
-        y: ty + 3,
-        width: w,
-        height: h,
-        rx: 5,
-        fill: 'rgba(35,34,43,.08)',
-      },
-      g,
-    );
-    el(
-      'rect',
-      {
-        x: tx,
-        y: ty,
-        width: w,
-        height: h,
-        rx: 5,
-        fill: C.card,
-        stroke: C.line,
-      },
-      g,
-    );
-    el(
-      'circle',
-      {
-        cx: tx + (dir > 0 ? 18 : w - 18),
-        cy: ty + 5,
-        r: 2.2,
-        fill: 'none',
-        stroke: C.ink3,
-        'stroke-width': 1,
-      },
-      g,
-    );
-    var cy = ty + 7 + (lh * lines.length) / 2;
-    el('circle', { cx: tx + 17, cy: cy, r: 7, fill: C.ok }, g);
-    var tick = el(
-      'path',
-      {
-        d: 'M' + (tx + 13.5) + ' ' + cy + ' l2.4 2.4 l4.4 -4.8',
-        fill: 'none',
-        stroke: '#fff',
-        'stroke-width': 1.8,
-        'stroke-linecap': 'round',
-        'stroke-linejoin': 'round',
-        'stroke-dasharray': 12,
-        'stroke-dashoffset': 0,
-      },
-      g,
-    );
-    lines.forEach(function (s, i) {
-      txt(
-        s,
-        {
-          x: tx + 32,
-          y: ty + 7 + lh * (i + 0.72),
-          'font-family': MONO,
-          'font-size': fs,
-          fill: i === 0 ? C.ink : C.ink2,
-        },
-        g,
-      );
-    });
-    return { g: g, tick: tick, hx: hx, hy: hy };
-  }
-  var probParts = {};
-  var DISPLAY = "'Bricolage Grotesque', Figtree, system-ui, sans-serif";
-  /* the message itself, drawn large: 6450 with the swapped digits in red */
-  function bigCard(p, cx, bottomY, o) {
-    var g = el('g', { class: 'big' }, p),
-      pad = o.pad,
-      hs = o.hs,
-      bs = o.bs,
-      ns = o.ns;
-    var inner = el('g', null, g);
-    var shadow = el('rect', { rx: 10, fill: 'rgba(35,34,43,.08)' }, inner);
-    var box = el(
-      'rect',
-      { rx: 10, fill: C.card, stroke: C.line, 'stroke-width': 1.2 },
-      inner,
-    );
-    var stripe = el('rect', { rx: 2, width: 4, fill: C.bad }, inner);
-    var head = txt(
-      'payments → payment processor',
-      { x: 0, y: 0, 'font-family': MONO, 'font-size': hs, fill: C.ink3 },
-      inner,
-    );
-    var line = txt(
-      'POST /v1/charges',
-      {
-        x: 0,
-        y: 0,
-        'font-family': MONO,
-        'font-size': hs * 1.12,
-        'font-weight': 500,
-        fill: C.ink,
-      },
-      inner,
-    );
-    var lab = txt(
-      'amount',
-      { x: 0, y: 0, 'font-family': MONO, 'font-size': hs, fill: C.ink2 },
-      inner,
-    );
-    var num = el(
-      'text',
-      {
-        x: 0,
-        y: 0,
-        'font-family': DISPLAY,
-        'font-weight': 700,
-        'font-size': bs,
-        'letter-spacing': -bs * 0.02,
-        fill: C.ink,
-      },
-      inner,
-    );
-    [
-      ['6', C.ink],
-      ['45', C.bad],
-      ['0', C.ink],
-    ].forEach(function (a) {
-      var t = el('tspan', { fill: a[1] }, num);
-      t.textContent = a[0];
-    });
-    var n1 = txt(
-      'what the order said:',
-      { x: 0, y: 0, 'font-family': MONO, 'font-size': ns, fill: C.ink2 },
-      inner,
-    );
-    var n2 = txt(
-      '6540',
-      {
-        x: 0,
-        y: 0,
-        'font-family': MONO,
-        'font-size': ns * 1.25,
-        'font-weight': 600,
-        fill: C.ink,
-      },
-      inner,
-    );
-    var nw = num.getComputedTextLength() || bs * 2.4,
-      n1w = n1.getComputedTextLength() || ns * 12;
-    var x0 = pad + 8,
-      yy = pad + hs;
-    head.setAttribute('x', x0);
-    head.setAttribute('y', yy);
-    yy += hs * 1.75;
-    line.setAttribute('x', x0);
-    line.setAttribute('y', yy);
-    yy += hs * 1.9;
-    lab.setAttribute('x', x0);
-    lab.setAttribute('y', yy);
-    var base = yy + bs * 0.78;
-    num.setAttribute('x', x0 - bs * 0.04);
-    num.setAttribute('y', base);
-    var W, H;
-    if (o.noteBelow) {
-      n1.setAttribute('x', x0);
-      n1.setAttribute('y', base + ns * 1.9);
-      n2.setAttribute('x', x0 + n1w + ns * 0.5);
-      n2.setAttribute('y', base + ns * 1.9);
-      W = Math.max(nw, n1w + ns * 4) + x0 + pad;
-      H = base + ns * 1.9 + pad;
-    } else {
-      var nx = x0 + nw + bs * 0.14;
-      n1.setAttribute('x', nx);
-      n1.setAttribute('y', base - ns * 1.6);
-      n2.setAttribute('x', nx);
-      n2.setAttribute('y', base);
-      W = nx + n1w + pad;
-      H = base + pad * 0.9;
+    if (!G || !anim) {
+      return;
     }
-    W = Math.max(
-      W,
-      x0 + (line.getComputedTextLength() || 0) + pad,
-      x0 + (head.getComputedTextLength() || 0) + pad,
-    );
-    box.setAttribute('width', W);
-    box.setAttribute('height', H);
-    shadow.setAttribute('x', 2);
-    shadow.setAttribute('y', 4);
-    shadow.setAttribute('width', W);
-    shadow.setAttribute('height', H);
-    stripe.setAttribute('x', 4);
-    stripe.setAttribute('y', 8);
-    stripe.setAttribute('height', H - 16);
-    inner.setAttribute(
-      'transform',
-      'translate(' +
-        (cx - W / 2).toFixed(1) +
-        ',' +
-        (bottomY - H).toFixed(1) +
-        ')',
-    );
-    return { g: g, inner: inner, w: W, h: H };
-  }
-  function buildProblem(svg, port) {
-    while (svg.firstChild) {
-      svg.removeChild(svg.firstChild);
-    }
-    var s = port ? 1.15 : 1.6,
-      sc = scene(svg, s, {
-        sw: port ? 1.2 : 1.35,
-        k: port ? 1 : 1.35,
-        fs: port ? 12 : 14,
-      }),
-      U = sc.uv,
-      I = sc.iso;
-    var root = el('g', null, svg),
-      parts = {},
-      objs;
-    var proc = {
-      name: 'payment processor',
-      role: 'outside API',
-      fam: 'slate',
-      w: 2,
-      d: 2,
-      h: 1.8,
-    };
-    if (!port) {
-      slab(
-        sc,
-        root,
-        [
-          [-12.4, 4.6],
-          [-9.2, 1.4],
-          [9.2, 1.4],
-          [12.4, 4.6],
-          [9.2, 7.8],
-          [-9.2, 7.8],
-        ],
-        [
-          [5, 0],
-          [4, 5],
-          [3, 4, 1],
-        ],
-        0.35,
-      );
-      el(
-        'polygon',
-        {
-          points: P([U(-10.9, 6.1), U(10.9, 6.1), U(9.7, 7.3), U(-9.7, 7.3)]),
-          fill: C.road,
-        },
-        root,
-      );
-      objs = el('g', null, root);
-      drawUnit(
-        sc,
-        objs,
-        {
-          name: 'payments',
-          role: 'service',
-          shape: 'vault',
-          fam: 'sage',
-          gx: -3.45,
-          gy: 5.45,
-          w: 2,
-          d: 2,
-          h: 2,
-        },
-        { signs: true },
-      );
-      proc.gx = 5.45;
-      proc.gy = -3.45;
-      drawUnit(sc, objs, proc, { signs: true, posts: false });
-      var h1 = I(-1.45, 5.45, 0.75),
-        h2 = I(5.45, -1.45, 0.75);
-      parts.tags = [
-        doorTag(
-          sc,
-          root,
-          h1[0],
-          h1[1],
-          1,
-          ['payments tests · 63 passed'],
-          13,
-          92,
-        ),
-        doorTag(
-          sc,
-          root,
-          h2[0],
-          h2[1],
-          -1,
-          ['the processor accepted it'],
-          13,
-          92,
-        ),
-      ];
-      var rp = U(0, 6.7);
-      parts.card = bigCard(root, rp[0], rp[1] - 30, {
-        pad: 24,
-        hs: 15,
-        bs: 160,
-        ns: 16,
-        noteBelow: true,
-      });
-      fitView(svg, root, [12, 16, 16, 16]);
-    } else {
-      slab(
-        sc,
-        root,
-        [
-          [0, -2],
-          [3.6, 1.6],
-          [3.6, 25.6],
-          [0, 29.2],
-          [-3.6, 25.6],
-          [-3.6, 1.6],
-        ],
-        [
-          [3, 4],
-          [2, 3, 1],
-        ],
-        0.35,
-      );
-      el(
-        'polygon',
-        {
-          points: P([U(-0.6, 3.6), U(0.6, 3.6), U(0.6, 23.6), U(-0.6, 23.6)]),
-          fill: C.road,
-        },
-        root,
-      );
-      objs = el('g', null, root);
-      drawUnit(
-        sc,
-        objs,
-        {
-          name: 'payments',
-          role: 'service',
-          shape: 'vault',
-          fam: 'sage',
-          gx: 0,
-          gy: 0,
-          w: 2,
-          d: 2,
-          h: 1.6,
-        },
-        { signs: true },
-      );
-      proc.gx = 11.5;
-      proc.gy = 11.5;
-      proc.h = 1.5;
-      drawUnit(sc, objs, proc, { signs: true, posts: false });
-      var a1 = I(2, 0.3, 1.0),
-        a2 = I(11.5, 13.2, 0.9);
-      parts.tags = [
-        doorTag(
-          sc,
-          root,
-          a1[0],
-          a1[1],
-          1,
-          ['payments tests', '63 passed'],
-          12,
-          -4,
-        ),
-        doorTag(
-          sc,
-          root,
-          a2[0],
-          a2[1],
-          -1,
-          ['the processor', 'accepted it'],
-          12,
-          -6,
-        ),
-      ];
-      var mid = U(0, 12.1);
-      parts.card = bigCard(root, mid[0], 318, {
-        pad: 18,
-        hs: 12.5,
-        bs: 96,
-        ns: 13,
-        noteBelow: true,
-      });
-      fitView(svg, root, [10, 8, 10, 8]);
-    }
-    return parts;
-  }
-  var probLand = document.getElementById('probLand'),
-    probPort = document.getElementById('probPort');
-  function buildProblems() {
-    probParts.land = buildProblem(probLand, false);
-    probParts.port = buildProblem(probPort, true);
-  }
-  buildProblems();
-  if (document.fonts && document.fonts.ready) {
-    document.fonts.ready.then(function () {
-      if (!probParts.played) {
-        buildProblems();
-      }
-    });
-  }
-
-  function problemTimeline() {
-    probParts.played = true;
-    var parts = mqPhone.matches ? probParts.port : probParts.land,
-      tl = G.timeline({ paused: true });
-    parts.tags.forEach(function (t, i) {
-      tl.fromTo(
-        t.g,
-        { rotation: i ? 18 : -18, opacity: 0 },
-        {
-          rotation: 0,
-          opacity: 1,
-          duration: 0.7,
-          ease: 'back.out(2)',
-          svgOrigin: t.hx + ' ' + t.hy,
-        },
-        0.1 + i * 0.25,
-      );
-      tl.fromTo(
-        t.tick,
-        { attr: { 'stroke-dashoffset': 12 } },
-        { attr: { 'stroke-dashoffset': 0 }, duration: 0.3 },
-        0.6 + i * 0.25,
-      );
-    });
-    tl.fromTo(
-      parts.card.g,
-      { opacity: 0, y: -14 },
-      { opacity: 1, y: 0, duration: 0.6, ease: 'power2.out' },
-      1.0,
-    );
-    tl.fromTo(
-      '#ticket',
-      { y: -12, opacity: 0 },
-      { y: 0, opacity: 1, duration: 0.35, ease: 'back.out(2)' },
-      2.0,
-    );
-    return tl;
-  }
-  /* ---------- HOW ---------- */
-  var islandSvg = document.getElementById('islandSvg'),
-    howT = null;
-  function buildIsland() {
-    var port = mqPhone.matches;
-    var T = buildTown(
-      islandSvg,
-      port ? PORT : LAND,
-      port
-        ? {
-            s: 0.8,
-            fs: 12,
-            k: 0.95,
-            sw: 1.1,
-            signs: true,
-            posts: true,
-            roles: false,
-          }
-        : {
-            s: 0.98,
-            fs: 12.5,
-            k: 1,
-            sw: 1.2,
-            signs: true,
-            posts: true,
-            roles: false,
-          },
-    );
-    var U = T.sc.uv,
-      L = T.L;
-    /* dashed line around the island: the slab outline pushed outwards a little */
-    var sp = L.slab.pts,
-      cu = 0,
-      cv = 0;
-    sp.forEach(function (q) {
-      cu += q[0] / sp.length;
-      cv += q[1] / sp.length;
-    });
-    var b = sp.map(function (q) {
-      var du = q[0] - cu,
-        dv = (q[1] - cv) / 2,
-        l = Math.hypot(du, dv) || 1;
-      return U(q[0] + (du / l) * 0.45, q[1] + (dv / l) * 0.9, -0.2);
-    });
-    T.boundary = el(
-      'polygon',
-      {
-        points: P(b),
-        fill: 'none',
-        stroke: C.ink3,
-        'stroke-width': 1.2,
-        'stroke-dasharray': '4 4',
-      },
-      T.base,
-    );
-    T.base.insertBefore(T.boundary, T.base.children[1]);
-    var e1 = b[port ? 4 : 2],
-      e2 = b[port ? 5 : 3],
-      lp = [(e1[0] + e2[0]) / 2, (e1[1] + e2[1]) / 2 + 30],
-      lg = el('g', null, T.ui),
-      lw = 112 * (port ? 0.9 : 1),
-      lh = 20;
-    el(
-      'rect',
-      {
-        x: lp[0] - lw / 2,
-        y: lp[1] - lh / 2,
-        width: lw,
-        height: lh,
-        rx: lh / 2,
-        fill: C.paper,
-        stroke: C.ink3,
-        'stroke-width': 1,
-      },
-      lg,
-    );
-    txt(
-      'isolated network',
-      {
-        x: lp[0],
-        y: lp[1] + 4,
-        'text-anchor': 'middle',
-        'font-family': MONO,
-        'font-size': port ? 10 : 11,
-        fill: C.ink2,
-      },
-      lg,
-    );
-    T.netLabel = lg;
-    /* numbered markers */
-    function marker(n, x, y) {
-      var g = el('g', { class: 'mk' }, T.ui);
-      el(
-        'circle',
-        {
-          cx: x,
-          cy: y,
-          r: 11,
-          fill: C.card,
-          stroke: C.ink,
-          'stroke-width': 1.25,
-        },
-        g,
-      );
-      txt(
-        String(n),
-        {
-          x: x,
-          y: y + 4,
-          'text-anchor': 'middle',
-          'font-family': SANS,
-          'font-weight': 600,
-          'font-size': 12,
-          fill: C.ink,
-        },
-        g,
-      );
-      return g;
-    }
-    var pay = T.units.payments,
-      pb = pay.sign.getBBox(),
-      rec = T.units.orders.post,
-      cs = T.cut.sign.getBBox();
-    T.markers = [
-      marker(1, pb.x + pb.width + 16, pb.y + pb.height / 2),
-      marker(2, rec.x - 16, rec.y - 4),
-      marker(3, cs.x + cs.width + 16, cs.y + cs.height / 2),
-    ];
-    fitView(islandSvg, T.root, [10, 16, 10, 16]);
-    howT = T;
-    return T;
-  }
-  buildIsland();
-  var yLines = [].slice.call(document.querySelectorAll('#yamlPre .ln'));
-  function hl(b) {
-    yLines.forEach(function (l) {
-      l.classList.toggle('hl', +l.getAttribute('data-b') === b);
-    });
-  }
-  function howTimeline() {
-    var T = howT,
-      tl = G.timeline({ paused: true }),
-      order = ['gateway', 'orders', 'payments', 'postgres', 'rabbitmq'];
-    order.forEach(function (id) {
-      var u = T.units[id];
-      G.set(u.g, { scaleY: 0, svgOrigin: u.base[0] + ' ' + u.base[1] });
-      if (u.post) {
-        G.set(u.post.g, {
-          scale: 0,
-          svgOrigin: u.post.x + ' ' + (u.post.y + 20),
-        });
-      }
-    });
-    G.set(T.cut.fac, {
-      scaleY: 0,
-      svgOrigin: T.cut.base[0] + ' ' + T.cut.base[1],
-    });
-    G.set([T.cut.stick, T.cut.sign], { opacity: 0 });
-    G.set([T.boundary, T.netLabel].concat(T.markers), { opacity: 0 });
-    tl.call(
-      function () {
-        hl(-1);
-      },
-      null,
-      0,
-    );
-    order.forEach(function (id, i) {
-      var u = T.units[id],
-        at = 0.3 + i * 0.75;
-      tl.call(hl, [i], at);
-      tl.fromTo(
-        u.g,
-        { scaleY: 0 },
-        {
-          scaleY: 1,
-          duration: 0.5,
-          ease: 'back.out(1.6)',
-          svgOrigin: u.base[0] + ' ' + u.base[1],
-          immediateRender: false,
-        },
-        at + 0.1,
-      );
-      if (u.post) {
-        tl.fromTo(
-          u.post.g,
+    var act = ch.querySelector('.act');
+    if (mood === 'shocked') {
+      G.timeline()
+        .to(act, { y: -8, duration: 0.12, ease: 'power2.out' })
+        .to(act, { y: 0, duration: 0.3, ease: 'bounce.out' });
+      var al = ch.querySelector('.alert');
+      if (al) {
+        G.fromTo(
+          al,
           { scale: 0 },
           {
             scale: 1,
             duration: 0.3,
             ease: 'back.out(2)',
-            svgOrigin: u.post.x + ' ' + (u.post.y + 20),
-            immediateRender: false,
+            transformOrigin: '50% 50%',
           },
-          at + 0.3,
         );
       }
-    });
-    var at = 0.3 + 5 * 0.75;
-    tl.call(hl, [5], at);
-    tl.fromTo(
-      T.cut.fac,
-      { scaleY: 0 },
-      {
-        scaleY: 1,
-        duration: 0.6,
-        ease: 'back.out(1.4)',
-        svgOrigin: T.cut.base[0] + ' ' + T.cut.base[1],
-        immediateRender: false,
-      },
-      at + 0.1,
-    );
-    tl.to([T.cut.stick, T.cut.sign], { opacity: 1, duration: 0.3 }, at + 0.55);
-    tl.call(
-      function () {
-        hl(-1);
-      },
-      null,
-      at + 1.1,
-    );
-    tl.to(
-      T.boundary,
-      { opacity: 1, duration: 0.6, ease: 'power1.out' },
-      at + 0.9,
-    );
-    tl.to(T.netLabel, { opacity: 1, duration: 0.4 }, at + 1.3);
-    tl.to(T.markers, { opacity: 1, duration: 0.3, stagger: 0.15 }, at + 1.6);
-    return tl;
-  }
-
-  /* ---------- AI desk ---------- */
-  var deskSvg = document.getElementById('deskSvg'),
-    desk = {};
-  (function buildDesk() {
-    var sc = scene(deskSvg, 1, { sw: 1.2, k: 1, fs: 11 }),
-      U = sc.uv,
-      I = sc.iso,
-      root = el('g', { transform: 'translate(580,118)' }, deskSvg);
-    var plank = [
-      [-17.6, 1.2],
-      [-16.4, 0],
-      [16.4, 0],
-      [17.6, 1.2],
-      [16.4, 2.4],
-      [-16.4, 2.4],
-    ];
-    var g = el('g', null, root),
-      t = 0.22;
-    [
-      [5, 0],
-      [4, 5],
-      [3, 4],
-    ].forEach(function (s, i) {
-      var a = plank[s[0]],
-        b = plank[s[1]];
-      poly(
-        sc,
-        g,
-        [U(a[0], a[1]), U(b[0], b[1]), U(b[0], b[1], -t), U(a[0], a[1], -t)],
-        i === 2 ? F.ochre[2] : F.ochre[0],
-      );
-    });
-    poly(
-      sc,
-      g,
-      plank.map(function (q) {
-        return U(q[0], q[1]);
-      }),
-      F.ochre[1],
-    );
-    var bld = el('g', { class: 'desk-bld' }, root);
-    var u = drawUnit(
-      sc,
-      bld,
-      {
-        name: 'payments',
-        role: 'service',
-        shape: 'vault',
-        fam: 'sage',
-        gx: 8.35,
-        gy: -8.05,
-        w: 1.5,
-        d: 1.5,
-        h: 1.7,
-      },
-      { signs: false, posts: true },
-    );
-    desk.lamp = u.post.lamp;
-    desk.card = postcard(bld, 'POST /v1/charges', 'amount: 6540', 'sage', 11);
-    desk.card.r.setAttribute('stroke', C.ok);
-    desk.card.stripe.setAttribute('fill', C.ok);
-    var s0 = I(9.85, -7.3, 0);
-    desk.from = [s0[0] + 70, s0[1] + 18];
-    desk.to = [600, desk.from[1]];
-    placeCard(desk.card, desk.from, 0);
-    desk.card.g.setAttribute('opacity', 0);
-  })();
-  function aiTimeline() {
-    var tl = G.timeline({ paused: true }),
-      steps = [].slice.call(document.querySelectorAll('#desk .step')),
-      cls = [].slice.call(document.querySelectorAll('#desk .code .al')),
-      leads = [].slice.call(document.querySelectorAll('#desk .lead-l')),
-      notes = [].slice.call(document.querySelectorAll('#desk .al .note'));
-    var s2 = steps[1];
-    G.set(steps.slice(1), { autoAlpha: 0, y: 6 });
-    G.set(cls, { autoAlpha: 0 });
-    G.set(desk.lamp, { attr: { fill: C.accent } });
-    G.set(desk.card.g, { opacity: 0 });
-    tl.to(s2, { autoAlpha: 1, y: 0, duration: 0.35, ease: 'power1.out' }, 0.6);
-    G.set(leads, { scaleX: 0 });
-    G.set(notes, { autoAlpha: 0 });
-    tl.to(cls, { autoAlpha: 1, duration: 0.05, stagger: 0.12 }, 1.1);
-    tl.to(
-      leads,
-      { scaleX: 1, duration: 0.3, ease: 'power1.out', stagger: 0.25 },
-      2.1,
-    );
-    tl.to(notes, { autoAlpha: 1, duration: 0.25, stagger: 0.25 }, 2.3);
-    tl.to(
-      steps[2],
-      { autoAlpha: 1, y: 0, duration: 0.35, ease: 'power1.out' },
-      3.6,
-    );
-    tl.fromTo(
-      steps[2].querySelector('.r-bad'),
-      { autoAlpha: 0 },
-      { autoAlpha: 1, duration: 0.2 },
-      4.3,
-    );
-    tl.to(desk.lamp, { attr: { fill: C.bad }, opacity: 1, duration: 0.2 }, 4.3);
-    tl.to(
-      steps[3],
-      { autoAlpha: 1, y: 0, duration: 0.35, ease: 'power1.out' },
-      5.5,
-    );
-    tl.to(
-      steps[4],
-      { autoAlpha: 1, y: 0, duration: 0.35, ease: 'power1.out' },
-      7.1,
-    );
-    tl.fromTo(
-      steps[4].querySelector('.r-ok'),
-      { autoAlpha: 0 },
-      { autoAlpha: 1, duration: 0.2 },
-      7.8,
-    );
-    tl.to(
-      desk.lamp,
-      { attr: { fill: C.accent }, opacity: 0.6, duration: 0.3 },
-      7.8,
-    );
-    var o = { t: 0 };
-    tl.fromTo(desk.card.g, { opacity: 0 }, { opacity: 1, duration: 0.2 }, 8.0);
-    tl.fromTo(
-      o,
-      { t: 0 },
-      {
-        t: 1,
-        duration: 1.4,
-        ease: 'power2.in',
-        onUpdate: function () {
-          placeCard(
-            desk.card,
-            along([desk.from, desk.to], o.t),
-            Math.sin(o.t * Math.PI) * 2,
-          );
-        },
-      },
-      8.1,
-    );
-    tl.to(desk.card.g, { opacity: 0, duration: 0.3 }, 9.2);
-    return tl;
-  }
-
-  /* ---------- CI ---------- */
-  function ciTimeline() {
-    var tl = G.timeline({ paused: true }),
-      lis = [].slice.call(document.querySelectorAll('#prRows li'));
-    lis.forEach(function (li) {
-      li.classList.remove('ok', 'bad');
-      li.querySelector('.dur').textContent = '0.0s';
-    });
-    lis.forEach(function (li, i) {
-      var d = li.querySelector('.dur'),
-        v = +d.getAttribute('data-v'),
-        o = { n: 0 },
-        at = 0.3 + i * 0.45,
-        res = li.getAttribute('data-r') || 'ok';
-      tl.fromTo(
-        o,
-        { n: 0 },
-        {
-          n: v,
-          duration: 0.4,
-          ease: 'power1.out',
-          onUpdate: function () {
-            d.textContent = o.n.toFixed(1) + 's';
-          },
-        },
-        at,
-      );
-      tl.call(
-        function () {
-          li.classList.add(res);
-        },
-        null,
-        at + 0.38,
-      );
-    });
-    var f = document.querySelector('#prRows .pr-fail');
-    tl.fromTo(f, { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.35 }, 0.75);
-    return tl;
-  }
-  /* ---------- legend glyphs ---------- */
-  (function () {
-    var db = document.getElementById('glDb'),
-      sc = scene(db, 0.42, { sw: 0.9, k: 0.5 });
-    var g = el('g', { transform: 'translate(14,19)' }, db);
-    drawUnit(
-      sc,
-      g,
-      { shape: 'silo', fam: 'plum', cx: 0, cy: 0, r: 0.62, lh: 0.36 },
-      {},
-    );
-    var q = document.getElementById('glQ'),
-      sq = scene(q, 0.36, { sw: 0.9, k: 0.5 });
-    var g2 = el('g', { transform: 'translate(14,13)' }, q);
-    drawUnit(
-      sq,
-      g2,
-      {
-        shape: 'queue',
-        fam: 'slate',
-        gx: -0.6,
-        gy: -0.4,
-        w: 1.6,
-        d: 1.1,
-        h: 0.8,
-        conv: 0.5,
-      },
-      {},
-    );
-    var r = document.getElementById('glRun'),
-      sr = scene(r, 0.3, { sw: 0.9, k: 0.5 });
-    var g3 = el('g', { transform: 'translate(14,6)' }, r);
-    plate(sr, g3, 0, 0, 2.4, 2.4, 0.35);
-    boxFaces(sr, g3, 0.7, 0.7, 1, 1, 1, F.sage);
-  })();
-
-  /* ---------- closing mini town ---------- */
-  var mini = null;
-  (function () {
-    var svg = document.getElementById('miniSvg');
-    var T = buildTown(svg, LAND, {
-      s: 0.42,
-      fs: 8,
-      k: 0.5,
-      sw: 0.8,
-      signs: false,
-      posts: true,
-    });
-    var p = T.pts,
-      routes = [
-        [p.gateway, p.orders],
-        [p.orders, p.postgres],
-        [p.orders, p.payments],
-        [p.payments, p.edge, p.landing, p.processor],
-        [p.payments, p.rabbitmq],
-      ];
-    var fams = ['slate', 'ochre', 'ochre', 'sage', 'sage'];
-    T.minis = routes.map(function (r, i) {
-      var g = el('g', { opacity: 0 }, T.top),
-        inner = el('g', null, g);
-      el(
-        'rect',
-        {
-          x: -8,
-          y: -11,
-          width: 16,
-          height: 10,
-          rx: 2,
-          fill: C.card,
-          stroke: C.ok,
-          'stroke-width': 0.8,
-        },
-        inner,
-      );
-      el(
-        'rect',
-        { x: -7, y: -9.5, width: 1.6, height: 7, rx: 0.8, fill: F[fams[i]][2] },
-        inner,
-      );
-      el(
-        'line',
-        {
-          x1: -3.5,
-          y1: -7.5,
-          x2: 5,
-          y2: -7.5,
-          stroke: C.ink3,
-          'stroke-width': 0.9,
-        },
-        inner,
-      );
-      el(
-        'line',
-        {
-          x1: -3.5,
-          y1: -4.5,
-          x2: 2,
-          y2: -4.5,
-          stroke: C.ink3,
-          'stroke-width': 0.9,
-        },
-        inner,
-      );
-      var c = { g: g, inner: inner, route: r };
-      placeCard(c, r[0], 0);
-      return c;
-    });
-    fitView(svg, T.root, [8, 8, 6, 8]);
-    /* at rest: one card visible mid-route */
-    T.minis[3].g.setAttribute('opacity', 1);
-    placeCard(T.minis[3], along(routes[3], 0.5), 0);
-    mini = T;
-  })();
-  function miniTimeline() {
-    var tl = G.timeline({ repeat: -1, paused: true });
-    mini.minis.forEach(function (c, i) {
-      var at = i * 1.15,
-        o = { t: 0 };
-      tl.fromTo(
-        c.g,
-        { opacity: 0 },
-        { opacity: 1, duration: 0.2, immediateRender: false },
-        at,
-      );
-      tl.fromTo(
-        o,
-        { t: 0 },
-        {
-          t: 1,
-          duration: 1.0,
-          ease: 'power1.inOut',
-          immediateRender: false,
-          onUpdate: function () {
-            placeCard(c, along(c.route, o.t), 0);
-          },
-        },
-        at,
-      );
-      tl.to(c.g, { opacity: 0, duration: 0.2 }, at + 1.0);
-    });
-    tl.to({}, { duration: 0.01 }, 6);
-    return tl;
-  }
-
-  /* ---------- scroll wiring ---------- */
-  function once(trigger, build, replayBtn) {
-    var tl = null;
-    function make() {
-      if (!tl) {
-        tl = build();
+    } else if (mood === 'happy') {
+      G.timeline()
+        .to(act, {
+          scaleY: 0.9,
+          scaleX: 1.06,
+          duration: 0.1,
+          transformOrigin: '50% 100%',
+        })
+        .to(act, { scaleY: 1.06, scaleX: 0.97, duration: 0.14 })
+        .to(act, { scaleY: 1, scaleX: 1, duration: 0.18 });
+    } else if (mood === 'worried') {
+      drip(ch);
+    } else if (mood === 'proud') {
+      $$('.spark .st', ch).forEach(function (st) {
+        G.fromTo(
+          st,
+          { rotation: 0, scale: 0.6 },
+          { rotation: 45, scale: 1, duration: 0.5, transformOrigin: '50% 50%' },
+        );
+      });
+    } else if (mood === 'talk') {
+      var mt = ch.querySelector('.m-talk');
+      if (mt) {
+        G.fromTo(
+          mt,
+          { attr: { ry: 4 } },
+          { attr: { ry: 2 }, duration: 0.1, yoyo: true, repeat: 3 },
+        );
       }
-      return tl;
     }
-    ST.create({
-      trigger: trigger,
-      start: 'top bottom',
-      once: true,
-      onEnter: function () {
-        make().pause(0);
+  }
+  function drip(ch) {
+    var sw = ch.querySelector('.sweat');
+    if (!sw || !G) {
+      return;
+    }
+    G.fromTo(
+      sw,
+      { y: 0, opacity: 1 },
+      {
+        y: 6,
+        opacity: 0,
+        duration: 0.9,
+        repeat: 2,
+        onComplete: function () {
+          G.set(sw, {
+            y: 0,
+            opacity: ch.getAttribute('data-mood') === 'worried' ? 1 : 0,
+          });
+        },
       },
+    );
+  }
+
+  /* ---------- idle life: blinks, breathing (paused off-screen) ---------- */
+  var idleStarted = false;
+  function startIdle(opts) {
+    if (!G || idleStarted) {
+      return;
+    }
+    idleStarted = true;
+    opts = opts || {};
+    var vis = function (el) {
+      var r = el.getBoundingClientRect();
+      return r.width > 0 && r.bottom > 0 && r.top < innerHeight;
+    };
+    (function blink() {
+      var eyes = $$('.eyes').filter(vis);
+      if (eyes.length) {
+        var e = eyes[Math.floor(Math.random() * eyes.length)],
+          twice = Math.random() < 0.2;
+        G.to(e, {
+          scaleY: 0.1,
+          duration: 0.07,
+          yoyo: true,
+          repeat: twice ? 3 : 1,
+          transformOrigin: '50% 50%',
+        });
+      }
+      G.delayedCall(0.5 + Math.random() * 1, blink);
+    })();
+    if (opts.breathe === false) {
+      return;
+    }
+    var groups = new Map();
+    $$('.ch:not(.mini) .bod').forEach(function (b) {
+      var t = G.to(b, {
+        scale: 1.015,
+        transformOrigin: '50% 100%',
+        duration: 2.6,
+        ease: 'sine.inOut',
+        yoyo: true,
+        repeat: -1,
+        paused: true,
+      });
+      t.progress(Math.random());
+      var sec = b.closest('section,.docs') || document.body;
+      if (!groups.has(sec)) {
+        groups.set(sec, []);
+      }
+      groups.get(sec).push(t);
     });
-    ST.create({
-      trigger: trigger,
-      start: 'top 70%',
-      once: true,
-      onEnter: function () {
-        make().play(0);
-      },
-    });
-    if (replayBtn) {
-      replayBtn.addEventListener('click', function () {
-        make().restart();
+    if ('IntersectionObserver' in window) {
+      var io = new IntersectionObserver(function (es) {
+        es.forEach(function (e) {
+          (groups.get(e.target) || []).forEach(function (t) {
+            if (e.isIntersecting) {
+              t.resume();
+            } else {
+              t.pause();
+            }
+          });
+        });
+      });
+      groups.forEach(function (v, k) {
+        io.observe(k);
+      });
+    } else {
+      groups.forEach(function (v) {
+        v.forEach(function (t) {
+          t.resume();
+        });
       });
     }
   }
-  if (hasGsap && ST) {
-    once('#probFig', problemTimeline);
-    once(
-      '#islandFig',
-      function () {
-        var t = howTimeline();
-        window.__howTl = t;
-        return t;
-      },
-      document.getElementById('howReplay'),
-    );
-    once('#desk', aiTimeline, document.getElementById('aiReplay'));
-    once('#prWrap', ciTimeline);
-    var mtl = null;
-    ST.create({
-      trigger: '#miniSvg',
-      start: 'top bottom',
-      end: 'bottom top',
-      onToggle: function (s) {
-        if (!mtl) {
-          mtl = miniTimeline();
-        }
-        if (s.isActive) {
-          mtl.play();
-        } else {
-          mtl.pause();
-        }
-      },
-    });
-  } else {
-    ['howReplay', 'aiReplay'].forEach(function (id) {
-      var b = document.getElementById(id);
-      if (b) {
-        b.style.display = 'none';
+
+  /* ---------- pen layer ---------- */
+  function loopD(cx, cy, rx, ry) {
+    var p = [],
+      a0 = (-20 * Math.PI) / 180;
+    for (var d = 0; d <= 414; d += 12) {
+      var th = a0 + (d * Math.PI) / 180,
+        k = (1 + 0.04 * Math.sin(3 * th)) * (1 + (d / 414) * 0.07);
+      p.push(
+        (cx + Math.cos(th) * rx * k).toFixed(1) +
+          ' ' +
+          (cy + Math.sin(th) * ry * k).toFixed(1),
+      );
+    }
+    return 'M' + p.join(' L');
+  }
+  function penPath(svg, d, col, w) {
+    var p = document.createElementNS(NS, 'path');
+    p.setAttribute('d', d);
+    p.setAttribute('stroke', col);
+    p.setAttribute('stroke-width', w);
+    svg.appendChild(p);
+    return p;
+  }
+  var clamp = function (v, a, b) {
+    return Math.max(a, Math.min(b, v));
+  };
+  function layoutPen(stage) {
+    var svg = stage._svg;
+    if (!svg) {
+      svg = document.createElementNS(NS, 'svg');
+      svg.setAttribute('class', 'pen');
+      svg.setAttribute('aria-hidden', 'true');
+      stage.appendChild(svg);
+      stage._svg = svg;
+    }
+    while (svg.firstChild) {
+      svg.removeChild(svg.firstChild);
+    }
+    var R = stage.getBoundingClientRect(),
+      P = {};
+    stage._pen = P;
+    if (!R.width) {
+      return P;
+    }
+    var rel = function (el) {
+      var r = el.getBoundingClientRect();
+      return {
+        l: r.left - R.left,
+        t: r.top - R.top,
+        r: r.right - R.left,
+        b: r.bottom - R.top,
+        w: r.width,
+        h: r.height,
+      };
+    };
+    $$('[data-circle]', stage).forEach(function (t) {
+      var b = rel(t);
+      if (!b.w) {
+        return;
+      }
+      var small = t.hasAttribute('data-small'),
+        hid = t.getAttribute('data-hidden') === '1';
+      var rx = b.w / 2 + (small ? 6 : 10),
+        ry = b.h / 2 + (small ? 3 : 6),
+        cx = b.l + b.w / 2,
+        cy = b.t + b.h / 2;
+      var col = t.getAttribute('data-circle') === 'green' ? PENG : PENR;
+      P[t.id] = {
+        el: penPath(svg, loopD(cx, cy, rx, ry), col, small ? 2 : 2.5),
+        cx: cx,
+        cy: cy,
+        rx: rx,
+        ry: ry,
+        col: col,
+        hidden: hid,
+      };
+      if (t.hasAttribute('data-strike')) {
+        var y = cy + 1;
+        P[t.id + ':s'] = {
+          el: penPath(
+            svg,
+            'M' +
+              (b.l - 5).toFixed(1) +
+              ' ' +
+              (y + 2).toFixed(1) +
+              ' Q' +
+              (cx - 4).toFixed(1) +
+              ' ' +
+              (y - 3).toFixed(1) +
+              ' ' +
+              (cx + 3).toFixed(1) +
+              ' ' +
+              (y + 1).toFixed(1) +
+              ' T' +
+              (b.r + 5).toFixed(1) +
+              ' ' +
+              (y - 2).toFixed(1),
+            PENR,
+            2.5,
+          ),
+          hidden: hid,
+        };
       }
     });
+    $$('[data-tick]', stage).forEach(function (t) {
+      var b = rel(t);
+      if (!b.w) {
+        return;
+      }
+      var x = b.l + 2,
+        y = b.t + b.h / 2 - 8;
+      P[t.id] = {
+        el: penPath(
+          svg,
+          'M' +
+            x +
+            ' ' +
+            (y + 8) +
+            ' L' +
+            (x + 6) +
+            ' ' +
+            (y + 14) +
+            ' L' +
+            (x + 18) +
+            ' ' +
+            y,
+          PENG,
+          3,
+        ),
+      };
+    });
+    $$('[data-to]', stage).forEach(function (n) {
+      var min = +n.getAttribute('data-min') || 0;
+      if (window.innerWidth < min) {
+        return;
+      }
+      var c = P[n.getAttribute('data-to')];
+      if (!c) {
+        return;
+      }
+      var b = rel(n);
+      if (!b.w) {
+        return;
+      }
+      var sx = clamp(c.cx, b.l, b.r),
+        sy = clamp(c.cy, b.t, b.b);
+      var ang =
+          n.getAttribute('data-end') === 'top'
+            ? -Math.PI / 2
+            : Math.atan2(sy - c.cy, sx - c.cx),
+        ex = c.cx + Math.cos(ang) * (c.rx + 6),
+        ey = c.cy + Math.sin(ang) * (c.ry + 6);
+      var dx = ex - sx,
+        dy = ey - sy,
+        L = Math.hypot(dx, dy) || 1;
+      sx += (dx / L) * 6;
+      sy += (dy / L) * 6;
+      var bend = n.classList.contains('pnote') ? 0.22 : -0.25;
+      var qx = (sx + ex) / 2 - dy * bend,
+        qy = (sy + ey) / 2 + dx * bend;
+      var ta = Math.atan2(ey - qy, ex - qx),
+        h = 10;
+      var d =
+        'M' +
+        sx.toFixed(1) +
+        ' ' +
+        sy.toFixed(1) +
+        ' Q' +
+        qx.toFixed(1) +
+        ' ' +
+        qy.toFixed(1) +
+        ' ' +
+        ex.toFixed(1) +
+        ' ' +
+        ey.toFixed(1) +
+        ' M' +
+        (ex - h * Math.cos(ta - 0.5)).toFixed(1) +
+        ' ' +
+        (ey - h * Math.sin(ta - 0.5)).toFixed(1) +
+        ' L' +
+        ex.toFixed(1) +
+        ' ' +
+        ey.toFixed(1) +
+        ' L' +
+        (ex - h * Math.cos(ta + 0.5)).toFixed(1) +
+        ' ' +
+        (ey - h * Math.sin(ta + 0.5)).toFixed(1);
+      P[(n.id || 'n') + ':a'] = {
+        el: penPath(svg, d, c.col, 2.2),
+        hidden: c.hidden,
+      };
+    });
+    Object.keys(P).forEach(function (k) {
+      if (P[k].hidden) {
+        P[k].el.style.opacity = 0;
+      }
+    });
+    if (stage._pre) {
+      penHide(stage);
+    }
+    return P;
+  }
+  function penHide(stage) {
+    var P = stage._pen || {};
+    Object.keys(P).forEach(function (k) {
+      var el = P[k].el,
+        L = el.getTotalLength();
+      el.style.strokeDasharray = L;
+      el.style.strokeDashoffset = L;
+    });
+    $$('.pnote', stage).forEach(function (n) {
+      n.style.opacity = 0;
+    });
+  }
+  function penDraw(stage, key, dur) {
+    var p = (stage._pen || {})[key];
+    if (!p) {
+      return;
+    }
+    var el = p.el,
+      L = el.getTotalLength();
+    el.style.opacity = 1;
+    el.style.strokeDasharray = L;
+    if (G) {
+      G.fromTo(
+        el,
+        { strokeDashoffset: L },
+        { strokeDashoffset: 0, duration: dur || 0.6, ease: 'power1.inOut' },
+      );
+    } else {
+      el.style.strokeDashoffset = 0;
+    }
+  }
+  function penFade(stage, key, dur) {
+    var p = (stage._pen || {})[key];
+    if (p && G) {
+      G.to(p.el, { opacity: 0, duration: dur || 0.2 });
+    }
+  }
+  function noteIn(n) {
+    if (!n) {
+      return;
+    }
+    if (G) {
+      G.fromTo(
+        n,
+        { opacity: 0, y: 6 },
+        { opacity: 1, y: 0, duration: 0.25, ease: 'power2.out' },
+      );
+    } else {
+      n.style.opacity = 1;
+    }
+  }
+  var stages = [];
+  function registerPen(stage) {
+    if (stage && stages.indexOf(stage) < 0) {
+      stages.push(stage);
+      layoutPen(stage);
+    }
+  }
+  function relayoutAll() {
+    stages.forEach(layoutPen);
+  }
+  var rt = null;
+  window.addEventListener('resize', function () {
+    clearTimeout(rt);
+    rt = setTimeout(relayoutAll, 150);
+  });
+  window.addEventListener('load', relayoutAll);
+  if (document.fonts && document.fonts.ready) {
+    document.fonts.ready.then(relayoutAll);
   }
 
-  /* ---------- nav, copy, tabs ---------- */
-  var nav = document.getElementById('nav');
-  function onScroll() {
-    nav.classList.toggle('scrolled', window.scrollY > 8);
+  window.DK = {
+    G: G,
+    INK: INK,
+    CARD: CARD,
+    BRAND: BRAND,
+    SIZE: SIZE,
+    MSIZE: MSIZE,
+    character: character,
+    miniNode: miniNode,
+    faceSVG: faceSVG,
+    setMood: setMood,
+    drip: drip,
+    startIdle: startIdle,
+    layoutPen: layoutPen,
+    penHide: penHide,
+    penDraw: penDraw,
+    penFade: penFade,
+    noteIn: noteIn,
+    registerPen: registerPen,
+    relayoutAll: relayoutAll,
+  };
+})();
+
+(function () {
+  var D = window.DK,
+    G = D.G,
+    INK = D.INK,
+    CARD = D.CARD;
+  var ST = G && typeof ScrollTrigger !== 'undefined' ? ScrollTrigger : null;
+  if (ST) {
+    G.registerPlugin(ST);
   }
-  window.addEventListener('scroll', onScroll, { passive: true });
-  onScroll();
-  var isMac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
-  [].slice.call(document.querySelectorAll('.cmd')).forEach(function (box) {
-    var btn = box.querySelector('.copy'),
-      ct = box.querySelector('.ct'),
-      timer;
-    function flash(s) {
-      btn.textContent = s;
-      clearTimeout(timer);
-      timer = setTimeout(function () {
-        btn.textContent = 'Copy';
-      }, 1500);
-    }
-    function fallback() {
-      try {
-        var r = document.createRange();
-        r.selectNodeContents(ct);
-        var sel = window.getSelection();
-        sel.removeAllRanges();
-        sel.addRange(r);
-      } catch {
-        /* nothing to do */
-      }
-      flash(isMac ? 'Press ⌘C' : 'Press Ctrl+C');
-    }
-    btn.addEventListener('click', function () {
-      var t = box.getAttribute('data-cmd');
-      window.dataLayer = window.dataLayer || [];
-      window.dataLayer.push({
-        event: 'install_copy',
-        install_method: t.indexOf('brew') === 0 ? 'brew' : 'npm',
-        install_command: t,
-        form_location: box.getAttribute('data-location') || 'hero',
+  var $ = function (s, r) {
+    return (r || document).querySelector(s);
+  };
+  var $$ = function (s, r) {
+    return Array.prototype.slice.call((r || document).querySelectorAll(s));
+  };
+  var PEN_RED = '#C8372D';
+
+  /* ---------- install toggles (synced) ---------- */
+  function setPM(pm) {
+    $$('.install').forEach(function (box) {
+      $$('[data-pm]', box).forEach(function (b) {
+        b.setAttribute('aria-selected', b.dataset.pm === pm ? 'true' : 'false');
       });
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(t).then(function () {
-          flash('Copied');
-        }, fallback);
-      } else {
-        fallback();
-      }
+      $$('[data-pm-cmd]', box).forEach(function (c) {
+        c.hidden = c.dataset.pmCmd !== pm;
+      });
+    });
+  }
+  $$('.seg [data-pm]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      setPM(b.dataset.pm);
     });
   });
-  var tabs = [].slice.call(document.querySelectorAll('.tab')),
-    closeCmd = document.getElementById('closeCmd');
-  tabs.forEach(function (t) {
-    t.addEventListener('click', function () {
-      tabs.forEach(function (x) {
-        x.setAttribute('aria-selected', x === t ? 'true' : 'false');
+
+  /* ---------- email list: posts to the Loops form, success only on r.ok ---------- */
+  var form = $('#notify');
+  if (form) {
+    var msg = $('#notifyMsg'),
+      btn = form.querySelector('button'),
+      input = form.querySelector('input');
+    var FAIL =
+      "That didn't go through. Please try again later, or watch the repo on GitHub for news.";
+    var fail = function () {
+      btn.disabled = false;
+      btn.textContent = 'Keep me posted';
+      msg.className = 'fmsg err';
+      msg.textContent = FAIL;
+    };
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var v = (input.value || '').trim();
+      if (!v || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) {
+        msg.className = 'fmsg err';
+        msg.textContent = 'Please enter a valid email address.';
+        input.focus();
+        return;
+      }
+      window.dataLayer = window.dataLayer || [];
+      window.dataLayer.push({
+        event: 'newsletter_subscribe',
+        form_location: 'cloud_card',
       });
-      var c = t.getAttribute('data-cmd');
-      closeCmd.setAttribute('data-cmd', c);
-      closeCmd.querySelector('.ct').textContent = c;
+      btn.disabled = true;
+      btn.textContent = 'Sending…';
+      msg.className = 'fmsg';
+      msg.textContent = '';
+      try {
+        fetch(form.action, {
+          method: 'POST',
+          body: 'userGroup=&mailingLists=&email=' + encodeURIComponent(v),
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        })
+          .then(function (r) {
+            if (!r.ok) {
+              throw new Error(String(r.status));
+            }
+            btn.disabled = false;
+            btn.textContent = 'Keep me posted';
+            msg.className = 'fmsg ok';
+            msg.textContent = "Thanks. We'll write when Cloud opens.";
+            form.reset();
+          })
+          .catch(fail);
+      } catch {
+        fail();
+      }
     });
+  }
+
+  /* ---------- highlight the check, line by line ---------- */
+  if (window.dkHighlight) {
+    $$('#check-code .ln').forEach(function (l) {
+      l.innerHTML = window.dkHighlight(l.textContent);
+    });
+  }
+
+  /* ================= HERO ================= */
+  var HDEF = [
+    { id: 'web', kind: 'svc', color: '#F4A08A', name: 'web' },
+    { id: 'orders', kind: 'svc', color: '#F6D27A', name: 'orders' },
+    { id: 'db', kind: 'db', color: '#E9DCC4', name: 'orders-db' },
+    { id: 'payments', kind: 'svc', color: '#9ED9C0', name: 'payments' },
+    { id: 'events', kind: 'queue', color: '#E9DCC4', name: 'events' },
+    { id: 'api', kind: 'out', name: 'api.processor.example', mock: true },
+  ];
+  var HPATHS = [
+    ['web', 'orders'],
+    ['orders', 'db'],
+    ['orders', 'payments'],
+    ['payments', 'api'],
+    ['payments', 'events'],
+  ];
+  var HMSG = [
+    { f: 'web', t: 'orders', p: 0, a: 'POST /orders', b: 'total: 6540' },
+    { f: 'orders', t: 'db', p: 1, a: 'INSERT INTO orders', b: 'total = 6540' },
+    { f: 'orders', t: 'payments', p: 2, a: 'POST /charge', b: 'amount: 6540' },
+    {
+      f: 'payments',
+      t: 'api',
+      p: 3,
+      a: 'POST /v1/charges',
+      b: 'amount: ',
+      bw: '6450',
+    },
+    { f: 'api', t: 'payments', p: 3, a: '200', b: 'id: ch_7Q2' },
+    {
+      f: 'payments',
+      t: 'events',
+      p: 4,
+      a: 'payment.completed',
+      b: 'order: 1042',
+    },
+  ];
+  var HLAY = {
+    wide: {
+      vb: '0 0 720 500',
+      s: 1.2,
+      fs: 13,
+      cw: 7.82,
+      nodes: {
+        web: [20, 60],
+        orders: [230, 30],
+        db: [250, 300],
+        payments: [430, 170],
+        events: [450, 390],
+        api: [580, 330],
+      },
+      apiTagEnd: 110,
+      rest: [624, 212],
+      bend: [-24, 26, -22, -18, 22],
+      place: [
+        [84, 24, 'web'],
+        [150, 338, 'db'],
+        [420, 70, 'orders'],
+        [624, 212, 'payments'],
+        [518, 350, 'api'],
+        [346, 440, 'events'],
+      ],
+    },
+    narrow: {
+      vb: '0 0 400 540',
+      s: 1,
+      fs: 12,
+      cw: 7.22,
+      nodes: {
+        web: [16, 24],
+        orders: [220, 24],
+        db: [24, 206],
+        payments: [220, 200],
+        events: [28, 400],
+        api: [220, 392],
+      },
+      apiTagEnd: 172,
+      rest: [268, 335],
+      bend: [-18, 18, -16, 0, 18],
+      place: [
+        [80, 160, 'web'],
+        null,
+        [268, 163, 'orders'],
+        [268, 335, 'payments'],
+        null,
+        null,
+      ],
+    },
+  };
+  function ctrl(a, b, bend) {
+    var dx = b.cx - a.cx,
+      dy = b.cy - a.cy,
+      L = Math.hypot(dx, dy) || 1;
+    return {
+      x: (a.cx + b.cx) / 2 - (dy / L) * bend,
+      y: (a.cy + b.cy) / 2 + (dx / L) * bend,
+    };
+  }
+  function quad(a, c, b, t) {
+    var u = 1 - t;
+    return {
+      x: u * u * a.cx + 2 * u * t * c.x + t * t * b.cx,
+      y: u * u * a.cy + 2 * u * t * c.y + t * t * b.cy,
+    };
+  }
+  function bubble(m, i, x, y, sp, L) {
+    var w = Math.round(
+        Math.max(m.a.length, (m.b + (m.bw || '')).length) * L.cw + 24,
+      ),
+      h = 46;
+    var dx = sp.cx - x,
+      dy = sp.cy - y,
+      ang,
+      d;
+    if (Math.abs(dx) / w > Math.abs(dy) / h) {
+      ang = dx < 0 ? 90 : 270;
+      d = w / 2;
+    } else {
+      ang = dy > 0 ? 0 : 180;
+      d = h / 2;
+    }
+    var tail =
+      '<g transform="rotate(' +
+      ang +
+      ')"><polygon points="-8,' +
+      (d - 2) +
+      ' 8,' +
+      (d - 2) +
+      ' 0,' +
+      (d + 10) +
+      '" fill="' +
+      CARD +
+      '"/><polyline points="-8,' +
+      (d - 0.5) +
+      ' 0,' +
+      (d + 10) +
+      ' 8,' +
+      (d - 0.5) +
+      '" fill="none" stroke="' +
+      INK +
+      '" stroke-width="2" stroke-linejoin="round"/></g>';
+    var b2 =
+      m.b +
+      (m.bw
+        ? '<tspan fill="' + PEN_RED + '" font-weight="600">' + m.bw + '</tspan>'
+        : '');
+    return (
+      '<g class="bubble" data-i="' +
+      i +
+      '" transform="translate(' +
+      x +
+      ' ' +
+      y +
+      ')" opacity="0">' +
+      '<rect x="' +
+      (3 - w / 2) +
+      '" y="' +
+      (3 - h / 2) +
+      '" width="' +
+      w +
+      '" height="' +
+      h +
+      '" rx="12" fill="' +
+      INK +
+      '"/>' +
+      '<rect class="bframe" x="' +
+      -w / 2 +
+      '" y="' +
+      -h / 2 +
+      '" width="' +
+      w +
+      '" height="' +
+      h +
+      '" rx="12" fill="' +
+      CARD +
+      '" stroke="' +
+      INK +
+      '" stroke-width="2"/>' +
+      tail +
+      '<text x="' +
+      (-w / 2 + 12) +
+      '" y="-3" font-size="' +
+      L.fs +
+      '" font-weight="500" fill="' +
+      INK +
+      '">' +
+      m.a +
+      '</text>' +
+      '<text x="' +
+      (-w / 2 + 12) +
+      '" y="15" font-size="' +
+      L.fs +
+      '" fill="#4A5568">' +
+      b2 +
+      '</text></g>'
+    );
+  }
+  var heroSvg = $('#hero-svg'),
+    mqNarrow = window.matchMedia('(max-width: 759px)'),
+    heroTL = null,
+    hero = null;
+  function buildHero() {
+    var L = mqNarrow.matches ? HLAY.narrow : HLAY.wide,
+      nodes = {},
+      paths = '',
+      chars = '',
+      bubs = '';
+    heroSvg.setAttribute('viewBox', L.vb);
+    HDEF.forEach(function (d) {
+      var p = L.nodes[d.id],
+        sz = D.SIZE[d.kind];
+      nodes[d.id] = Object.assign({}, d, {
+        x: p[0],
+        y: p[1],
+        s: L.s,
+        cx: p[0] + (sz[0] * L.s) / 2,
+        cy: p[1] + (sz[1] * L.s) / 2,
+        mood: d.id === 'orders' ? 'worried' : 'idle',
+      });
+      if (d.id === 'api') {
+        nodes[d.id].tagEnd = L.apiTagEnd;
+      }
+    });
+    var geo = HPATHS.map(function (pp, i) {
+      var a = nodes[pp[0]],
+        b = nodes[pp[1]],
+        c = ctrl(a, b, L.bend[i]);
+      paths +=
+        '<path class="hpath" d="M' +
+        a.cx +
+        ' ' +
+        a.cy +
+        ' Q' +
+        c.x.toFixed(1) +
+        ' ' +
+        c.y.toFixed(1) +
+        ' ' +
+        b.cx +
+        ' ' +
+        b.cy +
+        '" fill="none" stroke="' +
+        INK +
+        '" stroke-opacity=".2" stroke-width="2" stroke-dasharray="2 6" stroke-linecap="round"/>';
+      return { a: a, b: b, c: c };
+    });
+    HDEF.forEach(function (d) {
+      chars += D.character(nodes[d.id]);
+    });
+    HMSG.forEach(function (m, i) {
+      var g = geo[m.p],
+        pl = L.place[i],
+        P = pl ? { x: pl[0], y: pl[1] } : quad(g.a, g.c, g.b, 0.5);
+      bubs += bubble(m, i, P.x, P.y, nodes[pl ? pl[2] : m.f], L);
+    });
+    heroSvg.innerHTML =
+      '<g>' + paths + '</g><g>' + chars + '</g><g>' + bubs + '</g>';
+    /* at rest the conversation is on screen: every bubble that has a place beside its speaker */
+    HMSG.forEach(function (m, i) {
+      if (L.place[i]) {
+        $('.bubble[data-i="' + i + '"]', heroSvg).setAttribute('opacity', '1');
+      }
+    });
+    hero = { L: L, nodes: nodes, geo: geo };
+  }
+  var chOf = function (svg, id) {
+    return svg.querySelector('.ch[data-id="' + id + '"]');
+  };
+  function pulse(svg, id) {
+    if (!G) {
+      return;
+    }
+    var g = svg.querySelector('.ch[data-id="' + id + '"] .pin');
+    if (!g) {
+      return;
+    }
+    G.fromTo(
+      g.querySelector('.dot'),
+      { scale: 1 },
+      {
+        scale: 1.8,
+        duration: 0.15,
+        yoyo: true,
+        repeat: 1,
+        transformOrigin: '50% 50%',
+      },
+    );
+    var ring = g.querySelector('.ring');
+    if (ring) {
+      G.fromTo(
+        ring,
+        { attr: { r: 8 }, opacity: 1 },
+        { attr: { r: 16 }, opacity: 0, duration: 0.5, ease: 'power2.out' },
+      );
+    }
+  }
+  function glance(svg, nodes, except, P) {
+    Object.keys(nodes).forEach(function (id) {
+      if (id === except) {
+        return;
+      }
+      var n = nodes[id],
+        ch = chOf(svg, id);
+      if (!ch) {
+        return;
+      }
+      var lk = ch.querySelector('.look');
+      if (!lk) {
+        return;
+      }
+      var dx = P.x - n.cx,
+        dy = P.y - n.cy,
+        L = Math.hypot(dx, dy) || 1,
+        k = Math.min(2.5, L) / L;
+      G.set(lk, { x: dx * k, y: dy * k });
+    });
+  }
+  function unglance(svg) {
+    $$('.look', svg).forEach(function (l) {
+      G.to(l, { x: 0, y: 0, duration: 0.3 });
+    });
+  }
+
+  var heroFeed = $('#hero-feed');
+  function playHero() {
+    var rows = $$('#hero-tape .row'),
+      bubs = $$('.bubble', heroSvg),
+      hpaths = $$('.hpath', heroSvg),
+      cnt = $('#hero-count'),
+      pdot = $('#hero-pdot'),
+      hl = $('#h6450'),
+      note = $('#hero-note');
+    var nodes = hero.nodes,
+      geo = hero.geo,
+      L = hero.L,
+      orders = chOf(heroSvg, 'orders');
+    var tl = G.timeline({ repeat: 2, repeatDelay: 2.2, delay: 0.5 });
+    tl.add(function () {
+      heroFeed._pre = true;
+      D.penHide(heroFeed);
+      G.set(rows, { clipPath: 'inset(0% 100% 0% 0%)' });
+      G.set(bubs, { opacity: 0 });
+      G.set(hl, { backgroundSize: '0% 100%', color: INK });
+      cnt.textContent = '0';
+      D.setMood(orders, 'idle', false);
+    }, 0);
+    var t = 0.35;
+    HMSG.forEach(function (m, i) {
+      var g = geo[m.p],
+        b = bubs[i],
+        fw = m.f === HPATHS[m.p][0],
+        p = { t: 0.12, s: 0.6 },
+        pl = L.place[i];
+      var draw = function () {
+        var P = pl
+          ? { x: pl[0], y: pl[1] }
+          : fw
+            ? quad(g.a, g.c, g.b, p.t)
+            : quad(g.b, g.c, g.a, p.t);
+        b.setAttribute(
+          'transform',
+          'translate(' +
+            P.x.toFixed(1) +
+            ' ' +
+            P.y.toFixed(1) +
+            ') scale(' +
+            p.s.toFixed(3) +
+            ')',
+        );
+        glance(heroSvg, nodes, m.f, P);
+      };
+      tl.add(function () {
+        draw();
+        G.set(b, { opacity: 1 });
+        D.setMood(chOf(heroSvg, m.f), 'talk', true);
+        var dir = nodes[m.t].cx > nodes[m.f].cx ? 2 : -2;
+        G.fromTo(
+          chOf(heroSvg, m.f).querySelector('.act'),
+          { x: 0 },
+          { x: dir, duration: 0.15, yoyo: true, repeat: 1 },
+        );
+        pulse(heroSvg, m.f);
+        G.fromTo(
+          hpaths[m.p],
+          { strokeDashoffset: 0 },
+          { strokeDashoffset: fw ? -32 : 32, duration: 0.8, ease: 'none' },
+        );
+      }, t);
+      tl.fromTo(
+        p,
+        { s: 0.6 },
+        { s: 1, duration: 0.15, onUpdate: draw, immediateRender: false },
+        t,
+      );
+      if (!pl) {
+        tl.fromTo(
+          p,
+          { t: 0.12 },
+          {
+            t: 0.88,
+            duration: 0.65,
+            ease: 'power2.inOut',
+            onUpdate: draw,
+            immediateRender: false,
+          },
+          t + 0.05,
+        );
+      }
+      tl.add(function () {
+        pulse(heroSvg, m.t);
+        G.fromTo(
+          rows[i],
+          { clipPath: 'inset(0% 100% 0% 0%)' },
+          { clipPath: 'inset(0% 0% 0% 0%)', duration: 0.3, ease: 'steps(24)' },
+        );
+        cnt.textContent = String(i + 1);
+        G.fromTo(
+          pdot,
+          { scale: 1 },
+          { scale: 1.6, duration: 0.12, yoyo: true, repeat: 1 },
+        );
+        D.setMood(chOf(heroSvg, m.f), 'idle', true);
+        if (m.bw) {
+          G.fromTo(
+            $('.bframe', b),
+            { attr: { stroke: '#D9443B' } },
+            { attr: { stroke: INK }, duration: 0.2, delay: 0.6 },
+          );
+        }
+        if (m.t === 'api') {
+          G.fromTo(
+            chOf(heroSvg, 'api').querySelector('.globe'),
+            { rotation: 0 },
+            { rotation: 360, duration: 0.6, svgOrigin: '48 36' },
+          );
+        }
+        unglance(heroSvg);
+      }, t + 0.72);
+      if (!pl) {
+        tl.fromTo(
+          p,
+          { s: 1 },
+          { s: 0.6, duration: 0.18, onUpdate: draw, immediateRender: false },
+          t + 0.9,
+        );
+        tl.to(b, { opacity: 0, duration: 0.18 }, t + 0.9);
+      }
+      t += 1.05;
+    });
+    /* the reveal */
+    tl.add(function () {
+      var b = bubs[3];
+      if (!L.place[3]) {
+        b.setAttribute(
+          'transform',
+          'translate(' + L.rest[0] + ' ' + L.rest[1] + ')',
+        );
+        G.fromTo(b, { opacity: 0 }, { opacity: 1, duration: 0.2 });
+      } else {
+        G.fromTo(
+          b,
+          { scale: 1 },
+          {
+            scale: 1.08,
+            duration: 0.18,
+            yoyo: true,
+            repeat: 1,
+            svgOrigin: L.place[3][0] + ' ' + L.place[3][1],
+          },
+        );
+      }
+      G.fromTo(
+        hl,
+        { backgroundSize: '0% 100%' },
+        { backgroundSize: '100% 100%', duration: 0.4, ease: 'power2.out' },
+      );
+      G.to(hl, { color: PEN_RED, duration: 0.2, delay: 0.2 });
+    }, t + 0.1);
+    tl.add(function () {
+      D.layoutPen(heroFeed);
+      D.penHide(heroFeed);
+      D.penDraw(heroFeed, 'h6450', 0.6);
+    }, t + 0.45);
+    tl.add(function () {
+      D.setMood(orders, 'shocked', true);
+    }, t + 0.6);
+    tl.add(function () {
+      D.penDraw(heroFeed, 'hero-note:a', 0.4);
+      D.noteIn(note);
+    }, t + 1.05);
+    tl.add(function () {
+      D.setMood(orders, 'worried', true);
+      heroFeed._pre = false;
+    }, t + 1.3);
+    tl.to({}, { duration: 0.3 }, t + 1.4);
+    return tl;
+  }
+  if (heroSvg) {
+    buildHero();
+    D.registerPen(heroFeed);
+    if (G) {
+      heroTL = playHero();
+    }
+    var onMQ = function () {
+      if (heroTL) {
+        heroTL.kill();
+        heroTL = null;
+      }
+      $$('#hero-tape .row').forEach(function (r) {
+        r.style.clipPath = '';
+      });
+      var hl = $('#h6450');
+      hl.style.backgroundSize = '';
+      hl.style.color = '';
+      $('#hero-count').textContent = '6';
+      heroFeed._pre = false;
+      buildHero();
+      D.layoutPen(heroFeed);
+      $$('.pnote', heroFeed).forEach(function (n) {
+        n.style.opacity = '';
+      });
+    };
+    if (mqNarrow.addEventListener) {
+      mqNarrow.addEventListener('change', onMQ);
+    } else if (mqNarrow.addListener) {
+      mqNarrow.addListener(onMQ);
+    }
+  }
+
+  /* ================= THE BUG ================= */
+  $$('.who-svg').forEach(function (s) {
+    var look = +s.dataset.look;
+    s.innerHTML = D.character({
+      id: s.dataset.name,
+      kind: 'svc',
+      x: 0,
+      y: 0,
+      color: s.dataset.color,
+      name: s.dataset.name,
+      mood: 'worried',
+      look: [look * 2.5, 0],
+    });
+  });
+  var bugStage = $('#bug-stage');
+  D.registerPen(bugStage);
+
+  /* ================= HOW ================= */
+  var howStage = $('#how-stage');
+  D.registerPen(howStage);
+
+  /* ================= SCALE: the rooms ================= */
+  var KD = {
+    c: ['svc', '#F4A08A'],
+    b: ['svc', '#F6D27A'],
+    m: ['svc', '#9ED9C0'],
+    l: ['svc', '#C7B8F2'],
+    db: ['db', '#E9DCC4'],
+    q: ['queue', '#E9DCC4'],
+    out: ['out', ''],
+  };
+  function N(spec) {
+    return spec.split(',').map(function (x) {
+      var p = x.trim().split(':');
+      return { id: p[0], k: p[1] };
+    });
+  }
+  function Ms(list) {
+    return list.map(function (s) {
+      var p = s.split('|'),
+        ft = p[0].split('>');
+      return {
+        f: ft[0].trim(),
+        t: ft[1].trim(),
+        w: p[1].trim(),
+        d: p[2].trim(),
+      };
+    });
+  }
+  var ROOMS = [
+    {
+      a: 'plat',
+      file: 'platform.yaml',
+      shape: 'mesh',
+      box: [440, 330],
+      tags: true,
+      mouth: true,
+      hop: 0.45,
+      lanes: 2,
+      settle: 5.6,
+      nodes: N(
+        'gateway:c,auth:l,sessions:db,users:m,users-db:db,orders:b,orders-db:db,cart:c,cart-cache:db,pricing:l,payments:m,api.processor.example:out,events:q,notifications:l,api.mailer.example:out,inventory:b',
+      ),
+      msgs: Ms([
+        'gateway>auth|GET /session|200',
+        'gateway>orders|POST /orders|total: 8900',
+        'orders>pricing|GET /quote|sku: 31',
+        'orders>orders-db|INSERT INTO orders|total = 8900',
+        'cart>cart-cache|GET cart:88|hit',
+        'payments>api.processor.example|POST /v1/charges|amount: 8900',
+        'payments>events|payment.completed|order: 2203',
+        'events>notifications|payment.completed|order: 2203',
+        'notifications>api.mailer.example|POST /send|to: buyer',
+      ]),
+      extra: [
+        ['users', 'users-db'],
+        ['auth', 'sessions'],
+        ['orders', 'payments'],
+        ['cart', 'orders'],
+        ['events', 'inventory'],
+        ['gateway', 'cart'],
+      ],
+    },
+    {
+      a: 'sign',
+      file: 'signup.yaml',
+      shape: 'chain',
+      box: [180, 90],
+      hop: 0.7,
+      settle: 2.6,
+      nodes: N('web:c,users:m,users-db:db,api.mailer.example:out'),
+      msgs: Ms([
+        'web>users|POST /users|email: ada@…',
+        'users>users-db|INSERT INTO users|1 row',
+        'users>api.mailer.example|POST /send|template: welcome',
+      ]),
+    },
+    {
+      a: 'refu',
+      file: 'refunds.yaml',
+      shape: 'hub',
+      box: [180, 90],
+      hop: 0.9,
+      settle: 4.4,
+      nodes: N(
+        'payments:m,api.processor.example:out,ledger-db:db,events:q,support:l',
+      ),
+      msgs: Ms([
+        'support>payments|POST /refunds|amount: 1200',
+        'payments>api.processor.example|POST /v1/refunds|amount: 1200',
+        'payments>ledger-db|INSERT INTO refunds|1 row',
+        'payments>events|refund.issued|order: 981',
+      ]),
+    },
+    {
+      a: 'chk',
+      file: 'checkout.yaml',
+      shape: 'fixed',
+      box: [440, 100],
+      tags: true,
+      mouth: true,
+      hop: 0.8,
+      fail: true,
+      pos: {
+        web: [36, 30],
+        orders: [116, 30],
+        'orders-db': [176, 68],
+        payments: [236, 30],
+        'api.processor.example': [356, 30],
+        events: [296, 68],
+      },
+      nodes: N(
+        'web:c,orders:b,orders-db:db,payments:m,api.processor.example:out,events:q',
+      ),
+      msgs: Ms([
+        'web>orders|POST /orders|total: 6540',
+        'orders>orders-db|INSERT INTO orders|total = 6540',
+        'orders>payments|POST /charge|amount: 6540',
+        'payments>api.processor.example|POST /v1/charges|amount: 6450',
+      ]),
+      extra: [['payments', 'events']],
+    },
+    {
+      a: 'pass',
+      file: 'password-reset.yaml',
+      shape: 'pairfan',
+      box: [180, 90],
+      hop: 1.1,
+      settle: 3.1,
+      nodes: N('auth:l,sessions:db,api.mailer.example:out'),
+      msgs: Ms([
+        'auth>sessions|SET reset:51|ttl: 900',
+        'auth>api.mailer.example|POST /send|template: reset',
+      ]),
+    },
+    {
+      a: 'invo',
+      file: 'invoice-email.yaml',
+      shape: 'chain',
+      box: [180, 90],
+      hop: 0.75,
+      settle: 4.9,
+      nodes: N('billing:b,events:q,mailer:c,api.mailer.example:out'),
+      msgs: Ms([
+        'billing>events|invoice.created|id: inv_88',
+        'events>mailer|invoice.created|id: inv_88',
+        'mailer>api.mailer.example|POST /send|template: invoice',
+      ]),
+    },
+    {
+      a: 'cart',
+      file: 'cart-merge.yaml',
+      shape: 'hub',
+      box: [180, 90],
+      hop: 0.6,
+      settle: 2.9,
+      nodes: N('cart:c,users:m,cart-cache:db'),
+      msgs: Ms([
+        'cart>users|GET /users/77|200',
+        'cart>cart-cache|GET cart:anon-3|hit',
+        'cart>cart-cache|SET cart:77|items: 4',
+      ]),
+    },
+    {
+      a: 'coup',
+      file: 'coupon-apply.yaml',
+      shape: 'tree',
+      box: [180, 90],
+      hop: 0.85,
+      settle: 5.2,
+      lv: [0, 1, 2, 2, 2, 3],
+      nodes: N('web:c,orders:b,pricing:l,coupons:m,events:q,coupons-db:db'),
+      msgs: Ms([
+        'orders>coupons|GET /coupons/SPRING|valid',
+        'coupons>coupons-db|SELECT * FROM coupons|1 row',
+        'orders>pricing|POST /quote|discount: 10%',
+      ]),
+      extra: [
+        ['web', 'orders'],
+        ['orders', 'events'],
+      ],
+    },
+    {
+      a: 'canc',
+      file: 'order-cancel.yaml',
+      shape: 'pairfan',
+      box: [180, 90],
+      hop: 0.7,
+      settle: 3.6,
+      nodes: N('orders:b,orders-db:db,payments:m,events:q,inventory:l'),
+      msgs: Ms([
+        'orders>orders-db|UPDATE orders|status = cancelled',
+        'orders>payments|POST /refund|order: 77',
+        'orders>events|order.cancelled|order: 77',
+      ]),
+      extra: [['events', 'inventory']],
+    },
+    {
+      a: 'hook',
+      file: 'webhook-retry.yaml',
+      shape: 'chain',
+      box: [180, 90],
+      hop: 1.3,
+      settle: 5.8,
+      nodes: N('webhooks:l,orders:b,webhooks-db:db'),
+      msgs: Ms([
+        'webhooks>orders|POST /orders/1042/paid|503',
+        'webhooks>webhooks-db|UPDATE deliveries|attempt = 2',
+        'webhooks>orders|POST /orders/1042/paid|200',
+      ]),
+    },
+    {
+      a: 'inve',
+      file: 'inventory-sync.yaml',
+      shape: 'ring',
+      box: [180, 90],
+      hop: 0.55,
+      settle: 4.1,
+      nodes: N(
+        'inventory:b,inventory-db:db,api.warehouse.example:out,events:q,search:l,catalog:m,catalog-db:db,pricing:c',
+      ),
+      msgs: Ms([
+        'inventory>api.warehouse.example|GET /stock|sku: 31',
+        'inventory>inventory-db|UPDATE stock|qty = 12',
+        'inventory>events|stock.changed|sku: 31',
+        'events>search|stock.changed|sku: 31',
+      ]),
+      extra: [
+        ['catalog', 'catalog-db'],
+        ['pricing', 'catalog'],
+      ],
+    },
+    {
+      a: 'gift',
+      file: 'gift-card.yaml',
+      shape: 'hub',
+      box: [180, 90],
+      hop: 0.95,
+      settle: 3.3,
+      nodes: N('giftcards:m,payments:b,giftcards-db:db,events:q'),
+      msgs: Ms([
+        'payments>giftcards|POST /redeem|amount: 2500',
+        'giftcards>giftcards-db|updateOne giftcards|1 doc',
+        'giftcards>events|giftcard.redeemed|card: g_19',
+      ]),
+    },
+  ];
+  function rng(seed) {
+    return function () {
+      seed |= 0;
+      seed = (seed + 0x6d2b79f5) | 0;
+      var t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  function seedOf(s) {
+    var h = 0;
+    for (var i = 0; i < s.length; i++) {
+      h = (h * 31 + s.charCodeAt(i)) | 0;
+    }
+    return h;
+  }
+  function layoutRoom(r) {
+    var W = r.box[0],
+      H = r.box[1],
+      n = r.nodes.length,
+      R = rng(seedOf(r.file)),
+      pad = 14,
+      pts = [],
+      i;
+    var D2R = Math.PI / 180;
+    if (r.shape === 'chain') {
+      for (i = 0; i < n; i++) {
+        pts.push([
+          pad + 15 + (i * (W - 2 * pad - 30)) / (n - 1),
+          H / 2 + 12 * Math.sin(i * 1.9 + 0.6),
+        ]);
+      }
+    } else if (r.shape === 'hub') {
+      pts.push([W / 2, H / 2]);
+      for (i = 1; i < n; i++) {
+        var a = (-150 + ((i - 1) * 360) / (n - 1)) * D2R;
+        pts.push([
+          W / 2 + Math.cos(a) * (W / 2 - 22),
+          H / 2 + Math.sin(a) * (H / 2 - 14),
+        ]);
+      }
+    } else if (r.shape === 'ring') {
+      for (i = 0; i < n; i++) {
+        var b = (-90 + (i * 360) / n) * D2R;
+        pts.push([
+          W / 2 + Math.cos(b) * (W / 2 - 20),
+          H / 2 + Math.sin(b) * (H / 2 - 13),
+        ]);
+      }
+    } else if (r.shape === 'pairfan') {
+      for (i = 0; i < n; i++) {
+        if (i < 2) {
+          pts.push([W * 0.2, H * (i ? 0.72 : 0.28)]);
+        } else {
+          var m = n - 2,
+            k = i - 2;
+          pts.push([W * 0.76, m === 1 ? H / 2 : 12 + (k * (H - 24)) / (m - 1)]);
+        }
+      }
+    } else if (r.shape === 'tree') {
+      var maxlv = Math.max.apply(null, r.lv),
+        cnt = {},
+        idx = {};
+      r.lv.forEach(function (l) {
+        cnt[l] = (cnt[l] || 0) + 1;
+      });
+      r.lv.forEach(function (l) {
+        idx[l] = idx[l] || 0;
+        var m = cnt[l],
+          k = idx[l]++;
+        pts.push([
+          pad +
+            15 +
+            (l * (W - 2 * pad - 30)) / maxlv +
+            (m > 2 ? (k % 2 ? 10 : -6) : 0),
+          m === 1 ? H / 2 : 12 + (k * (H - 24)) / (m - 1),
+        ]);
+      });
+    } else if (r.shape === 'mesh') {
+      var rows = Math.ceil(n / 4),
+        cw = (W - 2 * pad) / 4.35,
+        chh = (H - 2 * pad) / rows;
+      for (i = 0; i < n; i++) {
+        var c = i % 4,
+          ro = Math.floor(i / 4);
+        pts.push([
+          pad + cw * (c + 0.5 + (ro % 2 ? 0.35 : 0)),
+          pad + chh * (ro + 0.38),
+        ]);
+      }
+    } else if (r.shape === 'fixed') {
+      r.nodes.forEach(function (nd) {
+        pts.push(r.pos[nd.id]);
+      });
+    }
+    var jit =
+      r.shape === 'fixed'
+        ? 0
+        : r.tags
+          ? 3
+          : r.shape === 'pairfan' || r.shape === 'tree'
+            ? 1
+            : 3;
+    return pts.map(function (p) {
+      return [p[0] + (R() - 0.5) * 2 * jit, p[1] + (R() - 0.5) * 2 * jit];
+    });
+  }
+  function mrowHTML(m, wrongId) {
+    var d = m.d;
+    if (wrongId && /6450/.test(d)) {
+      d = d.replace(
+        '6450',
+        '<span class="hl hl-wrong" id="' +
+          wrongId +
+          '" data-circle="red" data-small>6450</span>',
+      );
+    }
+    return (
+      '<div class="mr"><b>' +
+      m.f +
+      ' → ' +
+      m.t +
+      '</b><span class="mw">&nbsp; ' +
+      m.w +
+      '</span>&nbsp; ' +
+      d +
+      '</div>'
+    );
+  }
+  var bento = $('#bento'),
+    rooms = [];
+  if (bento) {
+    bento.innerHTML = ROOMS.map(function (r) {
+      var pts = layoutRoom(r),
+        byId = {},
+        svg = '',
+        edges = [],
+        seen = {};
+      r.nodes.forEach(function (nd, i) {
+        var kd = KD[nd.k],
+          sz = D.MSIZE[kd[0]];
+        var node = {
+          id: nd.id,
+          kind: kd[0],
+          color: kd[1],
+          x: pts[i][0] - sz[0] / 2,
+          y: pts[i][1] - sz[1] / 2,
+          cx: pts[i][0],
+          cy: pts[i][1],
+          tag: r.tags,
+          mouth: !!r.mouth,
+          mood: r.fail
+            ? nd.id === 'orders' || nd.id === 'payments'
+              ? 'worried'
+              : 'idle'
+            : 'happy',
+        };
+        byId[nd.id] = node;
+      });
+      var addE = function (a, b) {
+        var k = [a, b].sort().join('|');
+        if (seen[k] || !byId[a] || !byId[b]) {
+          return;
+        }
+        seen[k] = 1;
+        edges.push([byId[a], byId[b]]);
+      };
+      r.msgs.forEach(function (m) {
+        addE(m.f, m.t);
+      });
+      (r.extra || []).forEach(function (e) {
+        addE(e[0], e[1]);
+      });
+      if (r.shape === 'chain' || r.shape === 'ring') {
+        for (var i = 1; i < r.nodes.length; i++) {
+          addE(r.nodes[i - 1].id, r.nodes[i].id);
+        }
+      }
+      if (r.shape === 'hub') {
+        for (var j = 1; j < r.nodes.length; j++) {
+          addE(r.nodes[0].id, r.nodes[j].id);
+        }
+      }
+      edges.forEach(function (e) {
+        svg +=
+          '<line x1="' +
+          e[0].cx.toFixed(1) +
+          '" y1="' +
+          e[0].cy.toFixed(1) +
+          '" x2="' +
+          e[1].cx.toFixed(1) +
+          '" y2="' +
+          e[1].cy.toFixed(1) +
+          '" stroke="' +
+          INK +
+          '" stroke-opacity=".22" stroke-width="1" stroke-dasharray="2 4" stroke-linecap="round"/>';
+      });
+      r.nodes.forEach(function (nd) {
+        svg += D.miniNode(byId[nd.id]);
+      });
+      for (var l = 0; l < (r.lanes || 1); l++) {
+        svg +=
+          '<circle class="hopdot" r="' +
+          (r.box[0] > 300 ? 4 : 3) +
+          '" fill="' +
+          INK +
+          '" opacity="0"/>';
+      }
+      r.byId = byId;
+      var last,
+        ms = r.msgs,
+        start = Math.max(0, ms.length - 3);
+      if (ms.length >= 3) {
+        last = ms.slice(start);
+      } else {
+        last = ms.slice();
+      }
+      var tape = last
+        .map(function (m) {
+          return mrowHTML(m, r.fail ? 'chk6450' : null);
+        })
+        .join('');
+      var st = r.fail
+        ? '<span class="st no">✕ failed</span>'
+        : '<span class="st ok">✓ passed</span>';
+      var W = r.box[0],
+        H = r.box[1] + (r.tags && r.shape !== 'fixed' ? 0 : 0);
+      return (
+        '<div class="room' +
+        (r.fail ? ' failed pen-stage' : '') +
+        '" data-a="' +
+        r.a +
+        '" style="grid-area:' +
+        r.a +
+        '"><div class="room-top"><span class="room-name">' +
+        r.file +
+        '</span>' +
+        (r.fail ? '<a class="fixlink" href="#ai">See the fix ↓</a>' : '') +
+        st +
+        '</div>' +
+        '<svg class="sys" viewBox="0 0 ' +
+        W +
+        ' ' +
+        H +
+        '" preserveAspectRatio="xMidYMid meet" aria-hidden="true">' +
+        svg +
+        '</svg>' +
+        '<div class="mtape" aria-hidden="true"><div class="mrows">' +
+        tape +
+        '</div></div>' +
+        (r.fail
+          ? '<span class="ctab">expected amount 6540, got 6450</span>'
+          : '') +
+        '</div>'
+      );
+    }).join('');
+    $$('.room', bento).forEach(function (el, i) {
+      var r = ROOMS[i];
+      r.el = el;
+      r.svg = el.querySelector('svg.sys');
+      r.dots = $$('.hopdot', el);
+      r.rowsEl = el.querySelector('.mrows');
+      r.st = el.querySelector('.st');
+      r.state = r.fail ? 'fail' : 'done';
+      rooms.push(r);
+    });
+    var chkRoom = $('.room[data-a="chk"]', bento);
+    D.registerPen(chkRoom);
+  }
+
+  /* ================= AI: perched payments ================= */
+  var perch = $('#ai-perch');
+  if (perch) {
+    perch.innerHTML = D.character({
+      id: 'payments',
+      kind: 'svc',
+      x: 0,
+      y: 0,
+      color: '#9ED9C0',
+      mood: 'proud',
+      look: [-2, 1.5],
+    });
+  }
+  var aiArt = $('#ai-art');
+  D.registerPen(aiArt);
+
+  /* ================= source card drawing ================= */
+  var src = $('#src-svg');
+  if (src) {
+    var bars = '';
+    [
+      [134, 16, 70],
+      [134, 28, 52],
+      [146, 40, 58],
+      [146, 52, 40],
+      [134, 64, 64],
+    ].forEach(function (b, i) {
+      bars +=
+        '<rect x="' +
+        b[0] +
+        '" y="' +
+        b[1] +
+        '" width="' +
+        b[2] +
+        '" height="6" rx="3" fill="' +
+        (i === 2 ? '#2AA4E8' : '#CDBFA8') +
+        '"/>';
+    });
+    src.innerHTML =
+      D.character({
+        id: 'svc',
+        kind: 'svc',
+        x: 8,
+        y: 12,
+        s: 0.75,
+        color: '#9ED9C0',
+      }) +
+      '<g><circle cx="76" cy="17" r="16" fill="#EEF7FD" fill-opacity=".55" stroke="' +
+      INK +
+      '" stroke-width="2"/><path d="M88 29 L104 45" stroke="' +
+      INK +
+      '" stroke-width="5" stroke-linecap="round"/></g>' +
+      bars;
+  }
+
+  /* ================= close: cast on the last strip ================= */
+  var cast = $('#end-cast');
+  if (cast) {
+    cast.innerHTML =
+      D.character({
+        id: 'payments',
+        kind: 'svc',
+        x: 24,
+        y: 38,
+        s: 0.8,
+        color: '#9ED9C0',
+        mood: 'proud',
+      }) +
+      D.character({
+        id: 'api',
+        kind: 'out',
+        x: 419,
+        y: 38,
+        s: 0.8,
+        mock: true,
+      }) +
+      '<g transform="translate(262 46)"><rect x="-61" y="-20" width="122" height="44" rx="12" fill="' +
+      INK +
+      '"/><rect x="-64" y="-23" width="122" height="44" rx="12" fill="' +
+      CARD +
+      '" stroke="' +
+      INK +
+      '" stroke-width="2"/>' +
+      '<g transform="translate(58 -1) rotate(270)"><polygon points="-7,-2 7,-2 0,10" fill="' +
+      CARD +
+      '"/><polyline points="-7,-.5 0,10 7,-.5" fill="none" stroke="' +
+      INK +
+      '" stroke-width="2" stroke-linejoin="round"/></g>' +
+      '<text x="-52" y="-4" font-size="12" font-weight="500" fill="' +
+      INK +
+      '">200</text><text x="-52" y="13" font-size="12" fill="#4A5568">id: ch_7Q3</text></g>';
+  }
+
+  D.relayoutAll();
+  if (!G) {
+    return;
+  }
+  D.startIdle();
+
+  /* ---------- helpers ---------- */
+  function onView(el, fn) {
+    if (!el) {
+      return;
+    }
+    if (!ST) {
+      fn();
+      return;
+    }
+    ST.create({ trigger: el, start: 'top 70%', once: true, onEnter: fn });
+  }
+  function sweep(tl, el, at, dur) {
+    tl.fromTo(
+      el,
+      { backgroundSize: '0% 100%' },
+      {
+        backgroundSize: '100% 100%',
+        duration: dur || 0.4,
+        ease: 'power2.out',
+        immediateRender: false,
+      },
+      at,
+    );
+  }
+
+  /* ---------- bug ---------- */
+  onView(bugStage, function () {
+    var badges = $$('.badge', bugStage),
+      tear = $('.bug-tear', bugStage),
+      hl = $('#b6450'),
+      whos = $$('.who-svg .ch', bugStage),
+      ticket = $('#ticket'),
+      note = $('#bug-note');
+    var phone = window.matchMedia('(max-width: 860px)').matches;
+    bugStage._pre = true;
+    D.penHide(bugStage);
+    var tl = G.timeline();
+    tl.add(function () {
+      whos.forEach(function (c) {
+        D.setMood(c, 'proud', true);
+        G.set(c.querySelector('.look'), { x: 0, y: 0 });
+      });
+    }, 0);
+    tl.set(hl, { color: INK, backgroundSize: '0% 100%' }, 0).set(
+      ticket,
+      { opacity: 0 },
+      0,
+    );
+    tl.fromTo(
+      badges,
+      { scale: 0 },
+      { scale: 1, duration: 0.4, ease: 'back.out(1.6)', stagger: 0.12 },
+      0,
+    );
+    tl.fromTo(
+      tear,
+      { y: -24, opacity: 0, rotation: phone ? 0 : -7 },
+      {
+        y: 0,
+        opacity: 1,
+        rotation: phone ? 0 : -2,
+        duration: 0.5,
+        ease: 'back.out(1.4)',
+      },
+      0.35,
+    );
+    sweep(tl, hl, 1.0);
+    tl.to(hl, { color: PEN_RED, duration: 0.2 }, 1.2);
+    tl.add(function () {
+      D.layoutPen(bugStage);
+      D.penHide(bugStage);
+      D.penDraw(bugStage, 'b6450', 0.6);
+    }, 1.2);
+    tl.add(function () {
+      D.penDraw(bugStage, 'bug-note:a', 0.4);
+      D.noteIn(note);
+    }, 1.8);
+    tl.fromTo(
+      ticket,
+      { x: 40, opacity: 0, rotation: phone ? 1 : 6 },
+      {
+        x: 0,
+        opacity: 1,
+        rotation: phone ? 1 : 2,
+        duration: 0.45,
+        ease: 'power2.out',
+      },
+      2.2,
+    );
+    tl.add(function () {
+      whos.forEach(function (c) {
+        D.setMood(c, 'shocked', true);
+      });
+    }, 2.7);
+    tl.add(function () {
+      whos.forEach(function (c, i) {
+        D.setMood(c, 'worried', true);
+        G.to(c.querySelector('.look'), {
+          x: i ? -2.5 : 2.5,
+          y: 0,
+          duration: 0.3,
+        });
+      });
+      bugStage._pre = false;
+    }, 3.4);
+  });
+
+  /* ---------- how it works ---------- */
+  onView(howStage, function () {
+    var rows = $$('#printout .row'),
+      check = $('#check'),
+      lines = $$('#check-code .ln[data-step]'),
+      hl = $('#how-hl'),
+      badge = $('#count-badge'),
+      res = $('#result'),
+      cnt = $('#how-count'),
+      pdot = $('#how-pdot');
+    var byStep = {};
+    lines.forEach(function (l) {
+      byStep[l.dataset.step] = l;
+    });
+    howStage._pre = true;
+    D.penHide(howStage);
+    var tl = G.timeline();
+    tl.set(hl, { color: INK, backgroundSize: '0% 100%' }, 0)
+      .set(badge, { scale: 0 }, 0)
+      .set(res, { opacity: 0, scale: 0.7 }, 0)
+      .add(function () {
+        cnt.textContent = '0';
+      }, 0);
+    tl.fromTo(
+      rows,
+      { clipPath: 'inset(0% 100% 0% 0%)' },
+      {
+        clipPath: 'inset(0% 0% 0% 0%)',
+        duration: 0.25,
+        ease: 'steps(20)',
+        stagger: { each: 0.07, onStart: function () {} },
+      },
+      0,
+    );
+    rows.forEach(function (r, i) {
+      tl.add(
+        function () {
+          cnt.textContent = String(i + 1);
+          G.fromTo(
+            pdot,
+            { scale: 1 },
+            { scale: 1.6, duration: 0.1, yoyo: true, repeat: 1 },
+          );
+        },
+        0.07 * i + 0.2,
+      );
+    });
+    tl.fromTo(
+      check,
+      { x: 40, opacity: 0 },
+      { x: 0, opacity: 1, duration: 0.5, ease: 'power2.out' },
+      0.8,
+    );
+    var at = 1.5;
+    function mark(step, after) {
+      var l = byStep[step];
+      tl.add(function () {
+        l.classList.add('mk');
+      }, at);
+      sweep(tl, l, at, 0.35);
+      if (after) {
+        tl.add(after, at + 0.4);
+      }
+      at += 0.6;
+    }
+    mark('origin', function () {
+      rows.forEach(function (r) {
+        if (r.dataset.o !== 'payments') {
+          r.classList.add('dim');
+        }
+      });
+    });
+    mark('to', function () {
+      rows.forEach(function (r) {
+        if (r.dataset.to !== 'api.processor.example') {
+          r.classList.add('dim');
+        }
+      });
+    });
+    mark('count');
+    tl.to(badge, { scale: 1, duration: 0.35, ease: 'back.out(1.6)' }, at - 0.2);
+    mark('value');
+    tl.add(function () {
+      D.layoutPen(howStage);
+      D.penHide(howStage);
+      D.penDraw(howStage, 'how-value:a', 0.5);
+    }, at - 0.1);
+    tl.add(function () {
+      D.penDraw(howStage, 'how-hl', 0.6);
+    }, at + 0.4);
+    sweep(tl, hl, at + 0.4, 0.4);
+    tl.to(hl, { color: PEN_RED, duration: 0.2 }, at + 0.6);
+    tl.to(
+      res,
+      { opacity: 1, scale: 1, duration: 0.35, ease: 'back.out(1.6)' },
+      at + 0.9,
+    );
+    tl.add(function () {
+      howStage._pre = false;
+    }, at + 1.1);
+  });
+
+  /* ---------- scale: the rooms run ---------- */
+  if (rooms.length) {
+    var counter = $('#counter'),
+      active = false;
+    var updCounter = function () {
+      var p = 0,
+        f = 0,
+        run = 0;
+      rooms.forEach(function (r) {
+        if (r.state === 'done') {
+          p++;
+        } else if (r.state === 'fail') {
+          f++;
+        } else {
+          run++;
+        }
+      });
+      counter.innerHTML =
+        '12 definitions' +
+        (p ? ' &middot; ' + p + ' passed' : '') +
+        (f ? ' &middot; <span class="f">' + f + ' failed</span>' : '') +
+        (run ? ' &middot; ' + run + ' running' : '');
+    };
+    var setSt = function (r, s) {
+      if (s === 'run') {
+        r.st.className = 'st run';
+        r.st.innerHTML = 'running <i></i><i></i><i></i>';
+      } else if (s === 'ok') {
+        r.st.className = 'st ok';
+        r.st.textContent = '✓ passed';
+        G.fromTo(
+          r.st,
+          { scale: 0.8 },
+          { scale: 1, duration: 0.35, ease: 'back.out(1.6)' },
+        );
+      } else {
+        r.st.className = 'st no';
+        r.st.textContent = '✕ failed';
+        G.fromTo(
+          r.st,
+          { scale: 0.8 },
+          { scale: 1, duration: 0.35, ease: 'back.out(1.6)' },
+        );
+      }
+    };
+    var chOfR = function (r, id) {
+      return r.svg.querySelector('.ch[data-id="' + id + '"]');
+    };
+    var pushRow = function (r, m) {
+      var div = document.createElement('div');
+      div.innerHTML = mrowHTML(m, r.fail ? 'chk6450' : null);
+      var row = div.firstChild;
+      r.rowsEl.appendChild(row);
+      var rh = row.offsetHeight || 20,
+        n = r.rowsEl.children.length;
+      G.fromTo(
+        row,
+        { clipPath: 'inset(0% 100% 0% 0%)' },
+        { clipPath: 'inset(0% 0% 0% 0%)', duration: 0.25, ease: 'steps(16)' },
+      );
+      if (n > 3) {
+        G.fromTo(
+          r.rowsEl,
+          { y: 0 },
+          {
+            y: -rh,
+            duration: 0.25,
+            ease: 'power2.out',
+            onComplete: function () {
+              if (r.rowsEl.firstChild) {
+                r.rowsEl.removeChild(r.rowsEl.firstChild);
+              }
+              G.set(r.rowsEl, { y: 0 });
+            },
+          },
+        );
+      }
+    };
+    var hop = function (r, lane) {
+      if (r.state === 'fail') {
+        return;
+      }
+      if (!active) {
+        r.waiting = r.waiting || [];
+        if (r.waiting.indexOf(lane) < 0) {
+          r.waiting.push(lane);
+        }
+        return;
+      }
+      var m = r.msgs[r.i % r.msgs.length];
+      r.i++;
+      var A = r.byId[m.f],
+        B = r.byId[m.t],
+        dot = r.dots[lane],
+        running = r.state === 'run';
+      var dur = running ? r.hop * 0.5 : 0.7;
+      var sa = chOfR(r, m.f);
+      if (sa) {
+        G.fromTo(sa.querySelector('.act'), { y: -2 }, { y: 0, duration: 0.2 });
+        var pd = sa.querySelector('.pin .dot');
+        if (pd) {
+          G.fromTo(
+            pd,
+            { scale: 1 },
+            {
+              scale: 2,
+              duration: 0.12,
+              yoyo: true,
+              repeat: 1,
+              transformOrigin: '50% 50%',
+            },
+          );
+        }
+      }
+      G.fromTo(
+        dot,
+        { attr: { cx: A.cx, cy: A.cy }, opacity: 1 },
+        {
+          attr: { cx: B.cx, cy: B.cy },
+          duration: dur,
+          ease: 'power1.inOut',
+          onComplete: function () {
+            G.set(dot, { opacity: 0 });
+            pushRow(r, m);
+            if (m.t.indexOf('.example') > 0 && running) {
+              var g = chOfR(r, m.t);
+              if (g) {
+                G.fromTo(
+                  g.querySelector('.globe'),
+                  { rotation: 0 },
+                  { rotation: 360, duration: 0.6, transformOrigin: '50% 50%' },
+                );
+              }
+            }
+            if (r.fail && r.i >= r.msgs.length) {
+              failRoom(r);
+              return;
+            }
+            G.delayedCall(
+              r.state === 'run' ? r.hop * 0.5 : 2.5 + Math.random() * 1.5,
+              function () {
+                hop(r, lane);
+              },
+            );
+          },
+        },
+      );
+    };
+    var passRoom = function (r) {
+      r.state = 'done';
+      setSt(r, 'ok');
+      updCounter();
+      r.nodes
+        .map(function (nd) {
+          return r.byId[nd.id];
+        })
+        .sort(function (a, b) {
+          return a.cx - b.cx;
+        })
+        .forEach(function (n, i) {
+          G.delayedCall(i * 0.06, function () {
+            D.setMood(
+              chOfR(r, n.id),
+              n.kind === 'out' ? 'idle' : 'happy',
+              true,
+            );
+          });
+        });
+      G.fromTo(
+        r.el,
+        { borderColor: '#23865A' },
+        {
+          borderColor: INK,
+          duration: 0.4,
+          delay: 0.4,
+          clearProps: 'borderColor',
+        },
+      );
+    };
+    var failRoom = function (r) {
+      r.state = 'fail';
+      r.el.classList.add('failed');
+      setSt(r, 'no');
+      updCounter();
+      ['orders', 'payments'].forEach(function (id) {
+        var c = chOfR(r, id);
+        D.setMood(c, 'shocked', true);
+        G.delayedCall(0.7, function () {
+          D.setMood(c, 'worried', true);
+        });
+      });
+      var g = chOfR(r, 'api.processor.example');
+      if (g) {
+        G.fromTo(
+          g.querySelector('.globe'),
+          { rotation: 0 },
+          { rotation: 360, duration: 0.6, transformOrigin: '50% 50%' },
+        );
+      }
+      G.fromTo(
+        $('.ctab', r.el),
+        { scale: 0 },
+        {
+          scale: 1,
+          duration: 0.35,
+          ease: 'back.out(1.8)',
+          transformOrigin: '20% 50%',
+        },
+      );
+      G.delayedCall(0.3, function () {
+        r.el._pre = false;
+        D.layoutPen(r.el);
+        D.penHide(r.el);
+        D.penDraw(r.el, 'chk6450', 0.5);
+      });
+      (function sweatLoop() {
+        G.delayedCall(4, function () {
+          if (active) {
+            ['orders', 'payments'].forEach(function (id) {
+              D.drip(chOfR(r, id));
+            });
+          }
+          sweatLoop();
+        });
+      })();
+    };
+    onView(bento, function () {
+      rooms.forEach(function (r) {
+        r.state = 'run';
+        r.i = 0;
+        r.waiting = null;
+        r.el.classList.remove('failed');
+        setSt(r, 'run');
+        r.rowsEl.innerHTML = '';
+        G.set(r.rowsEl, { y: 0 });
+        $$('.ch', r.svg).forEach(function (c) {
+          D.setMood(c, 'idle', false);
+        });
+        if (r.fail) {
+          r.el._pre = true;
+          D.penHide(r.el);
+        }
+        for (var l = 0; l < (r.lanes || 1); l++) {
+          (function (l) {
+            G.delayedCall(0.2 + l * 0.22 + Math.random() * 0.3, function () {
+              hop(r, l);
+            });
+          })(l);
+        }
+        if (!r.fail) {
+          G.delayedCall(r.settle, function () {
+            passRoom(r);
+          });
+        }
+      });
+      updCounter();
+    });
+    if (ST) {
+      ST.create({
+        trigger: bento,
+        start: 'top bottom',
+        end: 'bottom top',
+        onToggle: function (self) {
+          active = self.isActive;
+          if (active) {
+            rooms.forEach(function (r) {
+              var w = r.waiting;
+              r.waiting = null;
+              if (w) {
+                w.forEach(function (l) {
+                  hop(r, l);
+                });
+              }
+            });
+          }
+        },
+      });
+    } else {
+      active = true;
+    }
+  }
+
+  /* ---------- AI ---------- */
+  onView(aiArt, function () {
+    var li = $$('#ai-steps li'),
+      hl = $('#ai-hl'),
+      a = $('#roll-a .strip'),
+      b = $('#roll-b .strip'),
+      fin = $('#ai-final'),
+      reader = $('#ai-reader'),
+      note = $('#ai-note');
+    var rows = $$('#ai-strip .row'),
+      pay = $('#ai-perch .ch'),
+      look = pay.querySelector('.look'),
+      diff = $$('.diff div', li[3]);
+    var tl = G.timeline();
+    tl.add(function () {
+      aiArt._pre = true;
+      hl.setAttribute('data-hidden', '0');
+      D.layoutPen(aiArt);
+      D.penHide(aiArt);
+      hl.classList.remove('hl-right');
+      D.setMood(pay, 'idle', false);
+      G.set(look, { x: 0, y: 0 });
+    }, 0);
+    tl.set(li, { opacity: 0, y: 8 }, 0)
+      .set(a, { y: 0, yPercent: 0 }, 0)
+      .set(b, { y: 0, yPercent: -50 }, 0)
+      .set(hl, { backgroundSize: '0% 100%' }, 0)
+      .set(diff, { opacity: 0, x: -10 }, 0)
+      .set(reader, { opacity: 0 }, 0);
+    tl.to(li[0], { opacity: 1, y: 0, duration: 0.35, ease: 'power2.out' }, 0.2);
+    tl.add(function () {
+      G.to(look, { x: -2.5, y: 2, duration: 0.3 });
+    }, 0.3);
+    tl.set(
+      reader,
+      { opacity: 0.7, y: rows[0].offsetTop + rows[0].offsetHeight / 2 - 11 },
+      0.45,
+    );
+    tl.to(
+      reader,
+      {
+        y: rows[1].offsetTop + rows[1].offsetHeight / 2 - 11,
+        duration: 0.25,
+        ease: 'power1.inOut',
+      },
+      0.75,
+    );
+    tl.to(li[1], { opacity: 1, y: 0, duration: 0.35, ease: 'power2.out' }, 1.1);
+    tl.to(li[2], { opacity: 1, y: 0, duration: 0.35, ease: 'power2.out' }, 1.6);
+    tl.add(function () {
+      hl.classList.add('hl-wrong');
+    }, 1.7);
+    sweep(tl, hl, 1.7);
+    tl.add(function () {
+      D.penDraw(aiArt, 'ai-hl', 0.6);
+      D.setMood(pay, 'shocked', true);
+    }, 1.9);
+    tl.add(function () {
+      D.setMood(pay, 'worried', true);
+    }, 2.6);
+    tl.to(li[3], { opacity: 1, y: 0, duration: 0.35, ease: 'power2.out' }, 2.9);
+    tl.to(diff[0], { opacity: 1, x: 0, duration: 0.3 }, 3.1).to(
+      diff[1],
+      { opacity: 1, x: 0, duration: 0.3 },
+      3.35,
+    );
+    tl.add(function () {
+      D.penDraw(aiArt, 'ai-hl:s', 0.3);
+    }, 3.6);
+    tl.add(function () {
+      hl.classList.remove('hl-wrong');
+      hl.classList.add('hl-right');
+    }, 4.0);
+    tl.to(a, { yPercent: -50, duration: 0.5, ease: 'back.out(1.6)' }, 4.0).to(
+      b,
+      { yPercent: 0, duration: 0.5, ease: 'back.out(1.6)' },
+      4.08,
+    );
+    tl.add(function () {
+      D.penFade(aiArt, 'ai-hl', 0.2);
+      D.penFade(aiArt, 'ai-hl:s', 0.2);
+      G.to(reader, { opacity: 0, duration: 0.3 });
+    }, 4.25);
+    tl.add(function () {
+      D.penDraw(aiArt, 'ai-tick', 0.4);
+      D.noteIn(note);
+    }, 4.5);
+    tl.to(li[4], { opacity: 1, y: 0, duration: 0.35, ease: 'power2.out' }, 4.9);
+    tl.fromTo(
+      fin,
+      { scale: 0 },
+      {
+        scale: 1,
+        duration: 0.35,
+        ease: 'back.out(1.6)',
+        immediateRender: false,
+      },
+      5.0,
+    );
+    tl.add(function () {
+      D.setMood(pay, 'happy', true);
+      G.to(look, { x: 0, y: 0, duration: 0.3 });
+    }, 5.1);
+    tl.add(function () {
+      D.setMood(pay, 'proud', true);
+      hl.setAttribute('data-hidden', '1');
+      aiArt._pre = false;
+    }, 5.8);
+  });
+
+  /* ---------- PR thread ---------- */
+  onView($('#thread'), function () {
+    var tl = G.timeline();
+    tl.fromTo(
+      '#pr-1',
+      { y: 16, opacity: 0 },
+      { y: 0, opacity: 1, duration: 0.45, ease: 'power2.out' },
+      0,
+    );
+    sweep(tl, $('#pr-hl'), 0.5);
+    tl.fromTo('#pr-2', { opacity: 0 }, { opacity: 1, duration: 0.35 }, 1.4);
+    tl.fromTo(
+      '#pr-3',
+      { y: 16, opacity: 0 },
+      { y: 0, opacity: 1, duration: 0.45, ease: 'power2.out' },
+      1.8,
+    );
+    sweep(tl, $('#pr-hl2'), 2.3);
+  });
+
+  /* ---------- source card pin ---------- */
+  var sdot = $('#src-svg .pin .dot');
+  if (sdot) {
+    (function p() {
+      G.fromTo(
+        sdot,
+        { scale: 1 },
+        {
+          scale: 1.7,
+          duration: 0.18,
+          yoyo: true,
+          repeat: 1,
+          transformOrigin: '50% 50%',
+        },
+      );
+      G.delayedCall(3, p);
+    })();
+  }
+
+  /* ---------- close ---------- */
+  onView($('#end'), function () {
+    var rows = $$('#end-tape .row'),
+      sc = $('#scissors'),
+      stub = $('#stub'),
+      pay = $('#end-cast .ch[data-id="payments"]'),
+      perf = sc.parentNode;
+    var tl = G.timeline();
+    tl.set(stub, { y: 0, rotation: 0 }, 0);
+    tl.fromTo(
+      rows,
+      { clipPath: 'inset(0% 100% 0% 0%)' },
+      {
+        clipPath: 'inset(0% 0% 0% 0%)',
+        duration: 0.3,
+        ease: 'steps(24)',
+        stagger: 0.22,
+      },
+      0,
+    );
+    tl.fromTo(
+      sc,
+      { x: 0 },
+      {
+        x: function () {
+          return perf.offsetWidth - 20;
+        },
+        duration: 0.6,
+        ease: 'power1.inOut',
+      },
+      1.1,
+    );
+    tl.to(stub, { y: 4, rotation: 2, duration: 0.35, ease: 'power2.out' }, 1.7);
+    tl.to(sc, { x: 0, duration: 0.01 }, 2.3);
+    tl.add(function () {
+      D.setMood(pay, 'happy', true);
+    }, 1.8);
+    tl.add(function () {
+      D.setMood(pay, 'proud', true);
+    }, 2.5);
   });
 })();
