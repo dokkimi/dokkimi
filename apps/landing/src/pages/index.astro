@@ -9,6 +9,11 @@ import '../styles/home.css';
   title="Dokkimi | Test what your services say to each other"
   description="Dokkimi runs your services together and records everything they send each other, so you and your AI can check it before you merge. Free on your laptop and in CI."
 >
+  <script is:inline slot="head">
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      document.documentElement.classList.add('motion');
+    }
+  </script>
   <div class="home">
     <Nav />
 
@@ -21,29 +26,28 @@ import '../styles/home.css';
             <h1>Test what your services say to each other.</h1>
             <p class="lead">Dokkimi runs your services together and records everything they send each other, so you and your AI can check it before you merge.</p>
             <div class="install" id="install" data-copy-root>
-              <div class="seg" role="tablist" aria-label="Package manager">
-                <button role="tab" aria-selected="true" data-pm="npm">npm</button><button role="tab" aria-selected="false" data-pm="brew">brew</button>
+              <div class="seg" role="group" aria-label="Package manager">
+                <button type="button" aria-pressed="true" data-pm="npm">npm</button><button type="button" aria-pressed="false" data-pm="brew">brew</button>
               </div>
-              <div class="cmd"><span class="prompt" aria-hidden="true">$</span><div class="cmd-scroll"><code data-copy-src data-pm-cmd="npm">npm install -g dokkimi</code><code data-copy-src data-pm-cmd="brew" hidden>brew install dokkimi/tap/dokkimi</code></div><button class="copy" data-copy>Copy</button></div>
-              <p class="needs">Needs Docker and Node 22+.</p>
+              <div class="cmd"><span class="prompt" aria-hidden="true">$</span><div class="cmd-scroll"><code data-copy-src data-pm-cmd="npm">npm install -g dokkimi</code><code data-copy-src data-pm-cmd="brew" hidden>brew install dokkimi/tap/dokkimi</code></div><button type="button" class="copy" data-copy>Copy</button></div>
+              <p class="needs"><span data-pm-cmd="npm">Needs Docker and Node 22+.</span><span data-pm-cmd="brew" hidden>Needs Docker.</span></p>
             </div>
             <div class="hero-links"><a href="/docs" data-cta="read_docs" data-plan="hero">Read the docs &rarr;</a><a href="/tutorials">Try a tutorial &rarr;</a></div>
             <p class="trust">Free on your laptop and in CI, with the source on GitHub.</p>
           </div>
           <div class="hero-art">
             <div class="hero-room">
-              <div class="room-bar"><span class="file">checkout.yaml</span><span class="net">&middot; own network</span><span class="room-pill">&#x2713; 6 messages recorded</span></div>
-              <svg id="hero-svg" viewBox="0 0 720 500" role="img" aria-label="Six services in one isolated network passing messages while Dokkimi prints each one onto a transcript"></svg>
+              <div class="room-bar"><span class="file">checkout.yaml</span><span class="net">&middot; own network</span><span class="room-pill">&#x2713; 5 <span class="pill-long">messages </span>recorded</span></div>
+              <svg id="hero-svg" viewBox="0 0 720 500" role="img" aria-label="Three services, a database, a queue and a mocked payment API in one isolated network, passing messages while Dokkimi prints each one onto a transcript"></svg>
             </div>
             <div class="feed pen-stage" id="hero-feed" aria-label="Transcript of the messages above">
               <div class="feed-main">
-                <div class="printer" aria-hidden="true"><span class="pl"><i class="pdot" id="hero-pdot"></i>recording</span><span>rows <span class="count" id="hero-count">6</span></span></div>
+                <div class="printer" aria-hidden="true"><span class="pl"><i class="pdot" id="hero-pdot"></i>recording</span><span>rows <span class="count" id="hero-count">5</span></span></div>
                 <div class="tape hero-tape" id="hero-tape">
                   <div class="row"><span class="t">12:04:07.112</span><span class="r"><i class="k"></i>web <b>&rarr;</b> orders</span><span class="w">POST /orders</span><span class="d">total: 6540</span></div>
                   <div class="row"><span class="t">12:04:07.140</span><span class="r"><i class="k sql"></i>orders <b>&rarr;</b> orders-db</span><span class="w">INSERT INTO orders</span><span class="d">total = 6540</span></div>
                   <div class="row"><span class="t">12:04:07.163</span><span class="r"><i class="k"></i>orders <b>&rarr;</b> payments</span><span class="w">POST /charge</span><span class="d">amount: 6540</span></div>
                   <div class="row"><span class="t">12:04:07.201</span><span class="r"><i class="k"></i>payments <b>&rarr;</b> api.processor.example</span><span class="w">POST /v1/charges</span><span class="d">amount: <span class="hl hl-wrong" id="h6450" data-circle="red">6450</span></span></div>
-                  <div class="row"><span class="t">12:04:07.229</span><span class="r"><i class="k"></i>api.processor.example <b>&rarr;</b> payments</span><span class="w">200</span><span class="d">id: ch_7Q2</span></div>
                   <div class="row"><span class="t">12:04:07.236</span><span class="r"><i class="k msg"></i>payments <b>&rarr;</b> events</span><span class="w">payment.completed</span><span class="d">order: 1042</span></div>
                 </div>
                 <div class="fold" aria-hidden="true"><i></i><i></i><i></i></div>
@@ -82,7 +86,7 @@ import '../styles/home.css';
     </section>
 
     <!-- 3 how it works -->
-    <section class="band plain how">
+    <section class="band plain how" id="how">
       <div class="wrap">
         <div class="split">
           <h2>Dokkimi records every message.</h2>
@@ -90,7 +94,7 @@ import '../styles/home.css';
         </div>
         <div class="how-stage pen-stage" id="how-stage">
           <div class="printout-col">
-            <div class="printer" aria-hidden="true"><span class="pl"><i class="pdot" id="how-pdot"></i>recording<span class="pl-file">&nbsp;&middot; checkout.yaml</span></span><span>rows <span class="count" id="how-count">9</span></span></div>
+            <div class="printer" aria-hidden="true"><span class="pl"><i class="pdot" id="how-pdot"></i>recording<span class="pl-file">&nbsp;&middot; checkout.yaml</span></span><span>rows <span class="count" id="how-count">8</span></span></div>
             <div class="tape printout" id="printout">
               <div class="row" data-o="web"><span class="t">12:04:07.112</span><span class="r"><i class="k"></i>web <b>&rarr;</b> orders</span><span class="w">POST /orders</span><span class="d">total: 6540</span></div>
               <div class="row row-optional" data-o="orders"><span class="t">12:04:07.131</span><span class="r"><i class="k sql"></i>orders <b>&rarr;</b> orders-db</span><span class="w">SELECT * FROM carts</span><span class="d">rows: 1</span></div>
@@ -98,7 +102,6 @@ import '../styles/home.css';
               <div class="row" data-o="orders"><span class="t">12:04:07.163</span><span class="r"><i class="k"></i>orders <b>&rarr;</b> payments</span><span class="w">POST /charge</span><span class="d">amount: 6540</span></div>
               <div class="row row-optional" data-o="payments" data-to="auth"><span class="t">12:04:07.170</span><span class="r"><i class="k"></i>payments <b>&rarr;</b> auth</span><span class="w">GET /verify</span><span class="d">200</span></div>
               <div class="row pg" data-o="payments" data-to="api.processor.example"><span class="t">12:04:07.201</span><span class="r"><span class="count-badge" id="count-badge" title="count: 1">1</span>payments <b>&rarr;</b> api.processor.example</span><span class="w">POST /v1/charges</span><span class="d">amount: <span class="hl hl-wrong" id="how-hl" data-circle="red">6450</span></span></div>
-              <div class="row row-optional" data-o="api.processor.example"><span class="t">12:04:07.229</span><span class="r"><i class="k"></i>api.processor.example <b>&rarr;</b> payments</span><span class="w">200</span><span class="d">id: ch_7Q2</span></div>
               <div class="row" data-o="payments" data-to="events"><span class="t">12:04:07.236</span><span class="r"><i class="k msg"></i>payments <b>&rarr;</b> events</span><span class="w">payment.completed</span><span class="d">order: 1042</span></div>
               <div class="row row-optional" data-o="events"><span class="t">12:04:07.240</span><span class="r"><i class="k msg"></i>events <b>&rarr;</b> notifications</span><span class="w">payment.completed</span><span class="d">order: 1042</span></div>
             </div>
@@ -107,7 +110,7 @@ import '../styles/home.css';
           <div class="check-col" id="check">
             <div class="check">
               <div class="code" data-copy-root>
-                <div class="code-head"><span>.dokkimi/checkout.yaml</span><button class="copy" data-copy>Copy</button></div>
+                <div class="code-head"><span>checkout.yaml &middot; assertion</span><button type="button" class="copy" data-copy>Copy</button></div>
                 <pre><code id="check-code"><span class="ln">- match:</span><span class="ln">    path: $.traffic</span><span class="ln">    where:</span><span class="ln" data-step="origin">      - &#123; path: $$.origin, operator: eq, value: payments &#125;</span><span class="ln" data-step="to">      - &#123; path: $$.to, operator: eq, value: api.processor.example &#125;</span><span class="ln" data-step="count">    count: 1</span><span class="ln">  assertions:</span><span class="ln" data-step="value" id="how-value" data-to="how-hl" data-min="1100">    - &#123; path: $.match.request.body.amount, operator: eq, value: 6540 &#125;</span></code></pre>
               </div>
             </div>
@@ -124,8 +127,8 @@ import '../styles/home.css';
       <div class="wrap wide">
         <div class="scale-head">
           <div>
-            <h2>Run all your tests at the same time.</h2>
-            <p class="body">Each test definition gets its own isolated copy of your system, so they run side by side without sharing any state. A system with many services works the same way as a small one.</p>
+            <h2>Run your tests side by side.</h2>
+            <p class="body">Each test definition gets its own isolated copy of your system, so tests never share state, and you choose how many run at once. A system with many services works the same way as a small one.</p>
           </div>
           <p class="counter" id="counter" aria-live="off">12 definitions &middot; 11 passed &middot; <span class="f">1 failed</span></p>
         </div>
@@ -146,7 +149,7 @@ import '../styles/home.css';
                 <li><span class="gl ok">&#x2713;</span><span>Picked up the failing test <span class="chip">checkout.yaml</span></span></li>
                 <li><span class="gl ok">&#x2713;</span><span>Ran it <span class="chip">run_tests</span></span></li>
                 <li><span class="gl no">&#x2715;</span><span>The processor was charged 6450 and the order total was 6540</span></li>
-                <li><span class="gl ok">&#x2713;</span><span>Fixed the amount mapping in <span class="chip">payments/src/charge.ts</span><div class="diff"><div class="minus">- amount: toCents(order.totl)</div><div class="plus">+ amount: order.totalCents</div></div></span></li>
+                <li><span class="gl ok">&#x2713;</span><span>Fixed the amount mapping in <span class="chip">payments/src/charge.ts</span><div class="diff"><div class="minus">- amount: order.subtotalCents</div><div class="plus">+ amount: order.totalCents</div></div></span></li>
                 <li><span class="gl ok" id="ai-final">&#x2713;</span><span>Ran it again, and it passed</span></li>
               </ol>
             </div>
@@ -173,26 +176,24 @@ import '../styles/home.css';
         <div class="pr-grid">
           <div>
             <h2>Your pull request shows exactly what went wrong.</h2>
-            <p class="body">A GitHub Action runs your Dokkimi suite on every pull request and posts the result there, including the exact message that was wrong.</p>
+            <p class="body">A GitHub Action runs your Dokkimi suite on every pull request and posts the result there, with the value each failing test expected and the value it got.</p>
             <a class="more" href="/docs/ci">Set up the GitHub Action &rarr;</a>
           </div>
           <div class="thread" id="thread">
             <p class="thread-label label">Illustrative</p>
             <div class="thread-items">
               <div class="tcard" id="pr-1">
-                <div class="pr-top"><span class="avatar"><img src="/logo-teal.png" alt=""></span><strong>dokkimi</strong><span class="muted">commented</span></div>
+                <div class="pr-top"><span class="avatar"><img src="/logo-teal.png" alt=""></span><strong>github-actions</strong><span class="muted">bot &middot; commented</span></div>
                 <div class="pr-body">
                   <div class="pr-line"><span class="gl no">&#x2715;</span><strong>checkout.yaml failed</strong><span class="muted">11 of 12 passed</span></div>
-                  <div class="tear"><div class="tape quote torn"><div class="row"><span class="r">payments <b>&rarr;</b> api.processor.example</span><span>POST /v1/charges</span><span>amount: <span class="hl hl-wrong" id="pr-hl">6450</span></span></div></div></div>
-                  <p class="pr-exp">expected $.match.request.body.amount eq 6540</p>
+                  <div class="tear"><div class="tape quote torn"><div class="row"><span class="r">$.match.request.body.amount</span><span>expected: 6540</span><span>actual: <span class="hl hl-wrong" id="pr-hl">6450</span></span></div></div></div>
                 </div>
               </div>
               <div class="tevent" id="pr-2"><span>Coding agent pushed 1 commit</span><span class="chip">Fix amount mapping in payments</span></div>
               <div class="tcard good" id="pr-3">
-                <div class="pr-top"><span class="avatar"><img src="/logo-teal.png" alt=""></span><strong>dokkimi</strong><span class="muted">commented</span></div>
+                <div class="pr-top"><span class="avatar"><img src="/logo-teal.png" alt=""></span><strong>github-actions</strong><span class="muted">bot &middot; commented</span></div>
                 <div class="pr-body">
                   <div class="pr-line"><span class="gl ok">&#x2713;</span><strong>All 12 test definitions passed</strong></div>
-                  <div class="tear"><div class="tape quote torn"><div class="row"><span class="r">payments <b>&rarr;</b> api.processor.example</span><span>POST /v1/charges</span><span>amount: <span class="hl hl-right" id="pr-hl2">6540</span></span></div></div></div>
                 </div>
               </div>
             </div>
@@ -230,7 +231,7 @@ import '../styles/home.css';
               <h3>Dokkimi</h3>
               <p class="price">Free</p>
               <p class="desc">Run as many test definitions as you like, as often as you like, on your laptop and in CI.</p>
-              <div class="btns"><a class="btn btn-primary" href="#install">Install</a><a class="btn btn-secondary" href="https://github.com/dokkimi/dokkimi">View the source</a></div>
+              <div class="btns"><a class="btn btn-primary" href="#install" data-cta="get_started" data-plan="Community">Install</a><a class="btn btn-secondary" href="https://github.com/dokkimi/dokkimi">View the source</a></div>
             </div>
             <div class="card quiet">
               <div class="card-title"><h3>Dokkimi Cloud</h3><span class="pill butter">Coming</span></div>
@@ -238,7 +239,7 @@ import '../styles/home.css';
               <form class="form" id="notify" action="https://app.loops.so/api/newsletter-form/cmtngnrxk01un0jzqt64wm72v" method="POST" novalidate>
                 <label class="sr" for="email">Email address</label>
                 <input id="email" name="email" type="email" required placeholder="you@company.com" autocomplete="email">
-                <button class="btn btn-primary" type="submit">Keep me posted</button>
+                <button class="btn btn-primary" type="submit" data-cta="join_waitlist" data-plan="Dokkimi Cloud">Keep me posted</button>
               </form>
               <p id="notifyMsg" class="fmsg" role="status" aria-live="polite"></p>
               <p class="fine">One email when Cloud opens and the occasional update. Unsubscribe any time.</p>
@@ -256,11 +257,11 @@ import '../styles/home.css';
             <h2>Start with one test.</h2>
             <p class="body">Install Dokkimi, point it at your services and ask your agent to write the first test.</p>
             <div class="install" data-copy-root>
-              <div class="seg" role="tablist" aria-label="Package manager">
-                <button role="tab" aria-selected="true" data-pm="npm">npm</button><button role="tab" aria-selected="false" data-pm="brew">brew</button>
+              <div class="seg" role="group" aria-label="Package manager">
+                <button type="button" aria-pressed="true" data-pm="npm">npm</button><button type="button" aria-pressed="false" data-pm="brew">brew</button>
               </div>
-              <div class="cmd"><span class="prompt" aria-hidden="true">$</span><div class="cmd-scroll"><code data-copy-src data-pm-cmd="npm">npm install -g dokkimi</code><code data-copy-src data-pm-cmd="brew" hidden>brew install dokkimi/tap/dokkimi</code></div><button class="copy" data-copy>Copy</button></div>
-              <p class="needs">Needs Docker and Node 22+.</p>
+              <div class="cmd"><span class="prompt" aria-hidden="true">$</span><div class="cmd-scroll"><code data-copy-src data-pm-cmd="npm">npm install -g dokkimi</code><code data-copy-src data-pm-cmd="brew" hidden>brew install dokkimi/tap/dokkimi</code></div><button type="button" class="copy" data-copy>Copy</button></div>
+              <p class="needs"><span data-pm-cmd="npm">Needs Docker and Node 22+.</span><span data-pm-cmd="brew" hidden>Needs Docker.</span></p>
             </div>
           </div>
           <div class="end" id="end">

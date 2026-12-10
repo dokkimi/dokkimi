@@ -180,13 +180,25 @@
     const onScroll = () => nav.classList.toggle('scrolled', window.scrollY > 8);
     window.addEventListener('scroll', onScroll, { passive: true });
     onScroll();
-    const menuBtn = nav.querySelector('.menu-btn');
-    menuBtn?.addEventListener('click', () => {
-      const open = nav.classList.toggle('open');
-      menuBtn.setAttribute('aria-expanded', String(open));
-    });
+    const menuBtn = nav.querySelector<HTMLElement>('.menu-btn');
+    const setOpen = (open: boolean) => {
+      nav.classList.toggle('open', open);
+      menuBtn?.setAttribute('aria-expanded', String(open));
+    };
+    menuBtn?.addEventListener('click', () => setOpen(!nav.classList.contains('open')));
     nav.querySelectorAll('.menu-panel a').forEach((link) => {
-      link.addEventListener('click', () => nav.classList.remove('open'));
+      link.addEventListener('click', () => setOpen(false));
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && nav.classList.contains('open')) {
+        setOpen(false);
+        menuBtn?.focus();
+      }
+    });
+    document.addEventListener('click', (e) => {
+      if (nav.classList.contains('open') && !nav.contains(e.target as Node)) {
+        setOpen(false);
+      }
     });
   }
 </script>

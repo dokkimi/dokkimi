@@ -48,8 +48,6 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
   // <body> exists. Defer init to DOMContentLoaded (the library appends the modal
   // to document.body — running it during head parsing throws "appendChild of null").
   window.addEventListener('DOMContentLoaded', function () {
-    // Use the library's built-in dark theme so the banner matches the dark site.
-    document.documentElement.classList.add('cc--darkmode');
     CookieConsent.run({
     guiOptions: {
       consentModal: { layout: 'bar', position: 'bottom' }
@@ -99,7 +97,7 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
   Brand theme for the consent banner.
   vanilla-cookieconsent themes itself through its own --cc-* CSS variables; we map
   them to the site's design tokens. Scoped to #cc-main (id specificity) so these
-  win over the library's :root and .cc--darkmode defaults regardless of load order.
+  win over the library's :root defaults regardless of load order.
 -->
 <style is:global>
   #cc-main {
@@ -123,8 +121,14 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
     --cc-btn-secondary-hover-color: var(--color-text);
 
     --cc-toggle-on-bg: var(--color-primary);
+    --cc-toggle-off-bg: var(--color-text-subtle);
+    --cc-toggle-readonly-bg: var(--color-border-strong);
     --cc-cookie-category-block-bg: var(--color-bg-muted);
+    --cc-cookie-category-block-border: var(--color-border);
     --cc-cookie-category-block-hover-bg: var(--color-border);
+    --cc-cookie-category-block-hover-border: var(--color-border);
+    --cc-cookie-category-expanded-block-hover-bg: var(--color-border);
+    --cc-section-category-border: var(--color-border);
     --cc-separator-border-color: var(--color-border);
     --cc-footer-bg: var(--color-bg-soft);
     --cc-footer-border-color: var(--color-border);

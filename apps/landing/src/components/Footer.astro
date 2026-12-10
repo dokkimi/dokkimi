@@ -33,7 +33,7 @@
     </div>
     <div class="foot-bottom">
       <p>
-        &copy; {new Date().getFullYear()} Dokkimi LLC. All rights reserved. Source-available under the
+        &copy; {new Date().getFullYear()} Dokkimi LLC. All rights reserved. Source-available under the{' '}
         <a href="https://github.com/dokkimi/dokkimi/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">Elastic License 2.0</a>.
       </p>
       <div class="foot-legal">
@@ -149,6 +149,16 @@
   @media (max-width: 560px) {
     .foot-cols {
       gap: 40px;
+    }
+  }
+  @media (max-width: 760px) {
+    .foot-cols a,
+    .foot-legal a,
+    .legal-link {
+      display: flex;
+      align-items: center;
+      min-height: 44px;
+      padding: 0;
     }
   }
 </style>

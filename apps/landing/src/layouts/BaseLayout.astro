@@ -7,9 +7,15 @@ import GtmNoscript from '../components/GtmNoscript.astro';
 interface Props {
   title: string;
   description?: string;
+  /** keep the page out of search results (the 404 page) */
+  noindex?: boolean;
 }
 
-const { title, description = 'The only testing framework that does integration, E2E, and visual regression testing. All without a staging environment.' } = Astro.props;
+const {
+  title,
+  description = 'Dokkimi runs your services together and records everything they send each other, so you and your AI can check it before you merge. Free on your laptop and in CI.',
+  noindex = false,
+} = Astro.props;
 ---
 
 <!doctype html>
@@ -25,14 +31,14 @@ const { title, description = 'The only testing framework that does integration, 
     <meta property="og:description" content={description} />
     <meta property="og:type" content="website" />
     <meta property="og:url" content={`https://dokkimi.com${Astro.url.pathname}`} />
-    <meta property="og:image" content="https://dokkimi.com/og-image.png" />
+    <meta property="og:image" content="https://dokkimi.com/og-image-v2.png" />
 
-    <link rel="canonical" href={`https://dokkimi.com${Astro.url.pathname}`} />
+    {noindex ? <meta name="robots" content="noindex" /> : <link rel="canonical" href={`https://dokkimi.com${Astro.url.pathname}`} />}
 
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content={title} />
     <meta name="twitter:description" content={description} />
-    <meta name="twitter:image" content="https://dokkimi.com/og-image.png" />
+    <meta name="twitter:image" content="https://dokkimi.com/og-image-v2.png" />
 
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />

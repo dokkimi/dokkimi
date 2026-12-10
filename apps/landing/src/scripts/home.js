@@ -70,6 +70,10 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
       /* selection isn't available; the label still changes */
     }
   }
+  var copyLive = document.createElement('span');
+  copyLive.className = 'sr';
+  copyLive.setAttribute('aria-live', 'polite');
+  document.body.appendChild(copyLive);
   document.addEventListener('click', function (e) {
     var b = e.target.closest('[data-copy]');
     if (!b) {
@@ -94,6 +98,7 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
     b.setAttribute('data-label', label);
     var done = function (t) {
       b.textContent = t;
+      copyLive.textContent = t;
       setTimeout(function () {
         b.textContent = label;
       }, 1600);
@@ -661,12 +666,27 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
     }
     idleStarted = true;
     opts = opts || {};
-    var vis = function (el) {
-      var r = el.getBoundingClientRect();
-      return r.width > 0 && r.bottom > 0 && r.top < innerHeight;
-    };
+    var seen = new Set();
+    if ('IntersectionObserver' in window) {
+      var eio = new IntersectionObserver(function (es) {
+        es.forEach(function (e) {
+          if (e.isIntersecting) {
+            seen.add(e.target);
+          } else {
+            seen.delete(e.target);
+          }
+        });
+      });
+      $$('.eyes').forEach(function (e) {
+        eio.observe(e);
+      });
+    } else {
+      $$('.eyes').forEach(function (e) {
+        seen.add(e);
+      });
+    }
     (function blink() {
-      var eyes = $$('.eyes').filter(vis);
+      var eyes = Array.from(seen);
       if (eyes.length) {
         var e = eyes[Math.floor(Math.random() * eyes.length)],
           twice = Math.random() < 0.2;
@@ -1042,7 +1062,7 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
   function setPM(pm) {
     $$('.install').forEach(function (box) {
       $$('[data-pm]', box).forEach(function (b) {
-        b.setAttribute('aria-selected', b.dataset.pm === pm ? 'true' : 'false');
+        b.setAttribute('aria-pressed', b.dataset.pm === pm ? 'true' : 'false');
       });
       $$('[data-pm-cmd]', box).forEach(function (c) {
         c.hidden = c.dataset.pmCmd !== pm;
@@ -1078,11 +1098,6 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
         input.focus();
         return;
       }
-      window.dataLayer = window.dataLayer || [];
-      window.dataLayer.push({
-        event: 'newsletter_subscribe',
-        form_location: 'cloud_card',
-      });
       btn.disabled = true;
       btn.textContent = 'Sending…';
       msg.className = 'fmsg';
@@ -1097,6 +1112,11 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
             if (!r.ok) {
               throw new Error(String(r.status));
             }
+            window.dataLayer = window.dataLayer || [];
+            window.dataLayer.push({
+              event: 'newsletter_subscribe',
+              form_location: 'cloud_card',
+            });
             btn.disabled = false;
             btn.textContent = 'Keep me posted';
             msg.className = 'fmsg ok';
@@ -1145,7 +1165,6 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
       b: 'amount: ',
       bw: '6450',
     },
-    { f: 'api', t: 'payments', p: 3, a: '200', b: 'id: ch_7Q2' },
     {
       f: 'payments',
       t: 'events',
@@ -1165,7 +1184,7 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
         orders: [230, 30],
         db: [250, 300],
         payments: [430, 170],
-        events: [450, 390],
+        events: [370, 400],
         api: [580, 330],
       },
       apiTagEnd: 110,
@@ -1173,11 +1192,10 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
       bend: [-24, 26, -22, -18, 22],
       place: [
         [84, 24, 'web'],
-        [150, 338, 'db'],
+        [288, 222, 'orders'],
         [420, 70, 'orders'],
         [624, 212, 'payments'],
-        [518, 350, 'api'],
-        [346, 440, 'events'],
+        [487, 330, 'payments'],
       ],
     },
     narrow: {
@@ -1196,14 +1214,8 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
       apiTagEnd: 172,
       rest: [268, 335],
       bend: [-18, 18, -16, 0, 18],
-      place: [
-        [80, 160, 'web'],
-        null,
-        [268, 163, 'orders'],
-        [268, 335, 'payments'],
-        null,
-        null,
-      ],
+      /* web's bubble travels on phones, so the INSERT bubble crossing that corner never lands on it */
+      place: [null, null, [268, 163, 'orders'], [268, 335, 'payments'], null],
     },
   };
   function ctrl(a, b, bend) {
@@ -1447,27 +1459,33 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
       cnt = $('#hero-count'),
       pdot = $('#hero-pdot'),
       hl = $('#h6450'),
-      note = $('#hero-note');
+      note = $('#hero-note'),
+      pill = $('.room-pill');
     var nodes = hero.nodes,
       geo = hero.geo,
       L = hero.L,
       orders = chOf(heroSvg, 'orders');
-    var tl = G.timeline({ repeat: 2, repeatDelay: 2.2, delay: 0.5 });
-    tl.add(function () {
+    /* the empty room each run starts from; applied now too, so the finished
+       conversation in the markup never shows before the first run */
+    var start = function () {
       heroFeed._pre = true;
       D.penHide(heroFeed);
       G.set(rows, { clipPath: 'inset(0% 100% 0% 0%)' });
       G.set(bubs, { opacity: 0 });
       G.set(hl, { backgroundSize: '0% 100%', color: INK });
+      G.set(pill, { opacity: 0 });
       cnt.textContent = '0';
       D.setMood(orders, 'idle', false);
-    }, 0);
+    };
+    start();
+    var tl = G.timeline({ repeat: -1, repeatDelay: 2.2, delay: 0.3 });
+    tl.add(start, 0);
     var t = 0.35;
     HMSG.forEach(function (m, i) {
       var g = geo[m.p],
         b = bubs[i],
         fw = m.f === HPATHS[m.p][0],
-        p = { t: 0.12, s: 0.6 },
+        p = { t: 0.3, s: 0.6 },
         pl = L.place[i];
       var draw = function () {
         var P = pl
@@ -1513,7 +1531,7 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
       if (!pl) {
         tl.fromTo(
           p,
-          { t: 0.12 },
+          { t: 0.3 },
           {
             t: 0.88,
             duration: 0.65,
@@ -1608,6 +1626,7 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
     }, t + 1.05);
     tl.add(function () {
       D.setMood(orders, 'worried', true);
+      G.to(pill, { opacity: 1, duration: 0.3 });
       heroFeed._pre = false;
     }, t + 1.3);
     tl.to({}, { duration: 0.3 }, t + 1.4);
@@ -1616,21 +1635,50 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
   if (heroSvg) {
     buildHero();
     D.registerPen(heroFeed);
-    if (G) {
+    /* the loop runs forever, but only while the hero is on screen */
+    var heroOn = true;
+    var heroArt = $('.hero-art');
+    var startHero = function () {
       heroTL = playHero();
+      if (!heroOn) {
+        heroTL.pause();
+      }
+    };
+    if (G) {
+      startHero();
+      if ('IntersectionObserver' in window && heroArt) {
+        new IntersectionObserver(function (es) {
+          heroOn = es[es.length - 1].isIntersecting;
+          if (heroTL) {
+            if (heroOn) {
+              heroTL.resume();
+            } else {
+              heroTL.pause();
+            }
+          }
+        }).observe(heroArt);
+      }
     }
+    /* crossing the phone breakpoint redraws the room, then starts the loop again */
     var onMQ = function () {
       if (heroTL) {
         heroTL.kill();
         heroTL = null;
       }
+      if (G) {
+        buildHero();
+        D.layoutPen(heroFeed);
+        startHero();
+        return;
+      }
       $$('#hero-tape .row').forEach(function (r) {
-        r.style.clipPath = '';
+        r.style.clipPath = 'none';
       });
       var hl = $('#h6450');
       hl.style.backgroundSize = '';
       hl.style.color = '';
-      $('#hero-count').textContent = '6';
+      $('#hero-count').textContent = '5';
+      $('.room-pill').style.opacity = '1';
       heroFeed._pre = false;
       buildHero();
       D.layoutPen(heroFeed);
@@ -2036,9 +2084,9 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
       m.t +
       '</b><span class="mw">&nbsp; ' +
       m.w +
-      '</span>&nbsp; ' +
+      '</span><span class="md">&nbsp; ' +
       d +
-      '</div>'
+      '</span></div>'
     );
   }
   var bento = $('#bento'),
@@ -2114,7 +2162,7 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
       });
       for (var l = 0; l < (r.lanes || 1); l++) {
         svg +=
-          '<circle class="hopdot" r="' +
+          '<circle class="hopdot" cx="0" cy="0" r="' +
           (r.box[0] > 300 ? 4 : 3) +
           '" fill="' +
           INK +
@@ -2277,20 +2325,40 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
 
   D.relayoutAll();
   if (!G) {
+    /* without motion, show how-it-works in its finished state: every line of
+       the test marked and only the matching message left bright */
+    $$('#check-code .ln[data-step]').forEach(function (l) {
+      l.classList.add('mk');
+    });
+    $$('#printout .row').forEach(function (r) {
+      if (r.dataset.to !== 'api.processor.example') {
+        r.classList.add('dim');
+      }
+    });
     return;
   }
   D.startIdle();
 
   /* ---------- helpers ---------- */
-  function onView(el, fn) {
+  /* prep sets a scene's starting state as soon as the script runs, so a
+     visitor never sees the finished scene reset itself; fn plays it on enter */
+  function onView(el, prep, fn, trigger) {
     if (!el) {
       return;
+    }
+    if (prep) {
+      prep();
     }
     if (!ST) {
       fn();
       return;
     }
-    ST.create({ trigger: el, start: 'top 70%', once: true, onEnter: fn });
+    ST.create({
+      trigger: trigger || el,
+      start: 'top 70%',
+      once: true,
+      onEnter: fn,
+    });
   }
   function sweep(tl, el, at, dur) {
     tl.fromTo(
@@ -2307,188 +2375,205 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
   }
 
   /* ---------- bug ---------- */
-  onView(bugStage, function () {
-    var badges = $$('.badge', bugStage),
-      tear = $('.bug-tear', bugStage),
-      hl = $('#b6450'),
-      whos = $$('.who-svg .ch', bugStage),
-      ticket = $('#ticket'),
-      note = $('#bug-note');
-    var phone = window.matchMedia('(max-width: 860px)').matches;
-    bugStage._pre = true;
-    D.penHide(bugStage);
-    var tl = G.timeline();
-    tl.add(function () {
-      whos.forEach(function (c) {
-        D.setMood(c, 'proud', true);
+  var bugBadges = $$('.badge', bugStage),
+    bugTear = $('.bug-tear', bugStage),
+    bugHl = $('#b6450'),
+    bugWhos = $$('.who-svg .ch', bugStage),
+    ticket = $('#ticket');
+  onView(
+    bugStage,
+    function () {
+      bugStage._pre = true;
+      D.penHide(bugStage);
+      bugWhos.forEach(function (c) {
+        D.setMood(c, 'proud', false);
         G.set(c.querySelector('.look'), { x: 0, y: 0 });
       });
-    }, 0);
-    tl.set(hl, { color: INK, backgroundSize: '0% 100%' }, 0).set(
-      ticket,
-      { opacity: 0 },
-      0,
-    );
-    tl.fromTo(
-      badges,
-      { scale: 0 },
-      { scale: 1, duration: 0.4, ease: 'back.out(1.6)', stagger: 0.12 },
-      0,
-    );
-    tl.fromTo(
-      tear,
-      { y: -24, opacity: 0, rotation: phone ? 0 : -7 },
-      {
-        y: 0,
-        opacity: 1,
-        rotation: phone ? 0 : -2,
-        duration: 0.5,
-        ease: 'back.out(1.4)',
-      },
-      0.35,
-    );
-    sweep(tl, hl, 1.0);
-    tl.to(hl, { color: PEN_RED, duration: 0.2 }, 1.2);
-    tl.add(function () {
-      D.layoutPen(bugStage);
-      D.penHide(bugStage);
-      D.penDraw(bugStage, 'b6450', 0.6);
-    }, 1.2);
-    tl.add(function () {
-      D.penDraw(bugStage, 'bug-note:a', 0.4);
-      D.noteIn(note);
-    }, 1.8);
-    tl.fromTo(
-      ticket,
-      { x: 40, opacity: 0, rotation: phone ? 1 : 6 },
-      {
-        x: 0,
-        opacity: 1,
-        rotation: phone ? 1 : 2,
-        duration: 0.45,
-        ease: 'power2.out',
-      },
-      2.2,
-    );
-    tl.add(function () {
-      whos.forEach(function (c) {
-        D.setMood(c, 'shocked', true);
-      });
-    }, 2.7);
-    tl.add(function () {
-      whos.forEach(function (c, i) {
-        D.setMood(c, 'worried', true);
-        G.to(c.querySelector('.look'), {
-          x: i ? -2.5 : 2.5,
+      G.set(bugHl, { color: INK, backgroundSize: '0% 100%' });
+      G.set([ticket, bugTear], { opacity: 0 });
+      G.set(bugBadges, { scale: 0 });
+    },
+    function () {
+      var badges = bugBadges,
+        tear = bugTear,
+        hl = bugHl,
+        whos = bugWhos,
+        note = $('#bug-note');
+      var phone = window.matchMedia('(max-width: 860px)').matches;
+      var tl = G.timeline();
+      tl.fromTo(
+        badges,
+        { scale: 0 },
+        { scale: 1, duration: 0.4, ease: 'back.out(1.6)', stagger: 0.12 },
+        0,
+      );
+      tl.fromTo(
+        tear,
+        { y: -24, opacity: 0, rotation: phone ? 0 : -7 },
+        {
           y: 0,
-          duration: 0.3,
+          opacity: 1,
+          rotation: phone ? 0 : -2,
+          duration: 0.5,
+          ease: 'back.out(1.4)',
+          clearProps: 'transform',
+        },
+        0.35,
+      );
+      sweep(tl, hl, 1.0);
+      tl.to(hl, { color: PEN_RED, duration: 0.2 }, 1.2);
+      tl.add(function () {
+        D.layoutPen(bugStage);
+        D.penHide(bugStage);
+        D.penDraw(bugStage, 'b6450', 0.6);
+      }, 1.2);
+      tl.add(function () {
+        D.penDraw(bugStage, 'bug-note:a', 0.4);
+        D.noteIn(note);
+      }, 1.8);
+      tl.fromTo(
+        ticket,
+        { x: 40, opacity: 0, rotation: phone ? 1 : 6 },
+        {
+          x: 0,
+          opacity: 1,
+          rotation: phone ? 1 : 2,
+          duration: 0.45,
+          ease: 'power2.out',
+          clearProps: 'transform',
+        },
+        2.2,
+      );
+      tl.add(function () {
+        whos.forEach(function (c) {
+          D.setMood(c, 'shocked', true);
         });
-      });
-      bugStage._pre = false;
-    }, 3.4);
-  });
+      }, 2.7);
+      tl.add(function () {
+        whos.forEach(function (c, i) {
+          D.setMood(c, 'worried', true);
+          G.to(c.querySelector('.look'), {
+            x: i ? -2.5 : 2.5,
+            y: 0,
+            duration: 0.3,
+          });
+        });
+        bugStage._pre = false;
+      }, 3.4);
+    },
+    window.matchMedia('(max-width: 999px)').matches ? ticket : bugStage,
+  );
 
   /* ---------- how it works ---------- */
-  onView(howStage, function () {
-    var rows = $$('#printout .row'),
-      check = $('#check'),
-      lines = $$('#check-code .ln[data-step]'),
-      hl = $('#how-hl'),
-      badge = $('#count-badge'),
-      res = $('#result'),
-      cnt = $('#how-count'),
-      pdot = $('#how-pdot');
-    var byStep = {};
-    lines.forEach(function (l) {
-      byStep[l.dataset.step] = l;
-    });
-    howStage._pre = true;
-    D.penHide(howStage);
-    var tl = G.timeline();
-    tl.set(hl, { color: INK, backgroundSize: '0% 100%' }, 0)
-      .set(badge, { scale: 0 }, 0)
-      .set(res, { opacity: 0, scale: 0.7 }, 0)
-      .add(function () {
-        cnt.textContent = '0';
-      }, 0);
-    tl.fromTo(
-      rows,
-      { clipPath: 'inset(0% 100% 0% 0%)' },
-      {
-        clipPath: 'inset(0% 0% 0% 0%)',
-        duration: 0.25,
-        ease: 'steps(20)',
-        stagger: { each: 0.07, onStart: function () {} },
-      },
-      0,
-    );
-    rows.forEach(function (r, i) {
-      tl.add(
-        function () {
-          cnt.textContent = String(i + 1);
-          G.fromTo(
-            pdot,
-            { scale: 1 },
-            { scale: 1.6, duration: 0.1, yoyo: true, repeat: 1 },
-          );
-        },
-        0.07 * i + 0.2,
-      );
-    });
-    tl.fromTo(
-      check,
-      { x: 40, opacity: 0 },
-      { x: 0, opacity: 1, duration: 0.5, ease: 'power2.out' },
-      0.8,
-    );
-    var at = 1.5;
-    function mark(step, after) {
-      var l = byStep[step];
-      tl.add(function () {
-        l.classList.add('mk');
-      }, at);
-      sweep(tl, l, at, 0.35);
-      if (after) {
-        tl.add(after, at + 0.4);
-      }
-      at += 0.6;
-    }
-    mark('origin', function () {
-      rows.forEach(function (r) {
-        if (r.dataset.o !== 'payments') {
-          r.classList.add('dim');
-        }
-      });
-    });
-    mark('to', function () {
-      rows.forEach(function (r) {
-        if (r.dataset.to !== 'api.processor.example') {
-          r.classList.add('dim');
-        }
-      });
-    });
-    mark('count');
-    tl.to(badge, { scale: 1, duration: 0.35, ease: 'back.out(1.6)' }, at - 0.2);
-    mark('value');
-    tl.add(function () {
-      D.layoutPen(howStage);
+  onView(
+    howStage,
+    function () {
+      howStage._pre = true;
       D.penHide(howStage);
-      D.penDraw(howStage, 'how-value:a', 0.5);
-    }, at - 0.1);
-    tl.add(function () {
-      D.penDraw(howStage, 'how-hl', 0.6);
-    }, at + 0.4);
-    sweep(tl, hl, at + 0.4, 0.4);
-    tl.to(hl, { color: PEN_RED, duration: 0.2 }, at + 0.6);
-    tl.to(
-      res,
-      { opacity: 1, scale: 1, duration: 0.35, ease: 'back.out(1.6)' },
-      at + 0.9,
-    );
-    tl.add(function () {
-      howStage._pre = false;
-    }, at + 1.1);
-  });
+      G.set('#how-hl', { color: INK, backgroundSize: '0% 100%' });
+      G.set('#count-badge', { scale: 0 });
+      G.set('#result', { opacity: 0, scale: 0.7 });
+      G.set('#printout .row', { clipPath: 'inset(0% 100% 0% 0%)' });
+      G.set('#check', { x: 40, opacity: 0 });
+      $('#how-count').textContent = '0';
+    },
+    function () {
+      var rows = $$('#printout .row'),
+        check = $('#check'),
+        lines = $$('#check-code .ln[data-step]'),
+        hl = $('#how-hl'),
+        badge = $('#count-badge'),
+        res = $('#result'),
+        cnt = $('#how-count'),
+        pdot = $('#how-pdot');
+      var byStep = {};
+      lines.forEach(function (l) {
+        byStep[l.dataset.step] = l;
+      });
+      var tl = G.timeline();
+      tl.fromTo(
+        rows,
+        { clipPath: 'inset(0% 100% 0% 0%)' },
+        {
+          clipPath: 'inset(0% 0% 0% 0%)',
+          duration: 0.25,
+          ease: 'steps(20)',
+          stagger: { each: 0.07, onStart: function () {} },
+        },
+        0,
+      );
+      rows.forEach(function (r, i) {
+        tl.add(
+          function () {
+            cnt.textContent = String(i + 1);
+            G.fromTo(
+              pdot,
+              { scale: 1 },
+              { scale: 1.6, duration: 0.1, yoyo: true, repeat: 1 },
+            );
+          },
+          0.07 * i + 0.2,
+        );
+      });
+      tl.fromTo(
+        check,
+        { x: 40, opacity: 0 },
+        { x: 0, opacity: 1, duration: 0.5, ease: 'power2.out' },
+        0.8,
+      );
+      var at = 1.5;
+      function mark(step, after) {
+        var l = byStep[step];
+        tl.add(function () {
+          l.classList.add('mk');
+        }, at);
+        sweep(tl, l, at, 0.35);
+        if (after) {
+          tl.add(after, at + 0.4);
+        }
+        at += 0.6;
+      }
+      mark('origin', function () {
+        rows.forEach(function (r) {
+          if (r.dataset.o !== 'payments') {
+            r.classList.add('dim');
+          }
+        });
+      });
+      mark('to', function () {
+        rows.forEach(function (r) {
+          if (r.dataset.to !== 'api.processor.example') {
+            r.classList.add('dim');
+          }
+        });
+      });
+      mark('count');
+      tl.to(
+        badge,
+        { scale: 1, duration: 0.35, ease: 'back.out(1.6)' },
+        at - 0.2,
+      );
+      mark('value');
+      tl.add(function () {
+        D.layoutPen(howStage);
+        D.penHide(howStage);
+        D.penDraw(howStage, 'how-value:a', 0.5);
+      }, at - 0.1);
+      tl.add(function () {
+        D.penDraw(howStage, 'how-hl', 0.6);
+      }, at + 0.4);
+      sweep(tl, hl, at + 0.4, 0.4);
+      tl.to(hl, { color: PEN_RED, duration: 0.2 }, at + 0.6);
+      tl.to(
+        res,
+        { opacity: 1, scale: 1, duration: 0.35, ease: 'back.out(1.6)' },
+        at + 0.9,
+      );
+      tl.add(function () {
+        howStage._pre = false;
+      }, at + 1.1);
+    },
+  );
 
   /* ---------- scale: the rooms run ---------- */
   if (rooms.length) {
@@ -2716,37 +2801,44 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
         });
       })();
     };
-    onView(bento, function () {
-      rooms.forEach(function (r) {
-        r.state = 'run';
-        r.i = 0;
-        r.waiting = null;
-        r.el.classList.remove('failed');
-        setSt(r, 'run');
-        r.rowsEl.innerHTML = '';
-        G.set(r.rowsEl, { y: 0 });
-        $$('.ch', r.svg).forEach(function (c) {
-          D.setMood(c, 'idle', false);
-        });
-        if (r.fail) {
-          r.el._pre = true;
-          D.penHide(r.el);
-        }
-        for (var l = 0; l < (r.lanes || 1); l++) {
-          (function (l) {
-            G.delayedCall(0.2 + l * 0.22 + Math.random() * 0.3, function () {
-              hop(r, l);
-            });
-          })(l);
-        }
-        if (!r.fail) {
-          G.delayedCall(r.settle, function () {
-            passRoom(r);
+    onView(
+      bento,
+      function () {
+        rooms.forEach(function (r) {
+          r.state = 'run';
+          r.i = 0;
+          r.waiting = null;
+          r.el.classList.remove('failed');
+          setSt(r, 'run');
+          r.rowsEl.innerHTML = '';
+          G.set(r.rowsEl, { y: 0 });
+          $$('.ch', r.svg).forEach(function (c) {
+            D.setMood(c, 'idle', false);
           });
-        }
-      });
-      updCounter();
-    });
+          if (r.fail) {
+            r.el._pre = true;
+            D.penHide(r.el);
+          }
+        });
+        updCounter();
+      },
+      function () {
+        rooms.forEach(function (r) {
+          for (var l = 0; l < (r.lanes || 1); l++) {
+            (function (l) {
+              G.delayedCall(0.2 + l * 0.22 + Math.random() * 0.3, function () {
+                hop(r, l);
+              });
+            })(l);
+          }
+          if (!r.fail) {
+            G.delayedCall(r.settle, function () {
+              passRoom(r);
+            });
+          }
+        });
+      },
+    );
     if (ST) {
       ST.create({
         trigger: bento,
@@ -2773,134 +2865,166 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
   }
 
   /* ---------- AI ---------- */
-  onView(aiArt, function () {
-    var li = $$('#ai-steps li'),
-      hl = $('#ai-hl'),
-      a = $('#roll-a .strip'),
-      b = $('#roll-b .strip'),
-      fin = $('#ai-final'),
-      reader = $('#ai-reader'),
-      note = $('#ai-note');
-    var rows = $$('#ai-strip .row'),
-      pay = $('#ai-perch .ch'),
-      look = pay.querySelector('.look'),
-      diff = $$('.diff div', li[3]);
-    var tl = G.timeline();
-    tl.add(function () {
+  onView(
+    aiArt,
+    function () {
+      var hl = $('#ai-hl'),
+        pay = $('#ai-perch .ch');
       aiArt._pre = true;
       hl.setAttribute('data-hidden', '0');
       D.layoutPen(aiArt);
       D.penHide(aiArt);
       hl.classList.remove('hl-right');
       D.setMood(pay, 'idle', false);
-      G.set(look, { x: 0, y: 0 });
-    }, 0);
-    tl.set(li, { opacity: 0, y: 8 }, 0)
-      .set(a, { y: 0, yPercent: 0 }, 0)
-      .set(b, { y: 0, yPercent: -50 }, 0)
-      .set(hl, { backgroundSize: '0% 100%' }, 0)
-      .set(diff, { opacity: 0, x: -10 }, 0)
-      .set(reader, { opacity: 0 }, 0);
-    tl.to(li[0], { opacity: 1, y: 0, duration: 0.35, ease: 'power2.out' }, 0.2);
-    tl.add(function () {
-      G.to(look, { x: -2.5, y: 2, duration: 0.3 });
-    }, 0.3);
-    tl.set(
-      reader,
-      { opacity: 0.7, y: rows[0].offsetTop + rows[0].offsetHeight / 2 - 11 },
-      0.45,
-    );
-    tl.to(
-      reader,
-      {
-        y: rows[1].offsetTop + rows[1].offsetHeight / 2 - 11,
-        duration: 0.25,
-        ease: 'power1.inOut',
-      },
-      0.75,
-    );
-    tl.to(li[1], { opacity: 1, y: 0, duration: 0.35, ease: 'power2.out' }, 1.1);
-    tl.to(li[2], { opacity: 1, y: 0, duration: 0.35, ease: 'power2.out' }, 1.6);
-    tl.add(function () {
-      hl.classList.add('hl-wrong');
-    }, 1.7);
-    sweep(tl, hl, 1.7);
-    tl.add(function () {
-      D.penDraw(aiArt, 'ai-hl', 0.6);
-      D.setMood(pay, 'shocked', true);
-    }, 1.9);
-    tl.add(function () {
-      D.setMood(pay, 'worried', true);
-    }, 2.6);
-    tl.to(li[3], { opacity: 1, y: 0, duration: 0.35, ease: 'power2.out' }, 2.9);
-    tl.to(diff[0], { opacity: 1, x: 0, duration: 0.3 }, 3.1).to(
-      diff[1],
-      { opacity: 1, x: 0, duration: 0.3 },
-      3.35,
-    );
-    tl.add(function () {
-      D.penDraw(aiArt, 'ai-hl:s', 0.3);
-    }, 3.6);
-    tl.add(function () {
-      hl.classList.remove('hl-wrong');
-      hl.classList.add('hl-right');
-    }, 4.0);
-    tl.to(a, { yPercent: -50, duration: 0.5, ease: 'back.out(1.6)' }, 4.0).to(
-      b,
-      { yPercent: 0, duration: 0.5, ease: 'back.out(1.6)' },
-      4.08,
-    );
-    tl.add(function () {
-      D.penFade(aiArt, 'ai-hl', 0.2);
-      D.penFade(aiArt, 'ai-hl:s', 0.2);
-      G.to(reader, { opacity: 0, duration: 0.3 });
-    }, 4.25);
-    tl.add(function () {
-      D.penDraw(aiArt, 'ai-tick', 0.4);
-      D.noteIn(note);
-    }, 4.5);
-    tl.to(li[4], { opacity: 1, y: 0, duration: 0.35, ease: 'power2.out' }, 4.9);
-    tl.fromTo(
-      fin,
-      { scale: 0 },
-      {
-        scale: 1,
-        duration: 0.35,
-        ease: 'back.out(1.6)',
-        immediateRender: false,
-      },
-      5.0,
-    );
-    tl.add(function () {
-      D.setMood(pay, 'happy', true);
-      G.to(look, { x: 0, y: 0, duration: 0.3 });
-    }, 5.1);
-    tl.add(function () {
-      D.setMood(pay, 'proud', true);
-      hl.setAttribute('data-hidden', '1');
-      aiArt._pre = false;
-    }, 5.8);
-  });
+      G.set(pay.querySelector('.look'), { x: 0, y: 0 });
+      G.set('#ai-steps li', { opacity: 0, y: 8 });
+      G.set('#roll-a .strip', { y: 0, yPercent: 0 });
+      G.set('#roll-b .strip', { y: 0, yPercent: -50 });
+      G.set(hl, { backgroundSize: '0% 100%' });
+      G.set('#ai-steps .diff div', { opacity: 0, x: -10 });
+      G.set('#ai-reader', { opacity: 0 });
+    },
+    function () {
+      var li = $$('#ai-steps li'),
+        hl = $('#ai-hl'),
+        a = $('#roll-a .strip'),
+        b = $('#roll-b .strip'),
+        fin = $('#ai-final'),
+        reader = $('#ai-reader'),
+        note = $('#ai-note');
+      var rows = $$('#ai-strip .row'),
+        pay = $('#ai-perch .ch'),
+        look = pay.querySelector('.look'),
+        diff = $$('.diff div', li[3]);
+      var tl = G.timeline();
+      tl.to(
+        li[0],
+        { opacity: 1, y: 0, duration: 0.35, ease: 'power2.out' },
+        0.2,
+      );
+      tl.add(function () {
+        G.to(look, { x: -2.5, y: 2, duration: 0.3 });
+      }, 0.3);
+      tl.set(
+        reader,
+        { opacity: 0.7, y: rows[0].offsetTop + rows[0].offsetHeight / 2 - 11 },
+        0.45,
+      );
+      tl.to(
+        reader,
+        {
+          y: rows[1].offsetTop + rows[1].offsetHeight / 2 - 11,
+          duration: 0.25,
+          ease: 'power1.inOut',
+        },
+        0.75,
+      );
+      tl.to(
+        li[1],
+        { opacity: 1, y: 0, duration: 0.35, ease: 'power2.out' },
+        1.1,
+      );
+      tl.to(
+        li[2],
+        { opacity: 1, y: 0, duration: 0.35, ease: 'power2.out' },
+        1.6,
+      );
+      tl.add(function () {
+        hl.classList.add('hl-wrong');
+      }, 1.7);
+      sweep(tl, hl, 1.7);
+      tl.add(function () {
+        D.penDraw(aiArt, 'ai-hl', 0.6);
+        D.setMood(pay, 'shocked', true);
+      }, 1.9);
+      tl.add(function () {
+        D.setMood(pay, 'worried', true);
+      }, 2.6);
+      tl.to(
+        li[3],
+        { opacity: 1, y: 0, duration: 0.35, ease: 'power2.out' },
+        2.9,
+      );
+      tl.to(diff[0], { opacity: 1, x: 0, duration: 0.3 }, 3.1).to(
+        diff[1],
+        { opacity: 1, x: 0, duration: 0.3 },
+        3.35,
+      );
+      tl.add(function () {
+        D.penDraw(aiArt, 'ai-hl:s', 0.3);
+      }, 3.6);
+      tl.add(function () {
+        hl.classList.remove('hl-wrong');
+        hl.classList.add('hl-right');
+      }, 4.0);
+      tl.to(a, { yPercent: -50, duration: 0.5, ease: 'back.out(1.6)' }, 4.0).to(
+        b,
+        { yPercent: 0, duration: 0.5, ease: 'back.out(1.6)' },
+        4.08,
+      );
+      tl.add(function () {
+        D.penFade(aiArt, 'ai-hl', 0.2);
+        D.penFade(aiArt, 'ai-hl:s', 0.2);
+        G.to(reader, { opacity: 0, duration: 0.3 });
+      }, 4.25);
+      tl.add(function () {
+        D.penDraw(aiArt, 'ai-tick', 0.4);
+        D.noteIn(note);
+      }, 4.5);
+      tl.to(
+        li[4],
+        { opacity: 1, y: 0, duration: 0.35, ease: 'power2.out' },
+        4.9,
+      );
+      tl.fromTo(
+        fin,
+        { scale: 0 },
+        {
+          scale: 1,
+          duration: 0.35,
+          ease: 'back.out(1.6)',
+          immediateRender: false,
+        },
+        5.0,
+      );
+      tl.add(function () {
+        D.setMood(pay, 'happy', true);
+        G.to(look, { x: 0, y: 0, duration: 0.3 });
+      }, 5.1);
+      tl.add(function () {
+        D.setMood(pay, 'proud', true);
+        hl.setAttribute('data-hidden', '1');
+        aiArt._pre = false;
+      }, 5.8);
+    },
+  );
 
   /* ---------- PR thread ---------- */
-  onView($('#thread'), function () {
-    var tl = G.timeline();
-    tl.fromTo(
-      '#pr-1',
-      { y: 16, opacity: 0 },
-      { y: 0, opacity: 1, duration: 0.45, ease: 'power2.out' },
-      0,
-    );
-    sweep(tl, $('#pr-hl'), 0.5);
-    tl.fromTo('#pr-2', { opacity: 0 }, { opacity: 1, duration: 0.35 }, 1.4);
-    tl.fromTo(
-      '#pr-3',
-      { y: 16, opacity: 0 },
-      { y: 0, opacity: 1, duration: 0.45, ease: 'power2.out' },
-      1.8,
-    );
-    sweep(tl, $('#pr-hl2'), 2.3);
-  });
+  onView(
+    $('#thread'),
+    function () {
+      G.set(['#pr-1', '#pr-3'], { y: 16, opacity: 0 });
+      G.set('#pr-2', { opacity: 0 });
+      G.set('#pr-hl', { backgroundSize: '0% 100%' });
+    },
+    function () {
+      var tl = G.timeline();
+      tl.fromTo(
+        '#pr-1',
+        { y: 16, opacity: 0 },
+        { y: 0, opacity: 1, duration: 0.45, ease: 'power2.out' },
+        0,
+      );
+      sweep(tl, $('#pr-hl'), 0.5);
+      tl.fromTo('#pr-2', { opacity: 0 }, { opacity: 1, duration: 0.35 }, 1.4);
+      tl.fromTo(
+        '#pr-3',
+        { y: 16, opacity: 0 },
+        { y: 0, opacity: 1, duration: 0.45, ease: 'power2.out' },
+        1.8,
+      );
+    },
+  );
 
   /* ---------- source card pin ---------- */
   var sdot = $('#src-svg .pin .dot');
@@ -2922,44 +3046,54 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
   }
 
   /* ---------- close ---------- */
-  onView($('#end'), function () {
-    var rows = $$('#end-tape .row'),
-      sc = $('#scissors'),
-      stub = $('#stub'),
-      pay = $('#end-cast .ch[data-id="payments"]'),
-      perf = sc.parentNode;
-    var tl = G.timeline();
-    tl.set(stub, { y: 0, rotation: 0 }, 0);
-    tl.fromTo(
-      rows,
-      { clipPath: 'inset(0% 100% 0% 0%)' },
-      {
-        clipPath: 'inset(0% 0% 0% 0%)',
-        duration: 0.3,
-        ease: 'steps(24)',
-        stagger: 0.22,
-      },
-      0,
-    );
-    tl.fromTo(
-      sc,
-      { x: 0 },
-      {
-        x: function () {
-          return perf.offsetWidth - 20;
+  onView(
+    $('#end'),
+    function () {
+      G.set('#end-tape .row', { clipPath: 'inset(0% 100% 0% 0%)' });
+    },
+    function () {
+      var rows = $$('#end-tape .row'),
+        sc = $('#scissors'),
+        stub = $('#stub'),
+        pay = $('#end-cast .ch[data-id="payments"]'),
+        perf = sc.parentNode;
+      var tl = G.timeline();
+      tl.set(stub, { y: 0, rotation: 0 }, 0);
+      tl.fromTo(
+        rows,
+        { clipPath: 'inset(0% 100% 0% 0%)' },
+        {
+          clipPath: 'inset(0% 0% 0% 0%)',
+          duration: 0.3,
+          ease: 'steps(24)',
+          stagger: 0.22,
         },
-        duration: 0.6,
-        ease: 'power1.inOut',
-      },
-      1.1,
-    );
-    tl.to(stub, { y: 4, rotation: 2, duration: 0.35, ease: 'power2.out' }, 1.7);
-    tl.to(sc, { x: 0, duration: 0.01 }, 2.3);
-    tl.add(function () {
-      D.setMood(pay, 'happy', true);
-    }, 1.8);
-    tl.add(function () {
-      D.setMood(pay, 'proud', true);
-    }, 2.5);
-  });
+        0,
+      );
+      tl.fromTo(
+        sc,
+        { x: 0 },
+        {
+          x: function () {
+            return perf.offsetWidth - 20;
+          },
+          duration: 0.6,
+          ease: 'power1.inOut',
+        },
+        1.1,
+      );
+      tl.to(
+        stub,
+        { y: 4, rotation: 2, duration: 0.35, ease: 'power2.out' },
+        1.7,
+      );
+      tl.to(sc, { x: 0, duration: 0.01 }, 2.3);
+      tl.add(function () {
+        D.setMood(pay, 'happy', true);
+      }, 1.8);
+      tl.add(function () {
+        D.setMood(pay, 'proud', true);
+      }, 2.5);
+    },
+  );
 })();

@@ -79,7 +79,7 @@ dokkimi run auth --watch`} lang="bash" />
   <p>The run exits 0 only when every definition passed. It exits 1 when any failed, was cancelled, never ran or is invalid, when the target matches nothing, and on an unknown option. Each definition ends as <code>PASSED</code>, <code>FAILED</code>, <code>CANCELLED</code>, <code>NOT RUN</code> or <code>INVALID</code>, and the summary counts each one (<code>3 of 4 definitions passed: 1 not run.</code>). Invalid definitions are listed with the run, after every file's errors and warnings.</p>
 
   <h3>Post-run inspect prompt</h3>
-  <p>After a run completes (TTY only, non-watch), the CLI prompts: <code>Press i to inspect results, or any other key to exit...</code>. In CI/non-TTY environments, this is skipped.</p>
+  <p>After a run completes (TTY only, non-watch), the CLI prompts: <code>Press i to inspect results, b to review baselines, or any other key to exit...</code> (the <code>b</code> option appears only when pending baselines exist). In CI/non-TTY environments, this is skipped.</p>
 
   <h2>dokkimi inspect</h2>
   <p>Full-screen interactive TUI for drilling into test results and traffic logs. Uses the terminal's alternate screen buffer. Use <code>--run</code> to pick an earlier run from the history instead of the latest.</p>

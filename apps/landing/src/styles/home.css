@@ -8,14 +8,14 @@
   --rule-strong: #cdbfa8;
   --ink: #17233b;
   --ink-2: #4a5568;
-  --ink-3: #6f7889;
+  --ink-3: #5f6878;
   --brand: #2aa4e8;
   --brand-deep: #0f6aa6;
   --brand-tint: #eef7fd;
   --wrong: #d9443b;
   --wrong-text: #c8372d;
   --wrong-hi: #ffc9bf;
-  --right: #23865a;
+  --right: #1d6f4a;
   --right-hi: #c4eed6;
   --marker: #ffe27a;
   --t-coral: #f4a08a;
@@ -68,11 +68,6 @@ a {
 }
 a:hover {
   text-decoration-color: currentColor;
-}
-:focus-visible {
-  outline: 3px solid var(--brand);
-  outline-offset: 2px;
-  border-radius: 6px;
 }
 h1,
 h2,
@@ -654,7 +649,7 @@ svg text {
   cursor: pointer;
   min-height: 32px;
 }
-.seg button[aria-selected='true'] {
+.seg button[aria-pressed='true'] {
   background: var(--card);
   color: var(--ink);
   box-shadow: 0 0 0 1.5px var(--ink);
@@ -730,8 +725,15 @@ svg text {
 }
 @media (max-width: 1099px) {
   .hero-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     gap: 24px;
+  }
+  .hero-copy,
+  .hero-art {
+    min-width: 0;
+  }
+  .install {
+    max-width: 100%;
   }
   .hero-art {
     max-width: 720px;
@@ -882,6 +884,8 @@ svg text {
   overflow: visible;
 }
 .badge {
+  width: max-content;
+  align-self: center;
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -1062,7 +1066,11 @@ svg text {
 }
 @media (max-width: 1099px) {
   .how-stage {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .printout-col,
+  .check-col {
+    min-width: 0;
   }
   .check-col {
     margin: 28px 0 0;
@@ -1084,6 +1092,10 @@ svg text {
 @media (max-width: 759px) {
   .printout .row-optional {
     display: none;
+  }
+  /* two lines per row, like every other tape on a phone; the value keeps its full width */
+  .printout .row {
+    grid-template-columns: minmax(0, 1fr) auto;
   }
   .printout .row {
     padding-right: 8px;
@@ -1272,15 +1284,27 @@ svg text {
   border-left: 1px dashed var(--rule-strong);
 }
 .mr {
+  display: flex;
   height: 20px;
   white-space: nowrap;
   overflow: hidden;
-  text-overflow: ellipsis;
   padding: 0 4px;
 }
 .mr b {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
   font-weight: 500;
   color: var(--ink);
+}
+.mr .mw {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  flex-shrink: 1000;
+}
+.mr .md {
+  flex: none;
 }
 .room.failed {
   background: var(--fail-bg);
@@ -1672,12 +1696,6 @@ svg text {
 .quote .row > span {
   overflow: visible;
 }
-.pr-exp {
-  margin-top: 10px;
-  font: 400 13px var(--mono);
-  color: var(--ink-2);
-  overflow-wrap: anywhere;
-}
 .tevent {
   position: relative;
   display: flex;
@@ -2049,6 +2067,9 @@ svg text {
   color: var(--ink-3);
 }
 .room-pill {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
   margin-left: auto;
   font: 600 12px var(--body, inherit);
   background: var(--paper-2);
@@ -2087,14 +2108,15 @@ svg text {
   }
 }
 
-/* The shared global.css styles code, pre and link hovers for the dark docs pages; undo that on the home page */
-.home code {
+/* global.css styles code, pre and link hovers for the docs pages; undo that on the home
+   page without outranking the home page's own rules such as `.check pre` */
+.home :where(code) {
   background: none;
   padding: 0;
   border-radius: 0;
   font-size: inherit;
 }
-.home pre {
+.home :where(pre) {
   background: none;
   border: 0;
   border-radius: 0;
@@ -2103,4 +2125,36 @@ svg text {
 }
 .home a:hover {
   color: inherit;
+}
+
+/* small phones: one room per row, so names and rows stay readable */
+@media (max-width: 479px) {
+  .bento {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: 300px;
+    grid-auto-rows: 210px;
+    grid-template-areas: 'plat' 'chk' 'sign' 'refu' 'invo' 'inve';
+  }
+}
+@media (max-width: 759px) {
+  .hero-art .hero-tape .row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+}
+/* with motion on, the hero's first run reveals these (see the inline script in index.astro) */
+.motion #hero-tape .row {
+  clip-path: inset(0% 100% 0% 0%);
+}
+.motion .room-pill {
+  opacity: 0;
+}
+@media (max-width: 420px) {
+  .room-pill .pill-long {
+    display: none;
+  }
+}
+@media (max-width: 400px) {
+  .tape {
+    font-size: 12px;
+  }
 }
