@@ -1739,6 +1739,28 @@ To assert zero errors from a service:
 }
 ```
 
+**Database log assertion example** — the INSERT reached the database once and succeeded:
+
+```json
+{
+  "match": {
+    "path": "$.dbLogs",
+    "where": [
+      { "path": "$$.database", "operator": "eq", "value": "postgres-db" },
+      {
+        "path": "$$.query",
+        "operator": "contains",
+        "value": "INSERT INTO orders"
+      }
+    ],
+    "count": 1
+  },
+  "assertions": [
+    { "path": "$.match.result.success", "operator": "eq", "value": true }
+  ]
+}
+```
+
 Both block types can include `extract` to capture variables from matched results.
 
 #### Source Fields (Transform Shorthands)
@@ -1830,6 +1852,47 @@ All assertion paths start with `$.` and resolve against the unified root context
 | `$.dbLogs`            | Array of all database log entries                |
 | `$.messageLogs`       | Array of all captured broker message log entries |
 | `$.timeline`          | Ordered array of all events (traffic + logs)     |
+
+**Traffic entry fields (`$.traffic`):**
+
+| Field              | Type           | Description                                                                                                |
+| ------------------ | -------------- | ---------------------------------------------------------------------------------------------------------- |
+| `timestamp`        | string         | ISO timestamp of when the request was sent                                                                 |
+| `origin`           | string or null | Name of the item that sent the request, or null for the test step's own request (`from` is the same value) |
+| `to`               | string         | Destination service name, or the hostname for a host outside the environment (`"api.stripe.com"`)          |
+| `responseTime`     | number or null | Milliseconds from request sent to response received                                                        |
+| `request.method`   | string         | HTTP method                                                                                                |
+| `request.url`      | string         | Full URL with the scheme the caller used, path and query still percent-encoded                             |
+| `request.headers`  | object         | Request headers, keys lowercase                                                                            |
+| `request.body`     | any            | Request body: parsed JSON if valid, otherwise a string; `{}` when there is none                            |
+| `response.status`  | number or null | Response status; null when no response came back                                                           |
+| `response.headers` | object         | Response headers, keys lowercase                                                                           |
+| `response.body`    | any            | Response body, the same way as `request.body`                                                              |
+
+Compressed bodies (gzip, deflate, Brotli, Zstandard) are decompressed.
+
+**Console log entry fields (`$.consoleLogs`):**
+
+| Field       | Type   | Description                              |
+| ----------- | ------ | ---------------------------------------- |
+| `timestamp` | number | Unix time in seconds, with fractions     |
+| `service`   | string | Name of the service that wrote the line  |
+| `level`     | string | `"INFO"`, `"WARN"`, `"ERROR"`, `"DEBUG"` |
+| `message`   | string | The log line                             |
+
+**Database log entry fields (`$.dbLogs`):**
+
+| Field                 | Type           | Description                                               |
+| --------------------- | -------------- | --------------------------------------------------------- |
+| `timestamp`           | string         | ISO timestamp of when the query was captured              |
+| `database`            | string         | Name of the DATABASE item                                 |
+| `query`               | string         | SQL query, or the command for MongoDB and Redis           |
+| `duration`            | number or null | Query execution time in milliseconds                      |
+| `result.success`      | boolean        | Whether the query succeeded                               |
+| `result.rowsAffected` | number or null | Rows a write changed, or a read returned (0 when none)    |
+| `result.error`        | string or null | Error message if the query failed; null when it succeeded |
+
+`success`, `rowsAffected` and `error` sit under `result`: in a match block, `$.match.result.success`, not `$.match.success`.
 
 **Message log entry fields (`$.messageLogs`):**
 
