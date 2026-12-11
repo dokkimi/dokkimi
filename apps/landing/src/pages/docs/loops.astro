@@ -19,7 +19,7 @@ import CodeBlock from '../../components/CodeBlock.astro';
       <tr><th>Field</th><th>Type</th><th>Required</th><th>Description</th></tr>
     </thead>
     <tbody>
-      <tr><td><code>items</code></td><td>array or string</td><td>Yes</td><td>Inline array, <code>&#123;&#123;variable&#125;&#125;</code> reference, or <code>$.response.body.path</code></td></tr>
+      <tr><td><code>items</code></td><td>array or string</td><td>Yes</td><td>Inline array, <code>&#123;&#123;variable&#125;&#125;</code> reference, or <code>$.response.body.path</code> (assertion-block loops only)</td></tr>
       <tr><td><code>as</code></td><td>string</td><td>Yes</td><td>Variable name for the current item</td></tr>
       <tr><td><code>name</code></td><td>string</td><td>No</td><td>Exposes loop metadata: <code>&#123;&#123;name.index&#125;&#125;</code>, <code>&#123;&#123;name.items&#125;&#125;</code>, <code>&#123;&#123;name.iterations&#125;&#125;</code>, <code>&#123;&#123;name.completed&#125;&#125;</code></td></tr>
       <tr><td><code>delayMs</code></td><td>integer</td><td>No</td><td>Milliseconds to wait between iterations</td></tr>

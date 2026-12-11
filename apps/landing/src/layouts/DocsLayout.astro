@@ -33,6 +33,25 @@ const sections = [
 ];
 
 const currentPath = Astro.url.pathname.replace(/\/$/, '') || '/docs';
+
+const slug = (html: string) =>
+  html
+    .replace(/<[^>]+>/g, '')
+    .replace(/&[a-z#0-9]+;/gi, '')
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '');
+const used = new Set<string>();
+const content = (await Astro.slots.render('default')).replace(
+  /<h([23])((?:(?!\sid=)[^>])*)>([\s\S]*?)<\/h\1>/g,
+  (_m: string, level: string, attrs: string, inner: string) => {
+    let id = slug(inner);
+    for (let n = 2; used.has(id); n++) id = `${slug(inner)}-${n}`;
+    used.add(id);
+    return `<h${level} id="${id}"${attrs}>${inner}</h${level}>`;
+  },
+);
 ---
 
 <!doctype html>
@@ -48,16 +67,21 @@ const currentPath = Astro.url.pathname.replace(/\/$/, '') || '/docs';
     <meta property="og:description" content={description} />
     <meta property="og:type" content="website" />
     <meta property="og:url" content={`https://dokkimi.com${Astro.url.pathname}`} />
-    <meta property="og:image" content="https://dokkimi.com/og-image.png" />
+    <meta property="og:image" content="https://dokkimi.com/og-image-v3.png" />
 
     <link rel="canonical" href={`https://dokkimi.com${Astro.url.pathname}`} />
+
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={title} />
+    <meta name="twitter:description" content={description} />
+    <meta name="twitter:image" content="https://dokkimi.com/og-image-v3.png" />
 
     <link rel="icon" href="/logo-teal.png" type="image/png" />
     <link rel="preload" href="/logo-teal.png" as="image" />
 
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,700&family=Instrument+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
 
     <title>{title}</title>
   </head>
@@ -65,11 +89,11 @@ const currentPath = Astro.url.pathname.replace(/\/$/, '') || '/docs';
     <GtmNoscript />
     <Nav />
     <div class="docs-layout">
-      <button class="sidebar-toggle" aria-label="Toggle docs sidebar">Menu</button>
-      <aside class="sidebar">
+      <button class="sidebar-toggle" type="button" aria-expanded="false" aria-controls="docs-sidebar">Docs menu</button>
+      <aside class="sidebar" id="docs-sidebar">
         <div class="sidebar-inner">
           <div class="search-box">
-            <input type="text" id="docs-search" placeholder="Search docs..." autocomplete="off" />
+            <input type="search" id="docs-search" aria-label="Search docs" placeholder="Search docs..." autocomplete="off" />
           </div>
           <nav class="sidebar-nav">
             {sections.map((s) => (
@@ -84,7 +108,7 @@ const currentPath = Astro.url.pathname.replace(/\/$/, '') || '/docs';
         </div>
       </aside>
       <main class="docs-content">
-        <slot />
+        <Fragment set:html={content} />
       </main>
     </div>
     <Footer />
@@ -104,15 +128,25 @@ const currentPath = Astro.url.pathname.replace(/\/$/, '') || '/docs';
       const sidebar = document.querySelector('.sidebar');
       const toggle = document.querySelector('.sidebar-toggle');
 
-      toggle?.addEventListener('click', () => {
-        sidebar?.classList.toggle('open');
-      });
+      const setOpen = (open: boolean) => {
+        sidebar?.classList.toggle('open', open);
+        toggle?.setAttribute('aria-expanded', String(open));
+      };
+      toggle?.addEventListener('click', () => setOpen(!sidebar?.classList.contains('open')));
 
-      // Close sidebar when a link is clicked (mobile)
-      links.forEach((link) => {
-        link.addEventListener('click', () => {
-          sidebar?.classList.remove('open');
-        });
+      // On phones the sidebar is a panel: close it on a link, Escape or a tap outside
+      links.forEach((link) => link.addEventListener('click', () => setOpen(false)));
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && sidebar?.classList.contains('open')) {
+          setOpen(false);
+          (toggle as HTMLElement | null)?.focus();
+        }
+      });
+      document.addEventListener('click', (e) => {
+        const t = e.target as Node;
+        if (sidebar?.classList.contains('open') && !sidebar.contains(t) && !toggle?.contains(t)) {
+          setOpen(false);
+        }
       });
     </script>
     <Analytics />
@@ -124,7 +158,7 @@ const currentPath = Astro.url.pathname.replace(/\/$/, '') || '/docs';
     display: flex;
     max-width: 1280px;
     margin: 0 auto;
-    padding: 80px 24px 0;
+    padding: 16px 24px 0;
     min-height: 100vh;
     position: relative;
   }
@@ -212,16 +246,21 @@ const currentPath = Astro.url.pathname.replace(/\/$/, '') || '/docs';
   }
 
   @media (max-width: 900px) {
+    .docs-layout {
+      flex-direction: column;
+      padding-top: 0;
+    }
+
     .sidebar {
       display: none;
       position: fixed;
-      top: 64px;
+      top: 108px;
       left: 0;
       right: 0;
       width: 100%;
       height: auto;
-      max-height: calc(100vh - 64px);
-      z-index: 50;
+      max-height: calc(100vh - 108px);
+      z-index: 45;
       background: var(--color-bg);
       border-bottom: 1px solid var(--color-border);
       padding: 16px 24px;
@@ -237,20 +276,37 @@ const currentPath = Astro.url.pathname.replace(/\/$/, '') || '/docs';
     }
 
     .sidebar-toggle {
-      display: block;
-      position: fixed;
-      bottom: 24px;
-      right: 24px;
-      z-index: 51;
-      padding: 10px 20px;
-      background: var(--color-primary);
-      color: white;
-      border: none;
-      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      position: sticky;
+      top: 64px;
+      z-index: 46;
+      height: 44px;
+      margin: 0 -24px;
+      padding: 0 24px;
+      background: var(--color-bg);
+      color: var(--color-text);
+      border: 0;
+      border-bottom: 1px solid var(--color-border);
       font-family: var(--font-sans);
-      font-size: 0.875rem;
-      font-weight: 500;
+      font-size: 0.95rem;
+      font-weight: 600;
+      text-align: left;
       cursor: pointer;
+    }
+
+    .sidebar-toggle::before {
+      content: '';
+      width: 16px;
+      height: 10px;
+      border-top: 2px solid currentColor;
+      border-bottom: 2px solid currentColor;
+      background: linear-gradient(currentColor, currentColor) center / 100% 2px no-repeat;
+    }
+
+    .search-box input {
+      font-size: 16px;
     }
 
     .docs-content {
@@ -321,7 +377,9 @@ const currentPath = Astro.url.pathname.replace(/\/$/, '') || '/docs';
   }
 
   .docs-content table {
-    width: 100%;
+    display: block;
+    max-width: 100%;
+    overflow-x: auto;
     border-collapse: collapse;
     margin-bottom: 24px;
     font-size: 0.875rem;
@@ -349,6 +407,10 @@ const currentPath = Astro.url.pathname.replace(/\/$/, '') || '/docs';
   .docs-content td:first-child {
     color: var(--color-text);
     white-space: nowrap;
+  }
+
+  .docs-content td code {
+    overflow-wrap: anywhere;
   }
 
   .docs-content pre {

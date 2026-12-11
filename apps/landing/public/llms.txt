@@ -1,61 +1,67 @@
 # Dokkimi
 
-> Dokkimi is a testing framework for backend engineers, platform engineers, QA teams, and AI-native development teams. It runs integration, E2E UI, visual regression, and database tests in isolated Docker environments — without requiring a staging environment or code changes to your services. Built to integrate natively with AI coding agents like Claude, Cursor, and Copilot.
+> Dokkimi tests what your services say to each other. It runs your services together in an isolated Docker network, records every message that passes between them (HTTP calls, database queries, broker messages and console logs), and lets you write integration tests against that record. It runs on your laptop and in CI, needs no changes to your services, and is free and source-available under the Elastic License 2.0.
 
-Dokkimi is for engineers frustrated with the gap between unit tests (which mock away the interesting parts) and staging environments (which drift from reality and cost too much to maintain). Each test run gets its own Docker network with dedicated services, databases, and a headless browser — no shared state, no cross-test interference. Tests are defined declaratively in a `.dokkimi/` folder and executed via the `dokkimi` CLI.
+Each test definition gets its own isolated copy of your system: your services, real databases and brokers, and mocks for the outside APIs you don't control. Tests are written in YAML or JSON in a `.dokkimi/` folder and run with the `dokkimi` CLI. AI coding agents can write, run and fix these tests through the Dokkimi MCP server, which registers itself with Claude Code, Cursor, Codex, Gemini CLI and GitHub Copilot; any other agent that speaks MCP can run it with `{"command": "dokkimi", "args": ["mcp"]}`.
 
 Key capabilities:
-- Isolated per-run Docker networks with dedicated services and databases
-- E2E UI testing with headless Chromium browser automation
-- Visual regression testing with screenshot diffing against baselines
-- Interceptor sidecars that capture every HTTP request between services for assertion
-- Mocking of outbound calls to third-party APIs (Stripe, Auth0, Twilio, and more)
-- Database seeding for Postgres, MySQL, MongoDB, and Redis
-- Parallel step and test execution
-- Zero code changes to services — sidecars, routing, DNS, and cleanup handled automatically
-- AI agent integration — test definitions in YAML/JSON that agents can read, write, and iterate on
+- An isolated Docker network per test definition, with your own images and no code changes
+- A recorder next to each service, database and broker that captures what passes between them
+- Assertions on recorded traffic, database queries, broker messages, console logs and responses
+- Mocks for outbound calls to external APIs
+- Postgres, MySQL, MongoDB and Redis databases, seeded per run; RabbitMQ and Kafka brokers
+- Test definitions running side by side, with a configurable limit on how many run at once
+- A GitHub Action that runs the suite on every pull request and posts the results
+- UI steps in a headless browser, for flows that start in a web front end
 
-Install: `npm install -g dokkimi` or `brew install dokkimi/tap/dokkimi`. Requires Node.js 20+ and Docker.
+Install: `npm install -g dokkimi` (needs Node.js 22+ and Docker) or `brew install dokkimi/tap/dokkimi` (needs Docker).
+
+The full reference for writing definitions is installed with the CLI and served to agents by the MCP server.
 
 ## Docs
 
 - [Getting Started](https://dokkimi.com/docs): install, prerequisites, scaffold, and run your first test
+- [AI Integration](https://dokkimi.com/docs/ai-integration): using Dokkimi with AI coding agents through MCP
 - [Project Structure](https://dokkimi.com/docs/project-structure): layout of the `.dokkimi/` folder
-- [Services](https://dokkimi.com/docs/services): defining the services that make up a test topology
-- [Databases](https://dokkimi.com/docs/databases): Postgres, MySQL, MongoDB, Redis seeding
-- [Tests and Steps](https://dokkimi.com/docs/tests-and-steps): structuring test definitions and step groups
-- [Actions](https://dokkimi.com/docs/actions): HTTP calls, UI steps, DB queries, and more
-- [Assertions](https://dokkimi.com/docs/assertions): asserting on traffic, responses, headers, logs, and DB state
-- [Variables](https://dokkimi.com/docs/variables): hardcoded variables and runtime extraction with `{{variable}}` interpolation
-- [Mocks](https://dokkimi.com/docs/mocks): intercepting outbound calls to external APIs
-- [Refs](https://dokkimi.com/docs/refs): referencing shared definitions across files
-- [CLI Reference](https://dokkimi.com/docs/cli): all `dokkimi` commands (`run`, `init`, `doctor`, `inspect`, ...)
-- [AI Integration](https://dokkimi.com/docs/ai-integration): using Dokkimi with AI coding assistants
+- [Services](https://dokkimi.com/docs/services): defining the services that make up a test
+- [Databases](https://dokkimi.com/docs/databases): Postgres, MySQL, MongoDB and Redis, with seeding
+- [Brokers](https://dokkimi.com/docs/brokers): RabbitMQ and Kafka, and assertions on their messages
+- [Mocks](https://dokkimi.com/docs/mocks): replacing outbound calls to external APIs
+- [References ($ref)](https://dokkimi.com/docs/refs): sharing definitions across files
+- [Tests and Steps](https://dokkimi.com/docs/tests-and-steps): structuring tests and steps
+- [Actions](https://dokkimi.com/docs/actions): HTTP requests, database queries, waits, parallel and UI steps
+- [Loops](https://dokkimi.com/docs/loops): repeating steps and assertions over a list
+- [Variables](https://dokkimi.com/docs/variables): definition variables and values extracted at runtime
+- [Assertions](https://dokkimi.com/docs/assertions): asserting on traffic, responses, logs, queries and messages
+- [CI Pipeline](https://dokkimi.com/docs/ci): running Dokkimi in GitHub Actions and other CI systems
+- [CLI Reference](https://dokkimi.com/docs/cli): every `dokkimi` command
+- [Release Notes](https://dokkimi.com/docs/release-notes): what changed in each version
 
 ## Tutorials
 
-- [Mocking OAuth Flows](https://dokkimi.com/tutorials/mocking-oauth-flows): test Auth0 and other OAuth providers without test tenants
-- [Testing Next.js Apps](https://dokkimi.com/tutorials/testing-nextjs-apps): end-to-end testing a Next.js application
-- [Testing External API Integrations](https://dokkimi.com/tutorials/testing-external-api-integrations): mock Stripe, Twilio, and other third-party services
-- [Testing LLM Integrations](https://dokkimi.com/tutorials/testing-llm-integrations): test OpenAI and other LLM API integrations
+- [Mocking OAuth flows](https://dokkimi.com/tutorials/mocking-oauth-flows): test sign-in without a real identity provider
+- [Testing Next.js apps](https://dokkimi.com/tutorials/testing-nextjs-apps): integration tests for a Next.js front end and its services
+- [Testing external API integrations](https://dokkimi.com/tutorials/testing-external-api-integrations): mock the payment and messaging APIs your services call
+- [Testing LLM integrations](https://dokkimi.com/tutorials/testing-llm-integrations): test services that call LLM APIs
+- [Testing with Elasticsearch](https://dokkimi.com/tutorials/testing-with-elasticsearch): run Elasticsearch as part of a test
 
 ## Blog
 
 - [Why we built Dokkimi](https://dokkimi.com/blogs/why-we-built-dokkimi): the motivation behind the project
-- [Getting started with Dokkimi](https://dokkimi.com/blogs/getting-started-with-dokkimi): walkthrough of a first test
-- [How traffic interception works](https://dokkimi.com/blogs/how-traffic-interception-works): the interceptor sidecar architecture
-- [Mocking external APIs](https://dokkimi.com/blogs/mocking-external-apis): intercepting calls to Stripe, Twilio, and more
-- [Testing with real databases](https://dokkimi.com/blogs/testing-with-real-databases): seeding and querying Postgres, MySQL, MongoDB
-- [Parallel test execution](https://dokkimi.com/blogs/parallel-test-execution): running tests concurrently
-- [Reusable definitions with $ref](https://dokkimi.com/blogs/ref-pattern-reusable-definitions): the $ref pattern for shared configs
+- [How traffic interception works](https://dokkimi.com/blogs/how-traffic-interception-works): how the recorder sidecars work
+- [Mocking external APIs](https://dokkimi.com/blogs/mocking-external-apis): replacing outside services in a test
+- [Testing with real databases](https://dokkimi.com/blogs/testing-with-real-databases): seeding and querying real databases
+- [Parallel test execution](https://dokkimi.com/blogs/parallel-test-execution): running tests side by side
+- [Reusable definitions with $ref](https://dokkimi.com/blogs/ref-pattern-reusable-definitions): sharing configuration across files
 - [Debugging failed tests](https://dokkimi.com/blogs/debugging-failed-tests): reading output and fixing failures
-- [Variables and extraction](https://dokkimi.com/blogs/variables-and-extraction): using runtime variables in test steps
+- [Variables and extraction](https://dokkimi.com/blogs/variables-and-extraction): using runtime values in test steps
 - [Console log assertions](https://dokkimi.com/blogs/console-log-assertions): asserting on service console output
-- [Dokkimi vs Docker Compose testing](https://dokkimi.com/blogs/dokkimi-vs-docker-compose-testing): why Docker Compose alone isn't enough
+- [Dokkimi vs Docker Compose testing](https://dokkimi.com/blogs/dokkimi-vs-docker-compose-testing): what Docker Compose alone leaves out
+- [What browser tests can't see](https://dokkimi.com/blogs/playwright-limitations-microservices-testing): the backend bugs end-to-end browser tests miss
 
 ## Optional
 
+- [How it works](https://dokkimi.com/#how)
 - [Pricing](https://dokkimi.com/#pricing)
-- [Features overview](https://dokkimi.com/#features)
-- [How it works](https://dokkimi.com/#how-it-works)
+- [Source on GitHub](https://github.com/dokkimi/dokkimi)
 - [Community](https://github.com/dokkimi/dokkimi/discussions)

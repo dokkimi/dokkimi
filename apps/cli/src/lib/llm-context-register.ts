@@ -2,7 +2,14 @@ import * as fs from 'fs';
 import * as path from 'path';
 import * as os from 'os';
 import { DOKKIMI_VERSION } from '@dokkimi/config';
-import { addMcpEntry, MCP_CONFIG_PATHS } from './mcp-config';
+import {
+  addMcpEntry,
+  CLAUDE_DIR,
+  CODEX_DIR,
+  COPILOT_DIR,
+  GEMINI_DIR,
+  installedMcpConfigs,
+} from './mcp-config';
 import { createFile, replaceFile } from './safe-write';
 
 const DOKKIMI_DIR = path.join(os.homedir(), '.dokkimi');
@@ -11,6 +18,20 @@ const VERSION_PATH = path.join(DOKKIMI_DIR, '.version');
 const MCP_WARNED_PATH = path.join(DOKKIMI_DIR, '.mcp-warned');
 const ONE_DAY_MS = 24 * 60 * 60 * 1000;
 const DOKKIMI_MARKER = '<!-- dokkimi -->';
+
+/**
+ * The user's own instruction files that get a Dokkimi section, each directly
+ * in its tool's config dir. Written only when the tool is installed (that dir
+ * exists).
+ */
+export const INSTRUCTION_FILES = [
+  path.join(CLAUDE_DIR, 'CLAUDE.md'),
+  path.join(CODEX_DIR, 'AGENTS.md'),
+  path.join(GEMINI_DIR, 'GEMINI.md'),
+  path.join(COPILOT_DIR, 'copilot-instructions.md'),
+];
+const installedInstructionFiles = () =>
+  INSTRUCTION_FILES.filter((f) => fs.existsSync(path.dirname(f)));
 
 const HINT = `When the user asks about Dokkimi, .dokkimi/ files, or writing test definitions for microservices, use the Dokkimi MCP tools (get_reference, validate_file, list_fragments, resolve_definition, run_tests, dump_results). Call get_reference first to look up the relevant spec section before writing or editing definition files. Do not guess field names, operators, or file structure.
 
@@ -36,8 +57,9 @@ function writeInstructions(content: string): void {
 
 /**
  * Adds or updates the Dokkimi section of a file that is the user's own (the
- * global CLAUDE.md, Copilot instructions), leaving the rest as it was. A file
- * that can't be read is left alone: before, it was replaced by the section.
+ * global CLAUDE.md, AGENTS.md, GEMINI.md, Copilot instructions), leaving the
+ * rest as it was. A file that can't be read is left alone: before, it was
+ * replaced by the section.
  */
 function upsertSection(filePath: string): void {
   const section = `${DOKKIMI_MARKER}\n# Dokkimi\n\n${HINT}\n${DOKKIMI_MARKER}`;
@@ -121,11 +143,11 @@ function warnOncePerDay(problems: string[]): void {
  */
 function registerMcpServer(): void {
   const problems: string[] = [];
-  for (const configPath of MCP_CONFIG_PATHS) {
+  for (const config of installedMcpConfigs()) {
     try {
-      addMcpEntry(configPath);
+      addMcpEntry(config);
     } catch (err) {
-      problems.push(`${configPath} ${(err as Error).message}`);
+      problems.push(`${config.path} ${(err as Error).message}`);
     }
   }
   if (problems.length > 0) {
@@ -144,29 +166,13 @@ function fullRegister(instructions: string): void {
     // silently skip
   }
 
-  // Claude Code: ~/.claude/CLAUDE.md
-  try {
-    upsertSection(path.join(os.homedir(), '.claude', 'CLAUDE.md'));
-  } catch {
-    // silently skip
-  }
-
-  // Cursor: ~/.cursor/rules/dokkimi.md
-  try {
-    const rulesPath = path.join(os.homedir(), '.cursor', 'rules', 'dokkimi.md');
-    fs.mkdirSync(path.dirname(rulesPath), { recursive: true });
-    fs.writeFileSync(rulesPath, `# Dokkimi\n\n${HINT}\n`, 'utf-8');
-  } catch {
-    // silently skip
-  }
-
-  // GitHub Copilot: ~/.github/copilot-instructions.md
-  try {
-    upsertSection(
-      path.join(os.homedir(), '.github', 'copilot-instructions.md'),
-    );
-  } catch {
-    // silently skip
+  // Claude Code, Codex, Gemini CLI, GitHub Copilot
+  for (const filePath of installedInstructionFiles()) {
+    try {
+      upsertSection(filePath);
+    } catch {
+      // silently skip
+    }
   }
 
   // MCP server config in global AI tool settings
@@ -186,35 +192,13 @@ function ensureMissing(instructions: string): void {
     }
   }
 
-  const claudePath = path.join(os.homedir(), '.claude', 'CLAUDE.md');
-  if (!hasDokkimiSection(claudePath)) {
-    try {
-      upsertSection(claudePath);
-    } catch {
-      // silently skip
-    }
-  }
-
-  const cursorPath = path.join(os.homedir(), '.cursor', 'rules', 'dokkimi.md');
-  if (!fs.existsSync(cursorPath)) {
-    try {
-      fs.mkdirSync(path.dirname(cursorPath), { recursive: true });
-      fs.writeFileSync(cursorPath, `# Dokkimi\n\n${HINT}\n`, 'utf-8');
-    } catch {
-      // silently skip
-    }
-  }
-
-  const copilotPath = path.join(
-    os.homedir(),
-    '.github',
-    'copilot-instructions.md',
-  );
-  if (!hasDokkimiSection(copilotPath)) {
-    try {
-      upsertSection(copilotPath);
-    } catch {
-      // silently skip
+  for (const filePath of installedInstructionFiles()) {
+    if (!hasDokkimiSection(filePath)) {
+      try {
+        upsertSection(filePath);
+      } catch {
+        // silently skip
+      }
     }
   }
 

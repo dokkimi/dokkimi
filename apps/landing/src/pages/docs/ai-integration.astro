@@ -8,7 +8,7 @@ import CodeBlock from '../../components/CodeBlock.astro';
   <p class="subtitle">Dokkimi ships with a full MCP server and auto-configures your AI agent on install. No setup required.</p>
 
   <h2>MCP server</h2>
-  <p>Dokkimi includes a <a href="https://modelcontextprotocol.io" target="_blank" rel="noopener noreferrer">Model Context Protocol</a> (MCP) server that gives your AI agent direct access to Dokkimi's capabilities as native tool calls. When you install Dokkimi, it automatically registers the MCP server with Claude Code and Cursor (GitHub Copilot gets a context file instead; see <a href="#auto-registration">Auto-registration</a>) — your agent can validate, run, and debug tests without shelling out to the CLI.</p>
+  <p>Dokkimi includes a <a href="https://modelcontextprotocol.io" target="_blank" rel="noopener noreferrer">Model Context Protocol</a> (MCP) server that gives your AI agent direct access to Dokkimi's capabilities as native tool calls. When you install Dokkimi, it registers the MCP server with Claude Code, Cursor, Codex, Gemini CLI and GitHub Copilot (see <a href="#auto-registration">Auto-registration</a>). Your agent validates, runs, and debugs tests through tool calls instead of shelling out to the CLI.</p>
 
   <p>The MCP server exposes these tool groups:</p>
 
@@ -87,19 +87,24 @@ import CodeBlock from '../../components/CodeBlock.astro';
   </ol>
 
   <h2 id="auto-registration">Auto-registration</h2>
-  <p>When you install Dokkimi, it automatically configures itself with every supported AI tool:</p>
+  <p>When you install Dokkimi, it adds its MCP server and an instructions file to each supported AI tool:</p>
   <table>
     <thead>
-      <tr><th>Tool</th><th>What gets configured</th></tr>
+      <tr><th>Tool</th><th>MCP server</th><th>Instructions</th></tr>
     </thead>
     <tbody>
-      <tr><td>Claude Code</td><td>MCP server in <code>~/.claude.json</code>, context in <code>~/.claude/CLAUDE.md</code></td></tr>
-      <tr><td>Cursor</td><td>MCP server in <code>~/.cursor/mcp.json</code>, rules in <code>~/.cursor/rules/dokkimi.md</code></td></tr>
-      <tr><td>GitHub Copilot</td><td>Context in <code>~/.github/copilot-instructions.md</code></td></tr>
+      <tr><td>Claude Code</td><td><code>~/.claude.json</code>, or <code>$CLAUDE_CONFIG_DIR/.claude.json</code> if <code>CLAUDE_CONFIG_DIR</code> is set</td><td><code>~/.claude/CLAUDE.md</code></td></tr>
+      <tr><td>Cursor</td><td><code>~/.cursor/mcp.json</code></td><td>None (Cursor reads global rules only from its settings)</td></tr>
+      <tr><td>Codex (CLI, IDE extension and desktop app)</td><td><code>~/.codex/config.toml</code>, or <code>$CODEX_HOME/config.toml</code> if <code>CODEX_HOME</code> is set</td><td><code>~/.codex/AGENTS.md</code></td></tr>
+      <tr><td>Gemini CLI</td><td><code>~/.gemini/settings.json</code>, or <code>$GEMINI_CLI_HOME/.gemini/settings.json</code> if <code>GEMINI_CLI_HOME</code> is set</td><td><code>~/.gemini/GEMINI.md</code></td></tr>
+      <tr><td>GitHub Copilot (VS Code and Copilot CLI)</td><td><code>~/.copilot/mcp-config.json</code>, or <code>$COPILOT_HOME/mcp-config.json</code> if <code>COPILOT_HOME</code> is set</td><td><code>~/.copilot/copilot-instructions.md</code></td></tr>
     </tbody>
   </table>
+  <p>Dokkimi configures a tool only when its folder (<code>~/.claude</code>, <code>~/.cursor</code>, <code>~/.codex</code>, <code>~/.gemini</code> or <code>~/.copilot</code>) exists, so it never creates config files for tools you don't use. Every <code>dokkimi</code> command repeats this, so a tool you install later is configured the next time you run Dokkimi. In Codex's <code>config.toml</code>, Dokkimi adds a <code>[mcp_servers.dokkimi]</code> block between <code># dokkimi</code> marker comments.</p>
   <p>The complete Dokkimi specification is written to <code>~/.dokkimi/dokkimi-instructions.md</code> and referenced from each tool's context. This means your agent knows the full definition format, all assertion operators, and every CLI command — without you pointing it to docs.</p>
-  <p>An existing <code>dokkimi</code> MCP entry is never overwritten, and a config file that can't be read as JSON is left untouched. Run <code>dokkimi doctor</code> to check registration.</p>
+  <p>An existing <code>dokkimi</code> MCP entry is never overwritten, and a config file that Dokkimi can't fully read is left untouched. <code>dokkimi doctor</code> reports registration problems for each tool, and <code>dokkimi uninstall</code> removes every entry and section Dokkimi added.</p>
+  <p>Any other agent that speaks MCP can use the server. Add it to that agent's MCP configuration:</p>
+  <CodeBlock code={`{ "command": "dokkimi", "args": ["mcp"] }`} lang="json" />
 
   <h2>Writing tests with AI</h2>
   <p>Just describe what you want to test. Your AI assistant already has the full Dokkimi spec in context:</p>

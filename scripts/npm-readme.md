@@ -6,7 +6,7 @@ Dokkimi spins up isolated Docker environments from simple YAML/JSON definitions.
 
 ## Built for AI-Assisted Development
 
-Dokkimi ships with a built-in [MCP server](https://modelcontextprotocol.io/) that gives your AI coding agent full access to the testing workflow. On first run, the MCP server auto-registers with Claude Code and Cursor — no manual configuration needed.
+Dokkimi ships with a built-in [MCP server](https://modelcontextprotocol.io/) that gives your AI coding agent full access to the testing workflow. On first run, the MCP server registers itself with each of Claude Code, Cursor, Codex, Gemini CLI and GitHub Copilot that's installed (its folder, such as `~/.claude` or `~/.codex`, exists). Any other MCP agent can run it with `{"command": "dokkimi", "args": ["mcp"]}`.
 
 Your AI agent can:
 

@@ -13,8 +13,14 @@ jest.mock('../lib/cli-utils', () => {
 jest.mock('../lib/update-check', () => ({
   getUpdateStatus: jest.fn(),
 }));
+const MOCK_INSTALLED = [
+  { path: '/home/.claude.json', dir: '/home/.claude' },
+  { path: '/home/.cursor/mcp.json', dir: '/home/.cursor' },
+  { path: '/home/.codex/config.toml', dir: '/home/.codex' },
+];
+let mockInstalled = MOCK_INSTALLED;
 jest.mock('../lib/mcp-config', () => ({
-  MCP_CONFIG_PATHS: ['/home/.claude.json', '/home/.cursor/mcp.json'],
+  installedMcpConfigs: () => mockInstalled,
   getMcpConfigProblem: jest.fn(),
 }));
 jest.mock('fs');
@@ -217,8 +223,12 @@ describe('doctor', () => {
 
   it('unusable MCP config is a warning, never a failure', async () => {
     setupAllPassing();
-    mockMcpProblem.mockImplementation((p: string) =>
-      p.endsWith('.claude.json') ? `${p} is not valid JSON` : null,
+    mockMcpProblem.mockImplementation(({ path: p }: { path: string }) =>
+      p.endsWith('.claude.json')
+        ? `${p} is not valid JSON`
+        : p.endsWith('.toml')
+          ? `${p} is not valid TOML`
+          : null,
     );
 
     await doctor(['--json']);
@@ -232,7 +242,32 @@ describe('doctor', () => {
     expect(check).toMatchObject({
       passed: false,
       warning: true,
-      detail: '/home/.claude.json is not valid JSON',
+      detail:
+        '/home/.claude.json is not valid JSON; /home/.codex/config.toml is not valid TOML',
+    });
+    expect(mockMcpProblem.mock.calls.map((c) => c[0].path)).toEqual([
+      '/home/.claude.json',
+      '/home/.cursor/mcp.json',
+      '/home/.codex/config.toml',
+    ]);
+  });
+
+  it('passes the MCP check when no AI tool is installed', async () => {
+    setupAllPassing();
+    mockInstalled = [];
+    try {
+      await doctor(['--json']);
+    } finally {
+      mockInstalled = MOCK_INSTALLED;
+    }
+
+    const output = JSON.parse(consoleSpy.mock.calls[0][0] as string);
+    const check = output.checks.find(
+      (c: { name: string }) => c.name === 'MCP Config',
+    );
+    expect(check).toMatchObject({
+      passed: true,
+      detail: 'no supported AI tools found',
     });
   });
 

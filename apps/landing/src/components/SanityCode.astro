@@ -1,5 +1,7 @@
 ---
+import CodeBlock from './CodeBlock.astro';
+
 const { node } = Astro.props;
 ---
 
-<pre><code class={node.language ? `language-${node.language}` : ''}>{node.code}</code></pre>
+<CodeBlock code={node.code ?? ''} lang={node.language || 'text'} />

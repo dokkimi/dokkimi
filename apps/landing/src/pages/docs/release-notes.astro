@@ -153,7 +153,7 @@ import CodeBlock from '../../components/CodeBlock.astro';
   </ul>
 
   <h2>v0.5.10</h2>
-  <p><time datetime="2026-09-16">September 16, 2026</time></p>
+  <p><time datetime="2026-09-17">September 17, 2026</time></p>
 
   <h3>Reliable log capture</h3>
   <p>Captured traffic could occasionally go missing under load — an assertion would see 2 requests when your service made 3, or <code>dokkimi inspect</code> would show fewer queries than actually ran. This release makes capture delivery reliable end to end.</p>
@@ -165,7 +165,7 @@ import CodeBlock from '../../components/CodeBlock.astro';
   <p>If you ever saw an intermittent assertion failure claiming fewer requests, queries, or messages than your test actually produced &mdash; that was this, and it's fixed.</p>
 
   <h2>v0.5.9</h2>
-  <p><time datetime="2026-09-16">September 16, 2026</time></p>
+  <p><time datetime="2026-09-17">September 17, 2026</time></p>
 
   <h3>Better update visibility</h3>
   <p>Knowing a new version exists — and how to get it — no longer depends on catching a single banner.</p>
@@ -227,7 +227,7 @@ import CodeBlock from '../../components/CodeBlock.astro';
     env:
       - name: QUEUE_URL
         value: amqp://rabbitmq:5672`} lang="yaml" />
-  <p>Workers support <code>mountFiles</code>, <code>env</code>, <code>entrypoint</code>, <code>image</code>, and registry auth &mdash; same as SERVICE minus <code>port</code> and <code>healthCheck</code>. See the <a href="/docs/services#worker-items">Services</a> docs for details.</p>
+  <p>Workers support <code>mountFiles</code>, <code>env</code>, <code>entrypoint</code>, <code>image</code>, and registry auth &mdash; same as SERVICE minus <code>port</code> and <code>healthCheck</code>. See the <a href="/docs/services#workers">Services</a> docs for details.</p>
 
   <h3>formData support</h3>
   <p><code>httpRequest</code> actions can now send <code>multipart/form-data</code> requests. String values become plain form fields, objects with <code>filename</code> + <code>content</code> become file upload parts.</p>
@@ -244,7 +244,7 @@ import CodeBlock from '../../components/CodeBlock.astro';
     tags:
       - alpha
       - beta`} lang="yaml" />
-  <p>Array values are sent as repeated <code>key[]</code> fields. The multipart boundary is set automatically &mdash; user-provided <code>Content-Type</code> headers are ignored when <code>formData</code> is present. See the <a href="/docs/actions#form-data">Actions</a> docs for details.</p>
+  <p>Array values are sent as repeated <code>key[]</code> fields. The multipart boundary is set automatically &mdash; user-provided <code>Content-Type</code> headers are ignored when <code>formData</code> is present. See the <a href="/docs/actions#form-data-file-uploads">Actions</a> docs for details.</p>
 
   <h3>queryParams</h3>
   <p>Structured query parameters with proper URL encoding, replacing manual string concatenation in URLs.</p>
@@ -576,7 +576,7 @@ items:
   <p><time datetime="2026-05-11">May 11, 2026</time></p>
   <ul>
     <li>Fixed a console log race condition that could cause garbled output during concurrent logging</li>
-    <li>First public open-source release under the Elastic License 2.0</li>
+    <li>First public release, source-available under the Elastic License 2.0</li>
     <li>Added SECURITY.md and CODE_OF_CONDUCT.md</li>
   </ul>
 

@@ -47,7 +47,14 @@ const mockConfig = { DOKKIMI_VERSION: '1.2.3' };
 jest.mock('@dokkimi/config', () => mockConfig);
 
 jest.mock('./mcp-config', () => ({
-  MCP_CONFIG_PATHS: ['/mock-home/.claude.json', '/mock-home/.cursor/mcp.json'],
+  CLAUDE_DIR: '/mock-home/.claude',
+  CODEX_DIR: '/mock-home/.codex',
+  GEMINI_DIR: '/mock-home/.gemini',
+  COPILOT_DIR: '/mock-home/.copilot',
+  installedMcpConfigs: () => [
+    { path: '/mock-home/.claude.json' },
+    { path: '/mock-home/.cursor/mcp.json' },
+  ],
   addMcpEntry: jest.fn(),
 }));
 
@@ -62,12 +69,19 @@ const DOKKIMI_DIR = path.join('/mock-home', '.dokkimi');
 const INSTRUCTIONS_PATH = path.join(DOKKIMI_DIR, 'dokkimi-instructions.md');
 const VERSION_PATH = path.join(DOKKIMI_DIR, '.version');
 const CLAUDE_MD_PATH = path.join('/mock-home', '.claude', 'CLAUDE.md');
-const CURSOR_PATH = path.join('/mock-home', '.cursor', 'rules', 'dokkimi.md');
-const COPILOT_PATH = path.join(
-  '/mock-home',
-  '.github',
-  'copilot-instructions.md',
-);
+const CODEX_DIR = path.join('/mock-home', '.codex');
+const GEMINI_DIR = path.join('/mock-home', '.gemini');
+const COPILOT_DIR = path.join('/mock-home', '.copilot');
+const CODEX_PATH = path.join(CODEX_DIR, 'AGENTS.md');
+const GEMINI_PATH = path.join(GEMINI_DIR, 'GEMINI.md');
+const COPILOT_PATH = path.join(COPILOT_DIR, 'copilot-instructions.md');
+// existsSync is answered from mockFs, so a key marks a dir as existing
+const CLAUDE_DIR = path.join('/mock-home', '.claude');
+const installTools = () => {
+  for (const dir of [CODEX_DIR, GEMINI_DIR, COPILOT_DIR]) {
+    mockFs[dir] = '';
+  }
+};
 
 // The source instructions file that readInstructionsSource reads via __dirname
 // __dirname at runtime points to the dist/lib dir, so the source is at ../dokkimi-instructions.md
@@ -96,7 +110,18 @@ describe('registerLlmContext', () => {
     jest.clearAllMocks();
     mockReadFileSync.mockImplementation(readMockFile);
     clearMockFs();
+    // Claude Code is installed unless a test says otherwise
+    mockFs[CLAUDE_DIR] = '';
     mockConfig.DOKKIMI_VERSION = '1.2.3';
+  });
+
+  it('skips CLAUDE.md when Claude Code is not installed', () => {
+    mockFs[INSTRUCTIONS_SOURCE] = '# Dokkimi Instructions\nTest content';
+    delete mockFs[CLAUDE_DIR];
+
+    registerLlmContext();
+
+    expect(mockFs[CLAUDE_MD_PATH]).toBeUndefined();
   });
 
   it('does nothing when instructions source is missing', () => {
@@ -110,6 +135,7 @@ describe('registerLlmContext', () => {
   it('creates all LLM context files on first run (no cached version)', () => {
     // Provide the source instructions
     mockFs[INSTRUCTIONS_SOURCE] = '# Dokkimi Instructions\nTest content';
+    installTools();
 
     registerLlmContext();
 
@@ -130,15 +156,39 @@ describe('registerLlmContext', () => {
     // Should write CLAUDE.md (via upsertSection)
     expect(mockFs[CLAUDE_MD_PATH]).toContain('<!-- dokkimi -->');
 
-    // Should write Cursor rules
-    expect(mockWriteFileSync).toHaveBeenCalledWith(
-      CURSOR_PATH,
-      expect.stringContaining('# Dokkimi'),
-      'utf-8',
-    );
+    // Should write Codex, Gemini and Copilot instructions
+    for (const p of [CODEX_PATH, GEMINI_PATH, COPILOT_PATH]) {
+      expect(mockFs[p]).toContain('<!-- dokkimi -->');
+    }
+  });
 
-    // Should write Copilot instructions
-    expect(mockFs[COPILOT_PATH]).toContain('<!-- dokkimi -->');
+  it.each(['1.2.3', '1.0.0'])(
+    'skips the instructions of tools that are not installed (stored version %s)',
+    (storedVersion) => {
+      mockFs[INSTRUCTIONS_SOURCE] = '# Instructions';
+      mockFs[VERSION_PATH] = storedVersion;
+      mockFs[GEMINI_DIR] = '';
+
+      registerLlmContext();
+
+      expect(mockFs[GEMINI_PATH]).toContain('<!-- dokkimi -->');
+      expect(mockFs[CLAUDE_MD_PATH]).toContain('<!-- dokkimi -->');
+      const written = mockSafeWrite.mock.calls.map((c) => c[0]);
+      expect(written).not.toContain(CODEX_PATH);
+      expect(written).not.toContain(COPILOT_PATH);
+    },
+  );
+
+  it("adds the section to the user's AGENTS.md and keeps the rest", () => {
+    mockFs[INSTRUCTIONS_SOURCE] = '# Instructions';
+    installTools();
+    mockFs[CODEX_PATH] = '# My agents rules\n';
+
+    registerLlmContext();
+
+    expect(mockFs[CODEX_PATH]).toMatch(
+      /^# My agents rules\n\n<!-- dokkimi -->\n# Dokkimi\n[\s\S]*<!-- dokkimi -->\n$/,
+    );
   });
 
   it('creates/updates Claude CLAUDE.md with Dokkimi section', () => {
@@ -156,21 +206,9 @@ describe('registerLlmContext', () => {
     expect(content).toContain('dokkimi-instructions.md');
   });
 
-  it('creates Cursor rules file', () => {
-    mockFs[INSTRUCTIONS_SOURCE] = '# Instructions';
-
-    registerLlmContext();
-
-    const cursorCall = mockWriteFileSync.mock.calls.find(
-      (c) => c[0] === CURSOR_PATH,
-    );
-    expect(cursorCall).toBeDefined();
-    const content = cursorCall![1] as string;
-    expect(content).toContain('# Dokkimi');
-  });
-
   it('creates Copilot instructions file', () => {
     mockFs[INSTRUCTIONS_SOURCE] = '# Instructions';
+    installTools();
 
     registerLlmContext();
 
@@ -190,7 +228,6 @@ describe('registerLlmContext', () => {
     mockFs[INSTRUCTIONS_PATH] = '# existing instructions';
     mockFs[CLAUDE_MD_PATH] =
       'existing\n\n<!-- dokkimi -->\n# Dokkimi\nhint\n<!-- dokkimi -->\n';
-    mockFs[CURSOR_PATH] = '# Dokkimi\n\nhint\n';
     mockFs[COPILOT_PATH] =
       '<!-- dokkimi -->\n# Dokkimi\nhint\n<!-- dokkimi -->\n';
 
@@ -231,6 +268,7 @@ describe('registerLlmContext', () => {
   it('ensures missing files are created even when version matches', () => {
     mockFs[INSTRUCTIONS_SOURCE] = '# Instructions';
     mockFs[VERSION_PATH] = '1.2.3'; // Version matches — triggers ensureMissing path
+    installTools();
 
     // Instructions file doesn't exist — should be created
     // Claude MD doesn't exist — should be created
@@ -248,13 +286,6 @@ describe('registerLlmContext', () => {
 
     // Should write CLAUDE.md
     expect(mockFs[CLAUDE_MD_PATH]).toContain('<!-- dokkimi -->');
-
-    // Should write Cursor rules
-    expect(mockWriteFileSync).toHaveBeenCalledWith(
-      CURSOR_PATH,
-      expect.stringContaining('# Dokkimi'),
-      'utf-8',
-    );
 
     // Should write Copilot
     expect(mockFs[COPILOT_PATH]).toContain('<!-- dokkimi -->');
@@ -342,11 +373,11 @@ describe('registerLlmContext', () => {
       });
 
     it.each(['1.2.3', '1.0.0'])(
-      'registers in every config file (stored version %s)',
+      'registers in every installed tool config (stored version %s)',
       (storedVersion) => {
         mockFs[VERSION_PATH] = storedVersion;
         registerLlmContext();
-        expect(mockAddMcpEntry.mock.calls.map((c) => c[0])).toEqual([
+        expect(mockAddMcpEntry.mock.calls.map((c) => c[0].path)).toEqual([
           '/mock-home/.claude.json',
           '/mock-home/.cursor/mcp.json',
         ]);
