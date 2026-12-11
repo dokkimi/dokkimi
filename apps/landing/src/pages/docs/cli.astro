@@ -79,7 +79,7 @@ dokkimi run auth --watch`} lang="bash" />
   <p>The run exits 0 only when every definition passed. It exits 1 when any failed, was cancelled, never ran or is invalid, when the target matches nothing, and on an unknown option. Each definition ends as <code>PASSED</code>, <code>FAILED</code>, <code>CANCELLED</code>, <code>NOT RUN</code> or <code>INVALID</code>, and the summary counts each one (<code>3 of 4 definitions passed: 1 not run.</code>). Invalid definitions are listed with the run, after every file's errors and warnings.</p>
 
   <h3>Post-run inspect prompt</h3>
-  <p>After a run completes (TTY only, non-watch), the CLI prompts: <code>Press i to inspect results, or any other key to exit...</code>. In CI/non-TTY environments, this is skipped.</p>
+  <p>After a run completes (TTY only, non-watch), the CLI prompts: <code>Press i to inspect results, b to review baselines, or any other key to exit...</code> (the <code>b</code> option appears only when pending baselines exist). In CI/non-TTY environments, this is skipped.</p>
 
   <h2>dokkimi inspect</h2>
   <p>Full-screen interactive TUI for drilling into test results and traffic logs. Uses the terminal's alternate screen buffer. Use <code>--run</code> to pick an earlier run from the history instead of the latest.</p>
@@ -214,7 +214,7 @@ dokkimi junit --summary                    # Markdown summary instead of XML`} l
     <li>Docker daemon is running</li>
     <li>Docker has sufficient resources</li>
     <li>Dokkimi internal components are deployed</li>
-    <li>The MCP server is registered with your AI tools</li>
+    <li>The MCP server and instructions are registered with each AI tool (each of Claude Code, Cursor, Codex, Gemini CLI and GitHub Copilot that's installed), with problems reported per tool</li>
   </ul>
   <p>Each check reports pass, warn, or fail with a fix suggestion. Use <code>--json</code> for machine-readable output.</p>
 
@@ -249,10 +249,10 @@ dokkimi validate .dokkimi/auth.json  # Validate a specific file`} lang="bash" />
   <p>Interactive settings editor. Opens a full-screen menu with categories for concurrency (max parallel environments, max booting environments) and telemetry. Settings are saved to <code>~/.dokkimi/config.json</code>.</p>
 
   <h3>dokkimi mcp</h3>
-  <p>Starts the MCP server in stdio mode for AI tool integration. This is registered automatically on install for Claude Code and Cursor — you typically only need this command to manually restart the server if it stops responding.</p>
+  <p>Starts the MCP server in stdio mode for AI tool integration. Install registers it with Claude Code, Cursor, Codex, Gemini CLI and GitHub Copilot (see <a href="/docs/ai-integration#auto-registration">Auto-registration</a>). To use it with another MCP agent, configure that agent to run <code>dokkimi mcp</code>.</p>
 
   <h3>dokkimi uninstall</h3>
-  <p>Fully removes Dokkimi: stops services, removes Docker containers/networks/images, deletes <code>~/.dokkimi/</code>, and removes AI tool configuration entries.</p>
+  <p>Fully removes Dokkimi: stops services, removes Docker containers/networks/images, deletes <code>~/.dokkimi/</code>, and removes the MCP entries and instructions it added for Claude Code, Cursor, Codex, Gemini CLI and GitHub Copilot.</p>
 
   <h3>dokkimi version</h3>
   <p>Prints the installed version.</p>

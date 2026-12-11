@@ -607,6 +607,7 @@ A message broker instance with a transparent proxy sidecar that captures all pub
 | Field         | Type              | Default | Description                                                                                                                                                |
 | ------------- | ----------------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `description` | string            | —       | Human-readable description (max 500 chars)                                                                                                                 |
+| `version`     | string            | —       | Image version tag: `"3.13"` gives `rabbitmq:3.13`, `"4.0.0"` gives `apache/kafka:4.0.0`. Must start with a digit                                           |
 | `image`       | string            | —       | Custom Docker image (e.g. `"rabbitmq:3.13-management"`, `"apache/kafka:3.9"`)                                                                              |
 | `port`        | integer (1-65535) | —       | Port services connect to (default: 5672 for AMQP, 9092 for Kafka). Not 4369, 10672 or 30672 (AMQP), or 9093 or 19092 (Kafka): the broker uses those itself |
 | `healthCheck` | string            | —       | Health check endpoint or `"tcp"`                                                                                                                           |

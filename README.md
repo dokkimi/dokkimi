@@ -161,9 +161,9 @@ The `[target]` argument is flexible — pass a directory, a specific file, a glo
 
 ## Built for AI-Assisted Development
 
-Dokkimi definitions are designed for coding agents. Let Claude, Cursor, or Copilot write and debug your tests.
+Dokkimi definitions are designed for coding agents. Let Claude Code, Cursor, Codex, Gemini CLI or GitHub Copilot write and debug your tests.
 
-- **Auto-registers with your AI tools** — on first run, Dokkimi installs context into Claude Code, Cursor, and GitHub Copilot so your AI assistant understands the `.dokkimi/` definition format.
+- **Auto-registers with your AI tools** — on first run, Dokkimi registers its MCP server and an instructions file with each of Claude Code, Cursor, Codex, Gemini CLI and GitHub Copilot that's installed (its folder, such as `~/.claude` or `~/.codex`, exists), so your AI assistant understands the `.dokkimi/` definition format. Any other MCP agent can run the server with `{"command": "dokkimi", "args": ["mcp"]}`.
 - **AI-readable definition format** — YAML/JSON definitions are structured data that LLMs can read, generate, and modify accurately. Ask your AI to "write a test definition for the checkout flow" and it just works.
 - **`dokkimi dump`** — exports a complete JSON snapshot of your last run (traffic logs, test results, assertions, errors) formatted for LLM context. Paste it into your AI tool to debug failures without manually digging through logs.
 - **1,000+ line reference spec** — the full definition reference (`dokkimi-instructions.md`) is automatically available to your AI agent, covering every field, type, and pattern.

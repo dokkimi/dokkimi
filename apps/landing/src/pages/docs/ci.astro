@@ -279,7 +279,7 @@ dokkimi junit --summary                 # Markdown summary instead of XML`} lang
     docker pull ghcr.io/dokkimi/interceptor:$V
     docker pull ghcr.io/dokkimi/test-agent:$V`} lang="bash" />
   <p>Sidecar images are tagged with the CLI's version, so pull that tag (not <code>:latest</code>), after the CLI is installed.</p>
-  <p>Only <code>dnsmasq</code>, <code>interceptor</code>, and <code>test-agent</code> are needed for every run. DB proxy images (<code>db-proxy-postgres</code>, <code>db-proxy-mysql</code>, etc.) are only needed if your definitions include databases.</p>
+  <p>Only <code>dnsmasq</code>, <code>interceptor</code>, and <code>test-agent</code> are needed for every run. DB proxy images (<code>db-proxy-postgres</code>, <code>db-proxy-mysql</code>, etc.) are only needed if your definitions include databases, broker proxy images (<code>broker-proxy-amqp</code>, <code>broker-proxy-kafka</code>) only if they include brokers, and <code>chromedp/headless-shell</code> only if they include UI actions.</p>
 
   <h3>UI test viewport</h3>
   <p>Dokkimi sets a default browser viewport of 1280x720 for UI tests. Override it globally via environment variables, or per-test with the <code>viewport</code> sub-step:</p>

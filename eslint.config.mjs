@@ -53,6 +53,15 @@ export default tseslint.config(
   },
 
   {
+    // Landing page scripts run in the browser as ES modules
+    files: ['apps/landing/src/scripts/**/*.js'],
+    languageOptions: {
+      globals: globals.browser,
+      sourceType: 'module',
+    },
+  },
+
+  {
     files: [
       'scripts/**/*.{js,cjs,mjs}',
       'tools/**/*.{js,cjs}',

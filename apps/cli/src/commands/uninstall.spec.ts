@@ -15,8 +15,16 @@ jest.mock('../lib/cli-utils', () => ({
 }));
 
 jest.mock('../lib/mcp-config', () => ({
-  MCP_CONFIG_PATHS: ['/home/.claude.json', '/home/.cursor/mcp.json'],
+  MCP_CONFIGS: [
+    { path: '/home/.claude.json' },
+    { path: '/home/.cursor/mcp.json' },
+    { path: '/home/.codex/config.toml', optional: true },
+  ],
   removeMcpEntry: jest.fn(),
+}));
+
+jest.mock('../lib/llm-context-register', () => ({
+  INSTRUCTION_FILES: ['/home/.claude/CLAUDE.md', '/home/.codex/AGENTS.md'],
 }));
 
 jest.mock('@dokkimi/service-manager', () => ({
@@ -140,13 +148,38 @@ describe('uninstall', () => {
 
     await uninstall([]);
 
-    expect(removeMcpEntry).toHaveBeenCalledTimes(2);
+    expect(removeMcpEntry).toHaveBeenCalledTimes(3);
     expect(consoleLogSpy).toHaveBeenCalledWith(
       expect.stringContaining('/home/.claude.json: is not valid JSON'),
     );
     expect(consoleLogSpy).toHaveBeenCalledWith(
       expect.stringContaining('Dokkimi has been removed'),
     );
+  });
+
+  it('removes the Dokkimi section and entry from every tool, installed or not', async () => {
+    mockPrompt.mockResolvedValue('y');
+    mockExistsSync.mockImplementation(
+      (p: string) => p === '/home/.codex/AGENTS.md',
+    );
+    mockReadFileSync.mockReturnValue(
+      '# Mine\n\n<!-- dokkimi -->\n# Dokkimi\nhint\n<!-- dokkimi -->\n',
+    );
+
+    await uninstall([]);
+
+    expect(mockWriteFileSync).toHaveBeenCalledWith(
+      '/home/.codex/AGENTS.md',
+      '# Mine\n',
+      'utf-8',
+    );
+    expect(
+      (removeMcpEntry as jest.Mock).mock.calls.map((c) => c[0].path),
+    ).toEqual([
+      '/home/.claude.json',
+      '/home/.cursor/mcp.json',
+      '/home/.codex/config.toml',
+    ]);
   });
 
   it('handles partial failures gracefully', async () => {

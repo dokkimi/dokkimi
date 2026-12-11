@@ -101,7 +101,7 @@ import CodeBlock from '../../components/CodeBlock.astro';
     </tbody>
   </table>
 
-  <p>The captured-data fields (<code>traffic</code>, <code>consoleLogs</code>, <code>dbLogs</code>, <code>messageLogs</code>) contain only entries from the current test's steps — traffic from one test is never visible in another.</p>
+  <p>The captured-data fields (<code>traffic</code>, <code>consoleLogs</code>, <code>dbLogs</code>, <code>messageLogs</code>) are scoped per step: they hold what was captured from the step's start until the step is checked. A <code>wait</code> step also sees the traffic of the step before it. See <a href="/docs/assertions">Assertions</a> for when a step is checked.</p>
 
   <p>See <a href="/docs/assertions">Assertions</a> for how to query this document and <a href="/docs/variables">Variables</a> for how to extract values from it.</p>
 
