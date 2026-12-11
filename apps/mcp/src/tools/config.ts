@@ -4,12 +4,11 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import {
   getConcurrencyPrefs,
   setConcurrencyPrefs,
-  getTelemetryPrefs,
-  setTelemetryPrefs,
   getMaxRunHistory,
   setMaxRunHistory,
   getUserPrefs,
 } from '@dokkimi/config';
+import { isTelemetryEnabled, setTelemetryEnabled } from '@dokkimi/telemetry';
 import { findDokkimiDir } from '../lib/dokkimi-dir';
 
 const DEFAULT_MAX_CONCURRENT_TESTS = 6;
@@ -66,7 +65,6 @@ export function registerGetConfig(server: McpServer): void {
     async () => {
       const projectPath = resolveProjectPath();
       const concurrency = getConcurrencyPrefs(projectPath);
-      const telemetry = getTelemetryPrefs();
       const maxRunHistory = getMaxRunHistory(projectPath);
 
       const config: Record<string, unknown> = {
@@ -87,7 +85,8 @@ export function registerGetConfig(server: McpServer): void {
           source: resolveSource('maxRunHistory', projectPath),
         },
         telemetry: {
-          value: telemetry?.enabled ?? true,
+          // What actually happens: DO_NOT_TRACK turns it off whatever was saved
+          value: isTelemetryEnabled(),
           default: true,
           source: resolveSource('telemetry', projectPath),
         },
@@ -238,12 +237,8 @@ export function registerSetConfig(server: McpServer): void {
                 isError: true,
               };
             }
-            const current = getTelemetryPrefs();
-            setTelemetryPrefs({
-              distinctId: current?.distinctId ?? '',
-              enabled: value,
-              firstRunNoticeSeen: current?.firstRunNoticeSeen ?? true,
-            });
+            // Also stops this running server's own tracking
+            setTelemetryEnabled(value);
             break;
           }
         }

@@ -32,7 +32,7 @@ Dokkimi gives you **isolated test environments on demand**:
 - **Isolated environments** — every test run gets its own Docker network with dedicated services, databases, and browser. No shared state. No corrupted tests.
 - **Variable extraction** — extract values from responses using JSONPath + regex capture groups, then use them in subsequent steps.
 - **Parallel test execution** — run steps in parallel within a test, and run multiple test definitions concurrently.
-- **Loop modifiers** — iterate over data with `forEach`, repeat numeric ranges with `for`, or poll with `repeat` + `until`. Loops work at every level: test, step, action, assertion block, and UI sub-step groups.
+- **Loop modifiers** — iterate over data with `forEach`, repeat numeric ranges with `for`, or poll with `repeat` + `until`. Loops work on tests, steps, assertion blocks, and UI sub-steps.
 - **Zero code changes** — your services run unmodified. Dokkimi wires up sidecars, routing, DNS, browser, and cleanup.
 
 ## Install
@@ -174,6 +174,7 @@ Image tags and other values can be centralized in `.dokkimi/config.yaml` using `
 | `dokkimi clean`             | Stop this project's instances, delete its runs    |
 | `dokkimi config`            | View and edit Dokkimi settings                    |
 | `dokkimi reboot`            | Restart Dokkimi services                          |
+| `dokkimi shutdown`          | Stop all running Dokkimi services                 |
 | `dokkimi uninstall`         | Remove Dokkimi from your system                   |
 | `dokkimi version`           | Show installed version                            |
 
