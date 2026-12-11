@@ -2,7 +2,7 @@ import * as path from 'path';
 import * as os from 'os';
 import { existsSync, readFileSync, readdirSync, statSync } from 'fs';
 import { PAD_LABEL } from '../lib/cli-utils';
-import { getMcpConfigProblem, MCP_CONFIG_PATHS } from '../lib/mcp-config';
+import { getMcpConfigProblem, installedMcpConfigs } from '../lib/mcp-config';
 import { getUpdateStatus } from '../lib/update-check';
 import { loadConfig } from '@dokkimi/config';
 import { getServiceStatus } from '@dokkimi/service-manager';
@@ -255,9 +255,15 @@ function checkRunStorage(): Check {
 }
 
 function checkMcpConfig(): Check {
-  const problems = MCP_CONFIG_PATHS.map(getMcpConfigProblem).filter(
-    (p) => p !== null,
-  );
+  const installed = installedMcpConfigs();
+  if (installed.length === 0) {
+    return {
+      name: 'MCP Config',
+      pass: true,
+      detail: 'no supported AI tools found',
+    };
+  }
+  const problems = installed.map(getMcpConfigProblem).filter((p) => p !== null);
   if (problems.length === 0) {
     return { name: 'MCP Config', pass: true, detail: 'registered' };
   }
@@ -266,7 +272,7 @@ function checkMcpConfig(): Check {
     pass: false,
     warning: true,
     detail: problems.join('; '),
-    fix: 'Fix the file, then run any dokkimi command to register, or add a "dokkimi" MCP server manually: {"command": "dokkimi", "args": ["mcp"]}',
+    fix: 'Fix the file, then run any dokkimi command to register, or add a "dokkimi" MCP server that runs `dokkimi mcp` manually',
   };
 }
 

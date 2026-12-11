@@ -48,12 +48,12 @@ import '../styles/home.css';
                   <div class="row"><span class="t">12:04:07.112</span><span class="r"><i class="k"></i>web <b>&rarr;</b> orders</span><span class="w">POST /orders</span><span class="d">total: 6540</span></div>
                   <div class="row"><span class="t">12:04:07.140</span><span class="r"><i class="k sql"></i>orders <b>&rarr;</b> orders-db</span><span class="w">INSERT INTO orders</span><span class="d">total = 6540</span></div>
                   <div class="row"><span class="t">12:04:07.163</span><span class="r"><i class="k"></i>orders <b>&rarr;</b> payments</span><span class="w">POST /charge</span><span class="d">amount: 6540</span></div>
-                  <div class="row"><span class="t">12:04:07.201</span><span class="r"><i class="k"></i>payments <b>&rarr;</b> api.processor.example</span><span class="w">POST /v1/charges</span><span class="d">amount: <span class="hl hl-wrong" id="h6450" data-circle="red">6450</span></span></div>
+                  <div class="row"><span class="t">12:04:07.201</span><span class="r"><i class="k"></i>payments <b>&rarr;</b> api.processor.example</span><span class="w">POST /v1/charges</span><span class="d">amount: <span class="hl hl-wrong" id="h-wrong" data-circle="red">654000</span></span></div>
                   <div class="row"><span class="t">12:04:07.236</span><span class="r"><i class="k msg"></i>payments <b>&rarr;</b> events</span><span class="w">payment.completed</span><span class="d">order: 1042</span></div>
                 </div>
                 <div class="fold" aria-hidden="true"><i></i><i></i><i></i></div>
               </div>
-              <div class="hero-note"><span class="pnote" id="hero-note" data-to="h6450" aria-hidden="true">the order said 6540</span></div>
+              <div class="hero-note"><span class="pnote" id="hero-note" data-to="h-wrong" aria-hidden="true">the order said 6540</span></div>
             </div>
           </div>
         </div>
@@ -66,20 +66,20 @@ import '../styles/home.css';
         <div class="bug-head">
           <div>
             <h2>Each service passed its own tests. The customer was still charged the wrong amount.</h2>
-            <p class="body">The order said 6540 and payments sent the processor 6450. Neither service looked wrong on its own, so every test stayed green. The mistake was in the message between them, and a customer was the first to notice.</p>
+            <p class="body">Orders sent the amount in cents and payments read it as dollars, so a $65.40 order was charged $6,540. Each service was right about its own side, so every test stayed green. The mistake was in the message between them, and a customer was the first to notice.</p>
           </div>
           <div class="ticket" id="ticket">
             <div class="ticket-top"><span class="label">Illustrative support ticket</span><span class="pill butter">Open</span></div>
             <p class="from">A customer</p>
-            <p class="msg">My order total was 65.40 but my card was charged 64.50. Can you check what happened?</p>
+            <p class="msg">My order was $65.40 but my card was charged $6,540.00. Can you check what happened?</p>
             <p class="when">Received 3 days after the release.</p>
           </div>
         </div>
         <div class="bug-stage pen-stage" id="bug-stage">
           <div class="who"><span class="badge"><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M2.5 7.5l3 3 6-7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>unit tests passed</span><svg class="who-svg" data-name="orders" data-color="#F6D27A" data-look="1" viewBox="-8 -30 116 140" aria-hidden="true"></svg></div>
           <div class="bug-mid">
-            <div class="tear bug-tear"><div class="tape torn"><div class="row big"><span class="l1"><i class="k"></i>payments <b>&rarr;</b> api.processor.example</span><span class="l2"><span>POST /v1/charges</span><span>amount: <span class="hl hl-wrong" id="b6450" data-circle="red">6450</span></span></span></div></div></div>
-            <div class="bug-note"><span class="pnote" id="bug-note" data-to="b6450" aria-hidden="true">should be 6540</span></div>
+            <div class="tear bug-tear"><div class="tape torn"><div class="row big"><span class="l1"><i class="k"></i>payments <b>&rarr;</b> api.processor.example</span><span class="l2"><span>POST /v1/charges</span><span>amount: <span class="hl hl-wrong" id="b-wrong" data-circle="red">654000</span></span></span></div></div></div>
+            <div class="bug-note"><span class="pnote" id="bug-note" data-to="b-wrong" aria-hidden="true">should be 6540</span></div>
           </div>
           <div class="who"><span class="badge"><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M2.5 7.5l3 3 6-7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>unit tests passed</span><svg class="who-svg" data-name="payments" data-color="#9ED9C0" data-look="-1" viewBox="-8 -30 116 140" aria-hidden="true"></svg></div>
         </div>
@@ -102,7 +102,7 @@ import '../styles/home.css';
               <div class="row row-optional" data-o="orders"><span class="t">12:04:07.140</span><span class="r"><i class="k sql"></i>orders <b>&rarr;</b> orders-db</span><span class="w">INSERT INTO orders</span><span class="d">total = 6540</span></div>
               <div class="row" data-o="orders"><span class="t">12:04:07.163</span><span class="r"><i class="k"></i>orders <b>&rarr;</b> payments</span><span class="w">POST /charge</span><span class="d">amount: 6540</span></div>
               <div class="row row-optional" data-o="payments" data-to="auth"><span class="t">12:04:07.170</span><span class="r"><i class="k"></i>payments <b>&rarr;</b> auth</span><span class="w">GET /verify</span><span class="d">200</span></div>
-              <div class="row pg" data-o="payments" data-to="api.processor.example"><span class="t">12:04:07.201</span><span class="r"><span class="count-badge" id="count-badge" title="count: 1">1</span>payments <b>&rarr;</b> api.processor.example</span><span class="w">POST /v1/charges</span><span class="d">amount: <span class="hl hl-wrong" id="how-hl" data-circle="red">6450</span></span></div>
+              <div class="row pg" data-o="payments" data-to="api.processor.example"><span class="t">12:04:07.201</span><span class="r"><span class="count-badge" id="count-badge" title="count: 1">1</span>payments <b>&rarr;</b> api.processor.example</span><span class="w">POST /v1/charges</span><span class="d">amount: <span class="hl hl-wrong" id="how-hl" data-circle="red">654000</span></span></div>
               <div class="row" data-o="payments" data-to="events"><span class="t">12:04:07.236</span><span class="r"><i class="k msg"></i>payments <b>&rarr;</b> events</span><span class="w">payment.completed</span><span class="d">order: 1042</span></div>
               <div class="row row-optional" data-o="events"><span class="t">12:04:07.240</span><span class="r"><i class="k msg"></i>events <b>&rarr;</b> notifications</span><span class="w">payment.completed</span><span class="d">order: 1042</span></div>
             </div>
@@ -116,7 +116,7 @@ import '../styles/home.css';
               </div>
             </div>
             <p class="caption-note">&ldquo;Payments called the processor exactly once, and the amount was 6540.&rdquo;</p>
-            <span class="result" id="result">&#x2715; expected 6540, got 6450</span>
+            <span class="result" id="result">&#x2715; expected 6540, got 654000</span>
           </div>
         </div>
         <p class="stack-note">Postgres, MySQL, MongoDB, Redis, RabbitMQ, Kafka and any HTTP API, with outside services replaced by mocks when you want them.</p>
@@ -149,22 +149,22 @@ import '../styles/home.css';
               <ol class="steps" id="ai-steps">
                 <li><span class="gl ok">&#x2713;</span><span>Picked up the failing test <span class="chip">checkout.yaml</span></span></li>
                 <li><span class="gl ok">&#x2713;</span><span>Ran it <span class="chip">run_tests</span></span></li>
-                <li><span class="gl no">&#x2715;</span><span>The processor was charged 6450 and the order total was 6540</span></li>
-                <li><span class="gl ok">&#x2713;</span><span>Fixed the amount mapping in <span class="chip">payments/src/charge.ts</span><div class="diff"><div class="minus">- amount: order.subtotalCents</div><div class="plus">+ amount: order.totalCents</div></div></span></li>
+                <li><span class="gl no">&#x2715;</span><span>The processor was charged 654000 and the order total was 6540</span></li>
+                <li><span class="gl ok">&#x2713;</span><span>Fixed the amount units in <span class="chip">payments/src/charge.ts</span><div class="diff"><div class="minus">- amount: req.amount * 100</div><div class="plus">+ amount: req.amount</div></div></span></li>
                 <li><span class="gl ok" id="ai-final">&#x2713;</span><span>Ran it again, and it passed</span></li>
               </ol>
             </div>
             <div class="tear ai-tape-wrap"><div class="tape torn ai-strip" id="ai-strip">
               <div class="row"><span class="t">12:04:07.163</span><span class="r"><i class="k"></i>orders <b>&rarr;</b> payments</span><span class="w">POST /charge</span><span class="d">amount: 6540</span></div>
-              <div class="row"><span class="t">12:04:07.201</span><span class="r"><i class="k"></i>payments <b>&rarr;</b> api.processor.example</span><span class="w">POST /v1/charges</span><span class="d">amount: <span class="hl hl-right" id="ai-hl" data-circle="red" data-strike="1" data-hidden="1"><span class="sr">6540</span><span class="amt" aria-hidden="true">6<span class="roll up" id="roll-a"><span class="strip"><i>4</i><i>5</i></span></span><span class="roll down" id="roll-b"><span class="strip"><i>4</i><i>5</i></span></span>0</span></span><span class="tickspot" id="ai-tick" data-tick="green"></span></span></div>
+              <div class="row"><span class="t">12:04:07.201</span><span class="r"><i class="k"></i>payments <b>&rarr;</b> api.processor.example</span><span class="w">POST /v1/charges</span><span class="d">amount: <span class="hl hl-right" id="ai-hl" data-circle="red" data-strike="1" data-hidden="1"><span class="sr">6540</span><span class="amt" aria-hidden="true">6540<span class="zz" id="ai-zz">00</span></span></span><span class="tickspot" id="ai-tick" data-tick="green"></span></span></div>
               <div class="row"><span class="t">12:04:07.236</span><span class="r"><i class="k msg"></i>payments <b>&rarr;</b> events</span><span class="w">payment.completed</span><span class="d">order: 1042</span></div>
               <div class="reader" id="ai-reader"></div>
             </div></div>
             <div class="ai-note"><span class="pnote green" id="ai-note" aria-hidden="true">6540 &#x2713;</span></div>
           </div>
           <div class="ai-copy">
-            <h2>Let your AI check its own work.</h2>
-            <p class="body">Dokkimi registers itself with Claude Code and Cursor when you install it. Your agent writes the test, runs it, reads what went wrong and fixes the code, so you can trust the change without reading every line of it.</p>
+            <h2>Built for coding agents.</h2>
+            <p class="body">Dokkimi provides everything needed for coding agents to write, run, debug, and iterate on Dokkimi tests.</p>
             <p class="small">Any agent that speaks MCP can use it.</p>
           </div>
         </div>
@@ -187,10 +187,10 @@ import '../styles/home.css';
                 <div class="pr-top"><span class="avatar"><img src="/logo-teal.png" alt=""></span><strong>github-actions</strong><span class="muted">bot &middot; commented</span></div>
                 <div class="pr-body">
                   <div class="pr-line"><span class="gl no">&#x2715;</span><strong>checkout.yaml failed</strong><span class="muted">11 of 12 passed</span></div>
-                  <div class="tear"><div class="tape quote torn"><div class="row"><span class="r">$.match.request.body.amount</span><span>expected: 6540</span><span>actual: <span class="hl hl-wrong" id="pr-hl">6450</span></span></div></div></div>
+                  <div class="tear"><div class="tape quote torn"><div class="row"><span class="r">$.match.request.body.amount</span><span>expected: 6540</span><span>actual: <span class="hl hl-wrong" id="pr-hl">654000</span></span></div></div></div>
                 </div>
               </div>
-              <div class="tevent" id="pr-2"><span>Coding agent pushed 1 commit</span><span class="chip">Fix amount mapping in payments</span></div>
+              <div class="tevent" id="pr-2"><span>Coding agent pushed 1 commit</span><span class="chip">Fix amount units in payments</span></div>
               <div class="tcard good" id="pr-3">
                 <div class="pr-top"><span class="avatar"><img src="/logo-teal.png" alt=""></span><strong>github-actions</strong><span class="muted">bot &middot; commented</span></div>
                 <div class="pr-body">
@@ -208,9 +208,9 @@ import '../styles/home.css';
       <div class="wrap">
         <div class="nb">
           <div>
-            <h2>Nothing to build or look after.</h2>
+            <h2>No test environments to maintain.</h2>
             <p class="body">Dokkimi works with any language that runs in Docker, and your services need no changes. Point it at the images you already have and your agent can have the first test running within minutes.</p>
-            <div class="chips"><span>Docker</span><span>Postgres</span><span>MySQL</span><span>MongoDB</span><span>Redis</span><span>RabbitMQ</span><span>Kafka</span><span>GitHub Actions</span><span>Claude Code</span><span>Cursor</span></div>
+            <div class="chips"><span>Docker</span><span>Postgres</span><span>MySQL</span><span>MongoDB</span><span>Redis</span><span>RabbitMQ</span><span>Kafka</span><span>GitHub Actions</span><span>Claude Code</span><span>Cursor</span><span>Codex</span><span>Gemini CLI</span><span>GitHub Copilot</span></div>
           </div>
           <div class="src">
             <svg id="src-svg" viewBox="0 0 220 76" aria-hidden="true"></svg>

@@ -2,7 +2,8 @@ import * as fs from 'fs';
 import * as path from 'path';
 import * as os from 'os';
 import { prompt } from '../lib/cli-utils';
-import { MCP_CONFIG_PATHS, removeMcpEntry } from '../lib/mcp-config';
+import { INSTRUCTION_FILES } from '../lib/llm-context-register';
+import { MCP_CONFIGS, removeMcpEntry } from '../lib/mcp-config';
 import { shutdownServices } from '@dokkimi/service-manager';
 import { trackEvent, shutdownTelemetry } from '@dokkimi/telemetry';
 import { execSilent } from '@dokkimi/platform';
@@ -148,11 +149,7 @@ const DOKKIMI_MARKER = '<!-- dokkimi -->';
 
 function removeLlmConfigPointers(): void {
   // Remove dokkimi section from marker-based files
-  const markerFiles = [
-    path.join(os.homedir(), '.claude', 'CLAUDE.md'),
-    path.join(os.homedir(), '.github', 'copilot-instructions.md'),
-  ];
-  for (const filePath of markerFiles) {
+  for (const filePath of INSTRUCTION_FILES) {
     try {
       if (!fs.existsSync(filePath)) {
         continue;
@@ -179,28 +176,13 @@ function removeLlmConfigPointers(): void {
     }
   }
 
-  // Remove Cursor rules file
-  try {
-    const cursorPath = path.join(
-      os.homedir(),
-      '.cursor',
-      'rules',
-      'dokkimi.md',
-    );
-    if (fs.existsSync(cursorPath)) {
-      fs.unlinkSync(cursorPath);
-    }
-  } catch {
-    // Best-effort
-  }
-
   // Remove MCP server entries
-  for (const configPath of MCP_CONFIG_PATHS) {
+  for (const config of MCP_CONFIGS) {
     try {
-      removeMcpEntry(configPath);
+      removeMcpEntry(config);
     } catch (err) {
       console.log(
-        `       Skipped ${configPath}: ${(err as Error).message}. Remove any dokkimi entry manually.`,
+        `       Skipped ${config.path}: ${(err as Error).message}. Remove any dokkimi entry manually.`,
       );
     }
   }

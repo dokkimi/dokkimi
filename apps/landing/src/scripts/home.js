@@ -1163,7 +1163,7 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
       p: 3,
       a: 'POST /v1/charges',
       b: 'amount: ',
-      bw: '6450',
+      bw: '654000',
     },
     {
       f: 'payments',
@@ -1458,7 +1458,7 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
       hpaths = $$('.hpath', heroSvg),
       cnt = $('#hero-count'),
       pdot = $('#hero-pdot'),
-      hl = $('#h6450'),
+      hl = $('#h-wrong'),
       note = $('#hero-note'),
       pill = $('.room-pill');
     var nodes = hero.nodes,
@@ -1615,7 +1615,7 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
     tl.add(function () {
       D.layoutPen(heroFeed);
       D.penHide(heroFeed);
-      D.penDraw(heroFeed, 'h6450', 0.6);
+      D.penDraw(heroFeed, 'h-wrong', 0.6);
     }, t + 0.45);
     tl.add(function () {
       D.setMood(orders, 'shocked', true);
@@ -1674,7 +1674,7 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
       $$('#hero-tape .row').forEach(function (r) {
         r.style.clipPath = 'none';
       });
-      var hl = $('#h6450');
+      var hl = $('#h-wrong');
       hl.style.backgroundSize = '';
       hl.style.color = '';
       $('#hero-count').textContent = '5';
@@ -1831,7 +1831,7 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
         'web>orders|POST /orders|total: 6540',
         'orders>orders-db|INSERT INTO orders|total = 6540',
         'orders>payments|POST /charge|amount: 6540',
-        'payments>api.processor.example|POST /v1/charges|amount: 6450',
+        'payments>api.processor.example|POST /v1/charges|amount: 654000',
       ]),
       extra: [['payments', 'events']],
     },
@@ -2069,12 +2069,12 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
   }
   function mrowHTML(m, wrongId) {
     var d = m.d;
-    if (wrongId && /6450/.test(d)) {
+    if (wrongId && /654000/.test(d)) {
       d = d.replace(
-        '6450',
+        '654000',
         '<span class="hl hl-wrong" id="' +
           wrongId +
-          '" data-circle="red" data-small>6450</span>',
+          '" data-circle="red" data-small>654000</span>',
       );
     }
     return (
@@ -2179,7 +2179,7 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
       }
       var tape = last
         .map(function (m) {
-          return mrowHTML(m, r.fail ? 'chk6450' : null);
+          return mrowHTML(m, r.fail ? 'chk-wrong' : null);
         })
         .join('');
       var st = r.fail
@@ -2211,7 +2211,7 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
         tape +
         '</div></div>' +
         (r.fail
-          ? '<span class="ctab">expected amount 6540, got 6450</span>'
+          ? '<span class="ctab">expected amount 6540, got 654000</span>'
           : '') +
         '</div>'
       );
@@ -2377,7 +2377,7 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
   /* ---------- bug ---------- */
   var bugBadges = $$('.badge', bugStage),
     bugTear = $('.bug-tear', bugStage),
-    bugHl = $('#b6450'),
+    bugHl = $('#b-wrong'),
     bugWhos = $$('.who-svg .ch', bugStage),
     ticket = $('#ticket');
   onView(
@@ -2425,7 +2425,7 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
       tl.add(function () {
         D.layoutPen(bugStage);
         D.penHide(bugStage);
-        D.penDraw(bugStage, 'b6450', 0.6);
+        D.penDraw(bugStage, 'b-wrong', 0.6);
       }, 1.2);
       tl.add(function () {
         D.penDraw(bugStage, 'bug-note:a', 0.4);
@@ -2625,7 +2625,7 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
     };
     var pushRow = function (r, m) {
       var div = document.createElement('div');
-      div.innerHTML = mrowHTML(m, r.fail ? 'chk6450' : null);
+      div.innerHTML = mrowHTML(m, r.fail ? 'chk-wrong' : null);
       var row = div.firstChild;
       r.rowsEl.appendChild(row);
       var rh = row.offsetHeight || 20,
@@ -2788,7 +2788,7 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
         r.el._pre = false;
         D.layoutPen(r.el);
         D.penHide(r.el);
-        D.penDraw(r.el, 'chk6450', 0.5);
+        D.penDraw(r.el, 'chk-wrong', 0.5);
       });
       (function sweatLoop() {
         G.delayedCall(4, function () {
@@ -2872,14 +2872,14 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
         pay = $('#ai-perch .ch');
       aiArt._pre = true;
       hl.setAttribute('data-hidden', '0');
+      /* show the extra zeros before the circle is measured around them */
+      G.set('#ai-zz', { width: 'auto', opacity: 1 });
       D.layoutPen(aiArt);
       D.penHide(aiArt);
       hl.classList.remove('hl-right');
       D.setMood(pay, 'idle', false);
       G.set(pay.querySelector('.look'), { x: 0, y: 0 });
       G.set('#ai-steps li', { opacity: 0, y: 8 });
-      G.set('#roll-a .strip', { y: 0, yPercent: 0 });
-      G.set('#roll-b .strip', { y: 0, yPercent: -50 });
       G.set(hl, { backgroundSize: '0% 100%' });
       G.set('#ai-steps .diff div', { opacity: 0, x: -10 });
       G.set('#ai-reader', { opacity: 0 });
@@ -2887,8 +2887,7 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
     function () {
       var li = $$('#ai-steps li'),
         hl = $('#ai-hl'),
-        a = $('#roll-a .strip'),
-        b = $('#roll-b .strip'),
+        zz = $('#ai-zz'),
         fin = $('#ai-final'),
         reader = $('#ai-reader'),
         note = $('#ai-note');
@@ -2957,16 +2956,21 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
         hl.classList.remove('hl-wrong');
         hl.classList.add('hl-right');
       }, 4.0);
-      tl.to(a, { yPercent: -50, duration: 0.5, ease: 'back.out(1.6)' }, 4.0).to(
-        b,
-        { yPercent: 0, duration: 0.5, ease: 'back.out(1.6)' },
-        4.08,
+      tl.to(
+        zz,
+        { width: 0, opacity: 0, duration: 0.4, ease: 'power2.inOut' },
+        4.0,
       );
       tl.add(function () {
         D.penFade(aiArt, 'ai-hl', 0.2);
         D.penFade(aiArt, 'ai-hl:s', 0.2);
         G.to(reader, { opacity: 0, duration: 0.3 });
       }, 4.25);
+      /* the amount got shorter, so place the tick against its new width */
+      tl.add(function () {
+        hl.setAttribute('data-hidden', '1');
+        D.layoutPen(aiArt);
+      }, 4.45);
       tl.add(function () {
         D.penDraw(aiArt, 'ai-tick', 0.4);
         D.noteIn(note);

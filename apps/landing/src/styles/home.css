@@ -469,7 +469,7 @@ svg.pen path {
   color: var(--pen-green);
 }
 
-/* highlighter + digit roll */
+/* highlighter */
 .hl {
   background-repeat: no-repeat;
   background-size: 100% 100%;
@@ -504,30 +504,12 @@ svg.pen path {
   color: var(--right);
   font-weight: 600;
 }
-.amt {
-  display: inline-flex;
-  vertical-align: bottom;
-}
-.roll {
+/* the AI scene shows the extra zeros, then collapses them; the finished state has none */
+.zz {
   display: inline-block;
-  height: 1.25em;
   overflow: hidden;
   vertical-align: bottom;
-}
-.roll i {
-  display: block;
-  font-style: normal;
-  height: 1.25em;
-  line-height: 1.25em;
-}
-.roll .strip {
-  display: block;
-}
-.roll.up .strip {
-  transform: translateY(-1.25em);
-}
-.roll.down .strip {
-  transform: translateY(0);
+  width: 0;
 }
 
 /* bands */
@@ -975,6 +957,9 @@ svg text {
   .row.big {
     font-size: 15px;
   }
+  .row.big .l2 {
+    row-gap: 0;
+  }
   .who svg {
     width: 120px;
   }
@@ -1403,7 +1388,7 @@ svg text {
   } /* keeps the amount visible in narrow rooms */
   .room[data-a='chk'] .mtape {
     height: 62px;
-  } /* the failing 6450 row is the third */
+  } /* the failing 654000 row is the third */
   .room {
     padding: 10px;
   }
@@ -1437,6 +1422,8 @@ svg text {
 }
 .ai-copy .small {
   margin-top: 14px;
+  font: 600 clamp(17px, 1.4vw, 19px) / 1.3 var(--sans);
+  color: var(--brand-deep);
 }
 .ai-art {
   position: relative;

@@ -2,7 +2,7 @@
 
 > Dokkimi tests what your services say to each other. It runs your services together in an isolated Docker network, records every message that passes between them (HTTP calls, database queries, broker messages and console logs), and lets you write integration tests against that record. It runs on your laptop and in CI, needs no changes to your services, and is free and source-available under the Elastic License 2.0.
 
-Each test definition gets its own isolated copy of your system: your services, real databases and brokers, and mocks for the outside APIs you don't control. Tests are written in YAML or JSON in a `.dokkimi/` folder and run with the `dokkimi` CLI. AI coding agents can write, run and fix these tests through the Dokkimi MCP server, which registers itself with Claude Code and Cursor; any agent that speaks MCP can use it.
+Each test definition gets its own isolated copy of your system: your services, real databases and brokers, and mocks for the outside APIs you don't control. Tests are written in YAML or JSON in a `.dokkimi/` folder and run with the `dokkimi` CLI. AI coding agents can write, run and fix these tests through the Dokkimi MCP server, which registers itself with Claude Code, Cursor, Codex, Gemini CLI and GitHub Copilot; any other agent that speaks MCP can run it with `{"command": "dokkimi", "args": ["mcp"]}`.
 
 Key capabilities:
 - An isolated Docker network per test definition, with your own images and no code changes
