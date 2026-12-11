@@ -57,6 +57,7 @@ The full reference for writing definitions is installed with the CLI and served 
 - [Variables and extraction](https://dokkimi.com/blogs/variables-and-extraction): using runtime values in test steps
 - [Console log assertions](https://dokkimi.com/blogs/console-log-assertions): asserting on service console output
 - [Dokkimi vs Docker Compose testing](https://dokkimi.com/blogs/dokkimi-vs-docker-compose-testing): what Docker Compose alone leaves out
+- [What browser tests can't see](https://dokkimi.com/blogs/playwright-limitations-microservices-testing): the backend bugs end-to-end browser tests miss
 
 ## Optional
 

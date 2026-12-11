@@ -124,7 +124,7 @@ import '../styles/home.css';
     </section>
 
     <!-- 4 scale -->
-    <section class="band sky scale">
+    <section class="band alt scale">
       <div class="wrap wide">
         <div class="scale-head">
           <div>
@@ -217,6 +217,41 @@ import '../styles/home.css';
             <h3>Source-available under the Elastic License 2.0</h3>
             <p>Dokkimi is free, with the source on GitHub, so you can read exactly what runs next to your services during a test.</p>
             <a href="https://github.com/dokkimi/dokkimi">Read the source on GitHub &rarr;</a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- faq -->
+    <section class="band plain faq" id="faq">
+      <div class="wrap">
+        <div class="faq-grid">
+          <h2>Questions</h2>
+          <div class="faq-list">
+            <details>
+              <summary>How is this different from Docker Compose or Testcontainers?</summary>
+              <p>Those start your containers, but you still build and maintain whatever captures and checks the traffic between them. Dokkimi records every call, query and message, gives each test its own isolated network, and leaves you nothing to maintain. <a href="/blogs/dokkimi-vs-docker-compose-testing">Dokkimi vs Docker Compose &rarr;</a></p>
+            </details>
+            <details>
+              <summary>How is this different from end-to-end tests?</summary>
+              <p>End-to-end tests send a request in, through a browser or an API, and check what comes out. Dokkimi also tests the calls, queries and messages between your services, so it catches a service writing the wrong row even when the response looks fine. Each test runs in its own copy of your system instead of a shared staging environment. <a href="/blogs/playwright-limitations-microservices-testing">What browser tests can't see &rarr;</a></p>
+            </details>
+            <details>
+              <summary>How is this different from contract testing?</summary>
+              <p>Contract tests check each service against a shared description of its API. Dokkimi runs the real services together and tests what they actually sent each other. <a href="/docs/assertions">Assertions &rarr;</a></p>
+            </details>
+            <details>
+              <summary>How is this different from tracing?</summary>
+              <p>Tracing shows you production traffic after something has gone wrong. Dokkimi records the same calls, queries and messages in an isolated copy of your system and tests them before you merge. <a href="/blogs/how-traffic-interception-works">How the recording works &rarr;</a></p>
+            </details>
+            <details>
+              <summary>Do I have to write the tests myself?</summary>
+              <p>No. Your coding agent writes them through Dokkimi's MCP server. They're plain YAML or JSON files in a <code>.dokkimi/</code> folder, so you can also write or edit them by hand. <a href="/docs/ai-integration">AI integration &rarr;</a></p>
+            </details>
+            <details>
+              <summary>Can it test flows that start in a web front end?</summary>
+              <p>Yes. A test step can drive a headless browser, and the rest of the test asserts on the traffic those clicks caused between your services. <a href="/docs/actions#ui-action">UI steps &rarr;</a></p>
+            </details>
           </div>
         </div>
       </div>

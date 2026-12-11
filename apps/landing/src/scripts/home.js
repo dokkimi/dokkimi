@@ -1075,6 +1075,19 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
     });
   });
 
+  /* ---------- faq: record which questions get opened ---------- */
+  $$('.faq details').forEach(function (d) {
+    d.addEventListener('toggle', function () {
+      if (d.open) {
+        window.dataLayer = window.dataLayer || [];
+        window.dataLayer.push({
+          event: 'faq_open',
+          faq_question: d.querySelector('summary').textContent.trim(),
+        });
+      }
+    });
+  });
+
   /* ---------- email list: posts to the Loops form, success only on r.ok ---------- */
   var form = $('#notify');
   if (form) {

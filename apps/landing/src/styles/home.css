@@ -2,7 +2,6 @@
 :root {
   --paper: #fbf7ef;
   --paper-2: #f4ede0;
-  --sky-band: #eaf5fc;
   --card: #fffdf8;
   --rule: #e4daca;
   --rule-strong: #cdbfa8;
@@ -518,9 +517,6 @@ svg.pen path {
 }
 .band.alt {
   background: var(--paper-2);
-}
-.band.sky {
-  background: var(--sky-band);
 }
 .band.plain + .band.plain {
   padding-top: 24px;
@@ -1411,11 +1407,7 @@ svg text {
   display: grid;
   grid-template-columns: 7fr 5fr;
   gap: 56px;
-  align-items: start;
-}
-.ai-copy {
-  position: sticky;
-  top: 96px;
+  align-items: center;
 }
 .ai-copy .body {
   margin-top: 20px;
@@ -1548,7 +1540,6 @@ svg text {
     gap: 36px;
   }
   .ai-copy {
-    position: static;
     order: -1;
   }
 }
@@ -1778,6 +1769,73 @@ svg text {
   .nb {
     grid-template-columns: 1fr;
     gap: 28px;
+  }
+}
+
+/* ---------- faq ---------- */
+.faq-grid {
+  display: grid;
+  grid-template-columns: 5fr 7fr;
+  gap: 56px;
+  align-items: start;
+}
+.faq-list {
+  border-top: 1.5px solid var(--ink);
+}
+.faq details {
+  border-bottom: 1px solid var(--rule-strong);
+}
+.faq summary {
+  list-style: none;
+  cursor: pointer;
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 16px;
+  padding: 18px 0;
+  font: 600 18px/1.35 var(--sans);
+  color: var(--ink);
+}
+.faq summary::-webkit-details-marker {
+  display: none;
+}
+.faq summary::after {
+  content: '+';
+  flex: none;
+  font: 500 22px/1 var(--mono);
+  color: var(--brand-deep);
+}
+.faq details[open] summary::after {
+  content: '\2212';
+}
+.faq summary:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+.faq details p {
+  padding: 0 32px 20px 0;
+  font-size: 16px;
+  line-height: 1.6;
+  color: var(--ink-2);
+}
+/* each answer ends with one link, on its own line */
+.faq details a {
+  display: block;
+  width: fit-content;
+  margin-top: 8px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.faq details code {
+  font-size: 14px;
+  background: var(--paper-2);
+  border-radius: 4px;
+  padding: 1px 5px;
+}
+@media (max-width: 899px) {
+  .faq-grid {
+    grid-template-columns: 1fr;
+    gap: 24px;
   }
 }
 
