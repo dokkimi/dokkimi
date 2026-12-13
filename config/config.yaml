@@ -77,7 +77,7 @@ logging:
 # Telemetry (anonymous usage analytics via PostHog)
 # The API key is injected at publish time. To test telemetry locally,
 # add your own PostHog key here or set DOKKIMI_POSTHOG_API_KEY.
-# Set enabled: false or run `dokkimi config` to opt out.
+# To opt out, run `dokkimi config` or set DO_NOT_TRACK=1.
 telemetry:
   posthogApiKey:
   posthogHost: https://us.i.posthog.com
