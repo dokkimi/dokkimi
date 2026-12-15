@@ -280,9 +280,12 @@ jobs:
       # Every definition here must fail. The suites above only show that passing
       # tests pass; a change that reports a failure as passed shows up only here.
       # Its report stays out of junit-reports/ so the summary doesn't count it.
+      # .dokignore lists these so a plain `dokkimi run` skips them; this
+      # checkout drops those lines so the folder runs as one target.
       - name: Run failure tests (each must fail)
         timeout-minutes: 10
         run: |
+          sed -i '/^failure-tests\//d' .dokkimi/.dokignore
           report=expected-failures/failure-tests.xml
           if node apps/cli/dist/bin/dokkimi.js run .dokkimi/failure-tests --ci --junit "$report"; then
             echo "::error::failure-tests passed, but every definition in it must fail"
