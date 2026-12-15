@@ -136,3 +136,19 @@ func TestHandleConnection_ShortStartupPacket(t *testing.T) {
 		t.Fatal("the connection wasn't closed")
 	}
 }
+
+// A result set without rows is still the batch's last result set: the batch
+// is logged with no rows, not with an earlier statement's rows.
+func TestRelay_BatchEndingInEmptyResultSet(t *testing.T) {
+	logger, logs := recordingLogger(t)
+	client, server := startRelay(t, logger)
+
+	exchange(t, client, server, pgMsg(msgQuery, cstr("SELECT 2 AS b; SELECT id FROM users WHERE false")),
+		rowDescription(col("b", 23)), dataRow([]byte("2")), selectComplete,
+		rowDescription(col("id", 23)), pgMsg(msgCommandComplete, cstr("SELECT 0")), ready)
+
+	got := logs()
+	if len(got) != 1 || !got[0].Success || got[0].RowsAffected != 0 || len(got[0].Data) != 0 {
+		t.Errorf("got %+v, want one successful entry with no rows", got)
+	}
+}

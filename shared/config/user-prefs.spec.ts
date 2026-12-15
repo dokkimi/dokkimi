@@ -122,3 +122,54 @@ describe('resolveConcurrency', () => {
     });
   });
 });
+
+describe('per-project settings', () => {
+  const optedOut = {
+    telemetry: { distinctId: 'id-1', enabled: false, firstRunNoticeSeen: true },
+  };
+
+  it('a project setting wins for that project only', () => {
+    withPrefsFile(null, (prefs) => {
+      prefs.setConcurrencyPrefs({ maxConcurrentTests: 4, maxBootingTests: 2 });
+      prefs.setConcurrencyPrefs({ maxConcurrentTests: 1 }, '/work/shop');
+      prefs.setMaxRunHistory(5);
+      prefs.setMaxRunHistory(10, '/work/shop');
+
+      expect(prefs.getConcurrencyPrefs('/work/shop')).toEqual({
+        maxConcurrentTests: 1,
+        maxBootingTests: 2,
+      });
+      expect(prefs.getConcurrencyPrefs('/work/blog')).toEqual({
+        maxConcurrentTests: 4,
+        maxBootingTests: 2,
+      });
+      expect(prefs.getMaxRunHistory('/work/shop')).toBe(10);
+      expect(prefs.getMaxRunHistory('/work/blog')).toBe(5);
+    });
+  });
+
+  it('clearing the last project setting removes the project, and keeps the rest', () => {
+    withPrefsFile(JSON.stringify(optedOut), (prefs, file) => {
+      prefs.setMaxRunHistory(10, '/work/shop');
+      prefs.setConcurrencyPrefs({ maxConcurrentTests: 1 }, '/work/shop');
+
+      prefs.setConcurrencyPrefs(
+        { maxConcurrentTests: undefined, maxBootingTests: undefined },
+        '/work/shop',
+      );
+      prefs.setMaxRunHistory(undefined, '/work/shop');
+
+      expect(JSON.parse(fs.readFileSync(file, 'utf-8'))).toEqual(optedOut);
+    });
+  });
+
+  it.each([
+    [null, 2],
+    [JSON.stringify({ maxRunHistory: 0 }), 1],
+    [JSON.stringify({ maxRunHistory: 7 }), 7],
+  ])('run history from %s is %d, never under 1', (raw, expected) => {
+    withPrefsFile(raw, (prefs) => {
+      expect(prefs.getMaxRunHistory()).toBe(expected);
+    });
+  });
+});

@@ -54,8 +54,12 @@ describe('pollForCompletionCI', () => {
   });
 
   afterEach(() => {
-    logSpy.mockRestore();
+    jest.restoreAllMocks();
   });
+
+  function output(): string {
+    return logSpy.mock.calls.map((c) => String(c[0])).join('\n');
+  }
 
   // Before, a run whose Dokkimi died was polled until the timeout
   it('gives up when Dokkimi stops answering', async () => {
@@ -253,5 +257,99 @@ describe('pollForCompletionCI', () => {
     const allOutput = logSpy.mock.calls.map((c) => String(c[0])).join('\n');
     expect(allOutput).toContain('1 of 2 definitions passed: 1 failed.');
     expect(allOutput).toContain('Not passed: svc-b');
+  });
+
+  it('on timeout, names the definitions still running', async () => {
+    // Each look at the clock is 10ms on, under the 50ms lost-contact limit
+    let now = 0;
+    jest.spyOn(Date, 'now').mockImplementation(() => (now += 10));
+    mockFetchJson.mockResolvedValue(
+      statusResponse('RUNNING', [
+        inst('i1', 'svc-a', 'STOPPED', 'PASSED'),
+        inst('i2', 'svc-b', 'DEPLOYING'),
+      ]),
+    );
+
+    await pollForCompletionCI('http://ct', 'run-1', undefined, undefined, 100);
+
+    expect(output()).toContain('Timed out');
+    expect(output()).toContain('Stuck instances:\n    - svc-b  (DEPLOYING)');
+    expect(output()).not.toContain('- svc-a');
+  });
+
+  it('without failed assertions, shows the test errors of a failed definition, at most 5', async () => {
+    mockFetchJson.mockImplementation(async (url: string) => {
+      if (url.endsWith('/status')) {
+        return statusResponse('COMPLETED', [
+          inst('i1', 'svc-a', 'STOPPED', 'FAILED'),
+        ]);
+      }
+      if (url.includes('/assertion-results/')) {
+        return [];
+      }
+      return {
+        logs: [
+          { eventType: 'step_start', message: 'GET /orders' },
+          ...[1, 2, 3, 4, 5, 6].map((n) => ({
+            eventType: 'step_error',
+            error: `connect ECONNREFUSED ${n}`,
+          })),
+        ],
+        total: 7,
+      };
+    });
+
+    await pollForCompletionCI('http://ct', 'run-1');
+
+    expect(output()).toContain('connect ECONNREFUSED 5');
+    expect(output()).not.toContain('connect ECONNREFUSED 6');
+    expect(output()).not.toContain('GET /orders');
+  });
+
+  it('says so when the failure details cannot be fetched, and still finishes', async () => {
+    mockFetchJson.mockImplementation(async (url: string) => {
+      if (url.endsWith('/status')) {
+        return statusResponse('COMPLETED', [
+          inst('i1', 'svc-a', 'STOPPED', 'FAILED'),
+        ]);
+      }
+      throw new Error('socket hang up');
+    });
+
+    const result = await pollForCompletionCI('http://ct', 'run-1');
+
+    expect(output()).toContain('(could not fetch failure details)');
+    expect(result.passed).toBe(false);
+  });
+
+  it('shortens long expected and received values', async () => {
+    const long = 'x'.repeat(150);
+    mockFetchJson.mockImplementation(async (url: string) => {
+      if (url.endsWith('/status')) {
+        return statusResponse('COMPLETED', [
+          inst('i1', 'svc-a', 'STOPPED', 'FAILED'),
+        ]);
+      }
+      if (url.includes('/assertion-results/')) {
+        return [
+          {
+            assertionType: 'response.body',
+            passed: false,
+            expected: long,
+            actual: { items: [long] },
+            operator: null,
+          },
+        ];
+      }
+      return { logs: [], total: 0 };
+    });
+
+    await pollForCompletionCI('http://ct', 'run-1');
+
+    expect(output()).toContain(`response.body  \x1b[90m(equals)`);
+    expect(output()).toContain(`expected: \x1b[32m${'x'.repeat(100)}…`);
+    expect(output()).toContain(
+      `received: \x1b[31m${JSON.stringify({ items: [long] }).slice(0, 100)}…`,
+    );
   });
 });

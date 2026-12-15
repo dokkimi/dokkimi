@@ -27,6 +27,12 @@ describe('RunsService', () => {
       findMany: jest.fn(),
       updateMany: jest.fn(),
     },
+    assertionResult: {
+      create: jest.fn(),
+    },
+    testExecutionLog: {
+      create: jest.fn(),
+    },
     client: {
       $transaction: jest.fn((fn: (tx: any) => Promise<any>) => fn(mockPrisma)),
     },
@@ -454,43 +460,7 @@ describe('RunsService', () => {
       mockLifecycle.stopInstance.mockClear().mockResolvedValue(undefined);
     });
 
-    it('should update instance test status to PASSED', async () => {
-      await service.handleValidationComplete('inst-1', true);
-
-      expect(mockPrisma.namespaceInstance.updateMany).toHaveBeenCalledWith({
-        where: {
-          id: 'inst-1',
-          status: { in: ['STARTING', 'RUNNING'] },
-          testStatus: null,
-        },
-        data: {
-          testStatus: 'PASSED',
-          testCompletedAt: expect.any(Date),
-          errorMessage: null,
-        },
-      });
-    });
-
-    it('should update instance test status to FAILED with error', async () => {
-      await service.handleValidationComplete(
-        'inst-1',
-        false,
-        'assertion failed',
-      );
-
-      expect(mockPrisma.namespaceInstance.updateMany).toHaveBeenCalledWith({
-        where: {
-          id: 'inst-1',
-          status: { in: ['STARTING', 'RUNNING'] },
-          testStatus: null,
-        },
-        data: {
-          testStatus: 'FAILED',
-          testCompletedAt: expect.any(Date),
-          errorMessage: 'assertion failed',
-        },
-      });
-    });
+    // What gets stored, and when a result is ignored: runs.service.sqlite.spec.ts
 
     it('should initiate namespace teardown', async () => {
       mockLifecycle.stopInstance.mockResolvedValue(undefined);
@@ -506,6 +476,120 @@ describe('RunsService', () => {
       await service.handleValidationComplete('inst-1', true);
 
       expect(mockLifecycle.stopInstance).not.toHaveBeenCalled();
+    });
+  });
+
+  // ============================================
+  // handleTestCompletion
+  // ============================================
+
+  describe('handleTestCompletion', () => {
+    const step = { name: 'GET /users', action: { type: 'httpRequest' } };
+    const executed = (stepIndex: number) => ({
+      stepIndex,
+      startTime: '2026-12-12T10:00:00.000Z',
+      endTime: '2026-12-12T10:00:01.000Z',
+    });
+    // What handleValidationComplete wrote to the instance
+    const storedResult = () =>
+      mockPrisma.namespaceInstance.updateMany.mock.calls[0][0].data;
+
+    beforeEach(() => {
+      mockPrisma.namespaceInstance.findUnique.mockResolvedValue({
+        id: 'inst-1',
+        runId: 'run-1',
+      });
+      mockPrisma.namespaceInstance.updateMany.mockResolvedValue({ count: 1 });
+      mockRunStorage.readDefinition.mockResolvedValue({
+        name: 'api-tests',
+        tests: [{ name: 'users', steps: [step, step, step] }],
+      });
+    });
+
+    it('stores PASSED on success', async () => {
+      await service.handleTestCompletion('inst-1', 'success', undefined, [
+        executed(0),
+        executed(1),
+        executed(2),
+      ]);
+
+      expect(storedResult()).toMatchObject({
+        testStatus: 'PASSED',
+        errorMessage: null,
+      });
+      expect(mockPrisma.assertionResult.create).not.toHaveBeenCalled();
+    });
+
+    it('stores the steps that never ran as failed SKIPPED rows, then FAILED', async () => {
+      await service.handleTestCompletion(
+        'inst-1',
+        'failure',
+        'Step 1 failed: expected 200, got 500',
+        [executed(0), executed(1)],
+      );
+
+      const skipped = mockPrisma.assertionResult.create.mock.calls.map(
+        ([arg]) => arg.data,
+      );
+      expect(skipped).toEqual([
+        expect.objectContaining({
+          instanceId: 'inst-1',
+          stepIndex: 2,
+          resultKind: 'SKIPPED',
+          passed: false,
+        }),
+      ]);
+      const logs = mockPrisma.testExecutionLog.create.mock.calls.map(
+        ([arg]) => arg.data,
+      );
+      expect(logs).toEqual([
+        expect.objectContaining({
+          instanceId: 'inst-1',
+          eventType: 'REQUEST_SKIPPED',
+          stepIndex: 2,
+        }),
+      ]);
+      expect(storedResult()).toMatchObject({
+        testStatus: 'FAILED',
+        errorMessage: 'Step 1 failed: expected 200, got 500',
+      });
+    });
+
+    it('still stores FAILED when the definition cannot be read', async () => {
+      mockRunStorage.readDefinition.mockRejectedValue(new Error('ENOENT'));
+
+      await service.handleTestCompletion('inst-1', 'failure', 'boom', []);
+
+      expect(mockPrisma.assertionResult.create).not.toHaveBeenCalled();
+      expect(storedResult()).toMatchObject({
+        testStatus: 'FAILED',
+        errorMessage: 'boom',
+      });
+    });
+
+    it('passes only on an explicit success', async () => {
+      // The DTO refuses other values; this keeps the service from trusting it
+      await service.handleTestCompletion('inst-1', 'passed' as 'success');
+
+      expect(storedResult()).toMatchObject({ testStatus: 'FAILED' });
+    });
+
+    it('uses a default message when a failure has none', async () => {
+      await service.handleTestCompletion('inst-1', 'failure');
+
+      expect(storedResult()).toMatchObject({
+        testStatus: 'FAILED',
+        errorMessage: 'Test execution failed',
+      });
+    });
+
+    it('throws for an unknown instance and stores nothing', async () => {
+      mockPrisma.namespaceInstance.findUnique.mockResolvedValue(null);
+
+      await expect(
+        service.handleTestCompletion('missing', 'success'),
+      ).rejects.toThrow('Instance not found for testRunId missing');
+      expect(mockPrisma.namespaceInstance.updateMany).not.toHaveBeenCalled();
     });
   });
 

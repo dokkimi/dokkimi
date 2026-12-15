@@ -118,8 +118,6 @@ function setupFetchJsonForDump() {
     }
     return null;
   });
-  // The instance data goes through the strict fetch
-  mockFetchStrict.mockImplementation((url: string) => mockFetchJson(url));
 }
 
 let processExitSpy: jest.SpyInstance;
@@ -128,6 +126,10 @@ let consoleErrorSpy: jest.SpyInstance;
 
 beforeEach(() => {
   jest.clearAllMocks();
+  // clearAllMocks keeps implementations, so tests that override these would leak
+  mockFetchJson.mockReset();
+  // The instance data goes through the strict fetch
+  mockFetchStrict.mockImplementation((url: string) => mockFetchJson(url));
   processExitSpy = jest.spyOn(process, 'exit').mockImplementation(() => {
     throw new Error('process.exit');
   });

@@ -15,7 +15,7 @@
     "test:watch": "jest --watch",
     "test:cov": "jest --coverage",
     "test:debug": "node --inspect-brk -r tsconfig-paths/register -r ts-node/register node_modules/.bin/jest --runInBand",
-    "test:e2e": "jest --config ./test/jest-e2e.json",
+    "test:integration": "jest --testPathPatterns=integration.spec --testPathIgnorePatterns=/node_modules/",
     "prisma:generate": "prisma generate --schema=../../shared/prisma/sqlite/schema.prisma",
     "prisma:migrate": "prisma migrate dev --config=../../shared/prisma/prisma.config.ts",
     "prisma:deploy": "prisma migrate deploy --config=../../shared/prisma/prisma.config.ts",
@@ -78,6 +78,10 @@
     ],
     "rootDir": "src",
     "testRegex": ".*\\.spec\\.ts$",
+    "testPathIgnorePatterns": [
+      "/node_modules/",
+      "\\.integration\\.spec\\.ts$"
+    ],
     "transform": {
       "^.+\\.(t|j)s$": "ts-jest"
     },
