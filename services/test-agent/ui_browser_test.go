@@ -13,12 +13,13 @@ import (
 )
 
 // These tests exercise BrowserClient against a real chromium reachable via CDP.
-// They are skipped unless DOKKIMI_UI_BROWSER_URL is set (e.g. for local dev
-// after starting `docker run -p 9222:9222 chromedp/headless-shell:latest`).
+// They are skipped unless DOKKIMI_UI_BROWSER_URL is set. Locally:
 //
-// CI will wire this up once the chromium sidecar pod deployment lands; until
-// then the rest of the package still compiles and the extract/regex/URL tests
-// run without chromium.
+//	docker run -d --rm -p 9222:9222 chromedp/headless-shell:<version>
+//	DOKKIMI_UI_BROWSER_URL=http://127.0.0.1:9222 go test -run 'TestBrowserClient|TestUIExecutor_Integration' ./...
+//
+// CI runs them with chromium on the host network and DOKKIMI_UI_TEST_HOST=127.0.0.1
+// (see the "Go tests — test-agent browser" step in .github/workflows/ci.yml).
 func browserURL(t *testing.T) string {
 	t.Helper()
 	u := os.Getenv("DOKKIMI_UI_BROWSER_URL")
