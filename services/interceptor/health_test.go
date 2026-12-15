@@ -1,10 +1,12 @@
 package main
 
 import (
+	"encoding/json"
 	"net"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"strings"
 	"testing"
 	"time"
 )
@@ -360,5 +362,96 @@ func TestHealthChecker_updateState(t *testing.T) {
 				t.Errorf("updateState() lastStatus = %v, want %v", checker.lastStatus, finalReady)
 			}
 		})
+	}
+}
+
+// healthReceiver is a Control Tower or test agent that receives status updates.
+func healthReceiver(t *testing.T) (string, chan HealthStatusUpdate) {
+	t.Helper()
+	got := make(chan HealthStatusUpdate, 10)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var u HealthStatusUpdate
+		if r.URL.Path == "/health/status" && json.NewDecoder(r.Body).Decode(&u) == nil {
+			got <- u
+		}
+	}))
+	t.Cleanup(srv.Close)
+	return srv.URL, got
+}
+
+func nextUpdate(t *testing.T, ch chan HealthStatusUpdate) HealthStatusUpdate {
+	t.Helper()
+	select {
+	case u := <-ch:
+		return u
+	case <-time.After(5 * time.Second):
+		t.Fatal("no status update")
+		return HealthStatusUpdate{}
+	}
+}
+
+// Control Tower and the test agent are told the service is ready only after
+// two passing checks in a row, and told at once when it stops passing.
+func TestHealthChecker_ReportsReadiness(t *testing.T) {
+	status := http.StatusOK
+	service := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(status) }))
+	defer service.Close()
+	host, port, _ := splitHostPort(service.URL)
+	ctURL, ct := healthReceiver(t)
+	agentURL, agent := healthReceiver(t)
+	checker := NewHealthChecker(&HealthConfig{
+		HealthCheckEndpoint: "/health", ServicePort: port, Origin: host,
+		InstanceItemName: "orders-service", InstanceItemID: "item-1", InstanceID: "inst-1",
+		ControlTowerURL: ctURL, TestAgentURL: agentURL, CheckTimeout: 5 * time.Second,
+	}, nil)
+
+	for i, want := range []struct {
+		status     int
+		ready      bool
+		statusCode int
+	}{
+		{http.StatusOK, false, 200},                 // first pass: not yet
+		{http.StatusOK, true, 200},                  // second pass in a row
+		{http.StatusServiceUnavailable, false, 503}, // stops passing
+	} {
+		status = want.status
+		checker.performCheck()
+		for name, ch := range map[string]chan HealthStatusUpdate{"control tower": ct, "test agent": agent} {
+			u := nextUpdate(t, ch)
+			if u.Ready != want.ready || u.Details.StatusCode != want.statusCode || u.InstanceItemID != "item-1" || u.InstanceID != "inst-1" {
+				t.Errorf("check %d, %s got %+v, want ready=%v status %d", i+1, name, u, want.ready, want.statusCode)
+			}
+		}
+	}
+}
+
+// A check that can't reach the service reports why.
+func TestHealthChecker_ReportsTheError(t *testing.T) {
+	ctURL, ct := healthReceiver(t)
+	checker := NewHealthChecker(&HealthConfig{
+		HealthCheckEndpoint: "/health", ServicePort: "1", Origin: "127.0.0.1",
+		InstanceItemName: "orders-service", ControlTowerURL: ctURL, CheckTimeout: 5 * time.Second,
+	}, nil)
+
+	checker.performCheck()
+	if u := nextUpdate(t, ct); u.Ready || !strings.Contains(u.Details.Error, "connection refused") {
+		t.Errorf("got %+v, want not ready with the connection error", u)
+	}
+}
+
+// Start checks at once, without waiting for the first interval.
+func TestHealthChecker_StartChecksAtOnce(t *testing.T) {
+	ctURL, ct := healthReceiver(t)
+	checker := NewHealthChecker(&HealthConfig{
+		HealthCheckEndpoint: "tcp", ServicePort: "1", Origin: "127.0.0.1",
+		InstanceItemName: "orders-service", ControlTowerURL: ctURL, CheckTimeout: time.Second,
+	}, nil)
+	checker.Start()
+	defer checker.Stop()
+
+	select {
+	case <-ct:
+	case <-time.After(time.Second): // the first interval is 1.5 s
+		t.Fatal("no status update before the first interval")
 	}
 }

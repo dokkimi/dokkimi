@@ -101,6 +101,15 @@ jobs:
       - name: Config tests
         run: yarn workspace @dokkimi/config test
 
+      - name: Telemetry tests
+        run: yarn workspace @dokkimi/telemetry test
+
+      - name: Service manager tests
+        run: yarn workspace @dokkimi/service-manager test
+
+      - name: Platform tests
+        run: yarn workspace @dokkimi/platform test
+
       - name: CLI unit tests
         run: yarn workspace @dokkimi/cli test
 
@@ -109,6 +118,9 @@ jobs:
 
       - name: Control Tower unit tests
         run: yarn workspace control-tower test
+
+      - name: Control Tower Docker integration tests
+        run: yarn workspace control-tower test:integration
 
       - name: Definition validator tests
         run: yarn workspace @dokkimi/definition-validator test
@@ -265,12 +277,32 @@ jobs:
         timeout-minutes: 10
         run: node apps/cli/dist/bin/dokkimi.js run .dokkimi/loop-tests --ci --junit junit-reports/loop-tests.xml
 
+      # Every definition here must fail. The suites above only show that passing
+      # tests pass; a change that reports a failure as passed shows up only here.
+      # Its report stays out of junit-reports/ so the summary doesn't count it.
+      - name: Run failure tests (each must fail)
+        timeout-minutes: 10
+        run: |
+          report=expected-failures/failure-tests.xml
+          if node apps/cli/dist/bin/dokkimi.js run .dokkimi/failure-tests --ci --junit "$report"; then
+            echo "::error::failure-tests passed, but every definition in it must fail"
+            exit 1
+          fi
+          expected=$(ls .dokkimi/failure-tests/definitions | wc -l | tr -d ' ')
+          if ! grep -q "<testsuites tests=\"$expected\" failures=\"$expected\" errors=\"0\"" "$report"; then
+            echo "::error::Expected all $expected failure-tests definitions to fail their test"
+            cat "$report"
+            exit 1
+          fi
+
       - name: Upload JUnit reports
         if: always()
         uses: actions/upload-artifact@v5
         with:
           name: dokkimi-junit-reports
-          path: junit-reports/
+          path: |
+            junit-reports/
+            expected-failures/
           if-no-files-found: ignore
 
       - name: Test report

@@ -1,0 +1,9 @@
+{
+  "instanceId": "cmi8k2v1x0003s8f4d2q7h9za",
+  "eventType": "REQUEST_FAILED",
+  "message": "[orders-service] POST http://payments-service/v1/charges failed",
+  "duration": 30001,
+  "error": "dial tcp 10.0.3.7:8080: i/o timeout",
+  "errorType": "timeout",
+  "timestamp": "2026-12-12T10:15:32.251Z"
+}

@@ -25,5 +25,5 @@
     "useDefineForClassFields": false,
     "types": ["jest", "node"]
   },
-  "exclude": ["test", "dist"]
+  "exclude": ["dist"]
 }

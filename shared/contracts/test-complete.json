@@ -1,0 +1,17 @@
+{
+  "testRunId": "cmi8k2v1x0003s8f4d2q7h9za",
+  "status": "failure",
+  "message": "Step 2 (POST /orders): expected response.status to equal 201, got 500",
+  "stepExecutions": [
+    {
+      "stepIndex": 0,
+      "startTime": "2026-12-12T10:15:02.114Z",
+      "endTime": "2026-12-12T10:15:02.387Z"
+    },
+    {
+      "stepIndex": 1,
+      "startTime": "2026-12-12T10:15:02.390Z",
+      "endTime": "2026-12-12T10:15:03.021Z"
+    }
+  ]
+}

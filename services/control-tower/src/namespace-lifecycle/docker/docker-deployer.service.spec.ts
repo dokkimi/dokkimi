@@ -887,4 +887,62 @@ describe('DockerDeployerService', () => {
       expect(onFailure).not.toHaveBeenCalled();
     });
   });
+
+  describe('staged deployment', () => {
+    // The user container and its sidecars
+    const gatewayStarts = () =>
+      mockDockerClient.runContainer.mock.calls.filter(
+        ([opts]: [{ name: string }]) => opts.name.startsWith('api-gateway'),
+      ).length;
+
+    beforeEach(async () => {
+      mockInstanceItemService.findInstanceItems.mockResolvedValue([
+        { id: 'item-1', status: 'PENDING' },
+      ]);
+      await service.deploy(
+        buildCtx({
+          definition: {
+            name: 'test-def',
+            tests: [],
+            items: [
+              { name: 'postgres-db', type: 'DATABASE', database: 'postgres' },
+              { name: 'api-gateway', type: 'SERVICE', image: 'i', stage: 1 },
+            ] as any,
+          },
+        }),
+      );
+    });
+
+    it('marks the instance running only after the last stage', async () => {
+      expect(gatewayStarts()).toBe(0);
+      expect(mockInstanceService.markRunning).not.toHaveBeenCalled();
+
+      await service.deployStage('test-instance', 1);
+
+      expect(gatewayStarts()).toBeGreaterThan(0);
+      expect(mockInstanceService.markRunning).toHaveBeenCalledWith(
+        'test-instance',
+      );
+    });
+
+    it('does not deploy a stage twice when the request is retried', async () => {
+      await service.deployStage('test-instance', 1);
+      const starts = gatewayStarts();
+      mockInstanceItemService.findInstanceItems.mockResolvedValue([
+        { id: 'item-1', status: 'RUNNING' },
+      ]);
+
+      await service.deployStage('test-instance', 1);
+
+      expect(gatewayStarts()).toBe(starts);
+    });
+
+    it('refuses a stage the definition does not have, without failing the instance', async () => {
+      await expect(service.deployStage('test-instance', 2)).rejects.toThrow(
+        'Invalid stage 2',
+      );
+      expect(mockInstanceService.failIfActive).not.toHaveBeenCalled();
+      expect(mockDockerClient.removeNetwork).not.toHaveBeenCalled();
+    });
+  });
 });

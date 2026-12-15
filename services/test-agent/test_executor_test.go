@@ -671,3 +671,59 @@ func TestTestExecutor_UnreachableInterceptorIsRetried(t *testing.T) {
 		t.Errorf("the service received %d requests, want 1", n)
 	}
 }
+
+func TestTestExecutor_StopOnFailureUnsetStopsTheTest(t *testing.T) {
+	failing := []AssertionBlock{{Assertions: []Assertion{{Path: "$.variables.missing", Operator: "exists"}}}}
+	for _, tc := range []struct {
+		name    string
+		step    TestStep
+		wantErr string
+	}{
+		{"plain step", TestStep{Action: StepAction{Type: "wait", DurationMs: 1}, Assertions: failing}, "assertion validation failed"},
+		// The first iteration's failure ends the loop, so i=1 and i=2 never run
+		{"loop", TestStep{Repeat: &RepeatLoop{Count: 3, As: "i", Action: &StepAction{Type: "wait", DurationMs: 1}, Assertions: LoopAssertions{Blocks: failing}}}, "[i=0]"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			executor := NewTestExecutor("http://unused", time.Second, nil, nil)
+			executor.SetInlineValidation(NewStepValidator(NewStepLogBuffer(), executor.VarContext()), nil, "run")
+			test := TestDefinition{Name: "t", Steps: []TestStep{tc.step, {Action: StepAction{Type: "wait", DurationMs: 1}}}}
+			execs, err := executor.ExecuteTests(context.Background(), &TestConfig{TestRunID: "run", Tests: []TestDefinition{test}}, 0, -1)
+			if err == nil || !strings.Contains(err.Error(), tc.wantErr) {
+				t.Errorf("ExecuteTests() error = %v, want it to contain %q", err, tc.wantErr)
+			}
+			if len(execs) != 1 {
+				t.Errorf("ran %d steps, want 1", len(execs))
+			}
+			if got := executor.ContinuedFailures(); len(got) != 0 {
+				t.Errorf("continued failures = %v, want none", got)
+			}
+		})
+	}
+}
+
+func TestTestExecutor_StopOnFailureUnsetStopsALoopWhoseActionFails(t *testing.T) {
+	var hits atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		hits.Add(1)
+		w.Header().Set(dokkimiErrorHeader, "true")
+		w.WriteHeader(http.StatusBadGateway)
+		w.Write([]byte("Proxy error: no service named \"nosuch\"\n"))
+	}))
+	defer server.Close()
+
+	executor := NewTestExecutor(server.URL, time.Second, nil, nil)
+	test := TestDefinition{Name: "t", Steps: []TestStep{
+		{Repeat: &RepeatLoop{Count: 3, As: "i", Action: &StepAction{Type: "httpRequest", Method: "GET", URL: "nosuch/x"}}},
+		{Action: StepAction{Type: "wait", DurationMs: 1}},
+	}}
+	execs, err := executor.ExecuteTests(context.Background(), &TestConfig{TestRunID: "run", Tests: []TestDefinition{test}}, 0, -1)
+	if err == nil || !strings.Contains(err.Error(), `no service named "nosuch"`) {
+		t.Errorf("ExecuteTests() error = %v, want the failed request", err)
+	}
+	if got := hits.Load(); got != 1 {
+		t.Errorf("loop sent %d requests, want 1", got)
+	}
+	if len(execs) != 1 || len(executor.ContinuedFailures()) != 0 {
+		t.Errorf("ran %d steps with continued failures %v, want 1 step and none", len(execs), executor.ContinuedFailures())
+	}
+}

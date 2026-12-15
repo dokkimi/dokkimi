@@ -295,11 +295,8 @@ func main() {
 		}
 
 		log.Printf("Execution complete, notifying Control Tower...")
-		status := "success"
-		message := ""
-		if failures := append(append([]string{}, testExecutor.ContinuedFailures()...), testExecutor.VisualFailures()...); len(failures) > 0 {
-			status = "failure"
-			message = strings.Join(failures, "\n")
+		status, message := completionStatus(testExecutor.ContinuedFailures(), testExecutor.VisualFailures())
+		if status == "failure" {
 			log.Printf("Failures detected: %s", message)
 		}
 		if notifyErr := completionNotifier.NotifyCompletion(req.TestRunID, status, message, stepExecutions); notifyErr != nil {
@@ -552,4 +549,14 @@ func handleHealthStatus(w http.ResponseWriter, r *http.Request, healthTracker *H
 
 	w.WriteHeader(http.StatusOK)
 	w.Write([]byte(`{"status":"ok"}`))
+}
+
+// completionStatus decides the final run status once every step has executed.
+// Failures from stopOnFailure: false steps and from visual comparisons both
+// fail the run; continued failures are listed before visual ones.
+func completionStatus(continued, visual []string) (status, message string) {
+	if failures := append(append([]string{}, continued...), visual...); len(failures) > 0 {
+		return "failure", strings.Join(failures, "\n")
+	}
+	return "success", ""
 }

@@ -1,0 +1,22 @@
+{
+  "logId": "9f2c4e1ab07d3c58",
+  "instanceId": "cmi8k2v1x0003s8f4d2q7h9za",
+  "method": "POST",
+  "url": "http://payments-service/v1/charges?idempotent=true",
+  "statusCode": 402,
+  "requestBody": { "orderId": "ord_1042", "amount": 4999, "currency": "usd" },
+  "responseBody": { "error": "card_declined", "retryable": false },
+  "requestHeaders": {
+    "Content-Type": "application/json",
+    "Accept": ["application/json", "text/plain"]
+  },
+  "responseHeaders": { "Content-Type": "application/json" },
+  "isMocked": false,
+  "timestamp": "2026-12-12T10:15:02.301Z",
+  "origin": "orders-service",
+  "instanceItemId": "item-orders-service",
+  "target": "payments-service",
+  "targetId": "item-payments-service",
+  "requestSentAt": "2026-12-12T10:15:02.250Z",
+  "responseReceivedAt": "2026-12-12T10:15:02.299Z"
+}

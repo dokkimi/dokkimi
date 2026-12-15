@@ -222,6 +222,20 @@ describe('run', () => {
     expect(mockExit).toHaveBeenCalledWith(1);
   });
 
+  it('--ci exits with 1 when the run passed but the JUnit report could not be written', async () => {
+    // /dev/null is a file, so the report's folder can't be made
+    await expect(run(['--ci', '--junit', '/dev/null/r.xml'])).rejects.toThrow(
+      'process.exit',
+    );
+
+    expect(errorSpy).toHaveBeenCalledWith(
+      expect.stringContaining(
+        'Could not write the JUnit report to /dev/null/r.xml',
+      ),
+    );
+    expect(mockExit).toHaveBeenCalledWith(1);
+  });
+
   it('handles definition resolution errors (all invalid) - skips run', async () => {
     mockResolveDefinitions.mockReturnValue({
       definitions: [],

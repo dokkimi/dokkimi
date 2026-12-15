@@ -15,6 +15,16 @@ import (
 // query waiting for its result.
 func recordingConnection(t *testing.T, sql string) (*proxyConnection, func() []shared.DatabaseLogMessage) {
 	t.Helper()
+	logger, logs := recordingLogger(t)
+	pc := newProxyConnection(nil, nil, &shared.Config{}, logger)
+	pc.lastCommand = comQuery
+	pc.pending = []pendingQuery{{sql: sql, startTime: time.Now()}}
+	return pc, logs
+}
+
+// recordingLogger is a QueryLogger posting to a local server that keeps what it receives.
+func recordingLogger(t *testing.T) (*shared.QueryLogger, func() []shared.DatabaseLogMessage) {
+	t.Helper()
 	var mu sync.Mutex
 	var got []shared.DatabaseLogMessage
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -28,10 +38,7 @@ func recordingConnection(t *testing.T, sql string) (*proxyConnection, func() []s
 	t.Cleanup(srv.Close)
 	logger := shared.NewQueryLogger(srv.URL, 2*time.Second)
 	t.Cleanup(logger.Stop)
-	pc := newProxyConnection(nil, nil, &shared.Config{}, logger)
-	pc.lastCommand = comQuery
-	pc.pending = []pendingQuery{{sql: sql, startTime: time.Now()}}
-	return pc, func() []shared.DatabaseLogMessage {
+	return logger, func() []shared.DatabaseLogMessage {
 		time.Sleep(300 * time.Millisecond)
 		mu.Lock()
 		defer mu.Unlock()

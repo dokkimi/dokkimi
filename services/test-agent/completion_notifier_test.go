@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -119,4 +120,45 @@ func TestCompletionNotifier_SendsQueuedEventsFirst(t *testing.T) {
 	if strings.Join(order, ",") != strings.Join(want, ",") {
 		t.Errorf("requests = %v, want %v", order, want)
 	}
+}
+
+// A lost /test-complete must surface as an error so main logs it. The notifier
+// intentionally sends once and doesn't retry
+func TestCompletionNotifier_ReportsWhenControlTowerDidNotTakeIt(t *testing.T) {
+	t.Run("non-2xx is an error, sent once", func(t *testing.T) {
+		var hits atomic.Int32
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			hits.Add(1)
+			w.WriteHeader(http.StatusServiceUnavailable)
+		}))
+		defer server.Close()
+
+		err := NewCompletionNotifier(server.URL, nil).NotifyCompletion("run-1", "success", "", nil)
+		if err == nil || !strings.Contains(err.Error(), "503") {
+			t.Errorf("error = %v, want the 503", err)
+		}
+		if got := hits.Load(); got != 1 {
+			t.Errorf("sent %d times, want 1", got)
+		}
+	})
+
+	t.Run("3xx is not success", func(t *testing.T) {
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.WriteHeader(http.StatusNotModified)
+		}))
+		defer server.Close()
+
+		if err := NewCompletionNotifier(server.URL, nil).NotifyCompletion("run-1", "success", "", nil); err == nil {
+			t.Error("want an error for a 304")
+		}
+	})
+
+	t.Run("unreachable Control Tower is an error", func(t *testing.T) {
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {}))
+		server.Close()
+
+		if err := NewCompletionNotifier(server.URL, nil).NotifyCompletion("run-1", "failure", "step 2 failed", nil); err == nil {
+			t.Error("want an error when Control Tower can't be reached")
+		}
+	})
 }

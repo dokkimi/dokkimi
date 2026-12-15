@@ -1,0 +1,17 @@
+{
+  "logId": "4b1d8e07c2a9f316",
+  "instanceId": "cmi8k2v1x0003s8f4d2q7h9za",
+  "instanceItemId": "item-orders-db",
+  "databaseType": "postgres",
+  "databaseName": "orders-db",
+  "query": "SELECT id, status, total FROM orders WHERE customer_id = $1",
+  "params": { "$1": "cus_77" },
+  "success": true,
+  "data": [
+    { "id": 1042, "status": "pending", "total": 49.99 },
+    { "id": 1043, "status": "paid", "total": 12.5 }
+  ],
+  "rowsAffected": 2,
+  "duration": 3,
+  "timestamp": "2026-12-12T10:15:02.280Z"
+}

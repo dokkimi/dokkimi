@@ -1,0 +1,15 @@
+{
+  "instanceId": "cmi8k2v1x0003s8f4d2q7h9za",
+  "eventType": "UI_SUBSTEP_FAILED",
+  "message": "click #submit-order: element not found",
+  "stepIndex": 3,
+  "subActionIndex": 1,
+  "subStepIndex": 2,
+  "actionType": "click",
+  "selector": "#submit-order",
+  "duration": 5012,
+  "error": "click #submit-order: element not found",
+  "errorType": "timeout",
+  "variables": { "orderId": "ord_1042", "total": 4999 },
+  "timestamp": "2026-12-12T10:15:08.402Z"
+}

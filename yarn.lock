@@ -2700,10 +2700,13 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@dokkimi/platform@workspace:shared/platform"
   dependencies:
+    "@types/jest": "npm:^30.0.0"
     "@types/node": "npm:^22.0.0"
     "@types/tar-stream": "npm:^3.1.4"
+    jest: "npm:^30.4.2"
     shx: "npm:^0.4.0"
     tar-stream: "npm:^3.2.0"
+    ts-jest: "npm:^29.4.11"
     typescript: "npm:^6.0.3"
   languageName: unknown
   linkType: soft
@@ -2714,8 +2717,11 @@ __metadata:
   dependencies:
     "@dokkimi/config": "workspace:*"
     "@dokkimi/platform": "workspace:*"
+    "@types/jest": "npm:^30.0.0"
     "@types/node": "npm:^22.0.0"
+    jest: "npm:^30.4.2"
     shx: "npm:^0.4.0"
+    ts-jest: "npm:^29.4.11"
     typescript: "npm:^6.0.3"
   languageName: unknown
   linkType: soft
@@ -2743,9 +2749,12 @@ __metadata:
   dependencies:
     "@dokkimi/config": "workspace:*"
     "@dokkimi/platform": "workspace:*"
+    "@types/jest": "npm:^30.0.0"
     "@types/node": "npm:^22.0.0"
+    jest: "npm:^30.4.2"
     posthog-node: "npm:^5.38.2"
     shx: "npm:^0.4.0"
+    ts-jest: "npm:^29.4.11"
     typescript: "npm:^6.0.3"
   languageName: unknown
   linkType: soft
