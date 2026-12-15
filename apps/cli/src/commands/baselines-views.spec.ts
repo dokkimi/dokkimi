@@ -57,10 +57,12 @@ function pending(
 
 /** The next menu picks the entry whose label contains `text` */
 function pick(text: string) {
-  mockMenu.mockImplementationOnce(async (items: { label: string }[]) => {
-    const index = items.findIndex((i) => i.label.includes(text));
-    return { value: (items[index] as { value: unknown }).value, index };
-  });
+  mockMenu.mockImplementationOnce(
+    async (items: { label: string; value: unknown }[]) => {
+      const index = items.findIndex((i) => i.label.includes(text));
+      return { value: items[index].value, index };
+    },
+  );
 }
 
 /** The next menu gets A (approve all) */
@@ -110,13 +112,16 @@ beforeEach(() => {
   jest.spyOn(stdin, 'resume').mockReturnValue(stdin);
   jest.spyOn(stdin, 'setEncoding').mockReturnValue(stdin);
   jest.spyOn(stdin, 'removeListener').mockReturnValue(stdin);
-  jest.spyOn(stdin, 'on').mockImplementation((event, cb) => {
+  jest.spyOn(stdin, 'on').mockImplementation(((
+    event: string,
+    cb: (key: string) => void,
+  ) => {
     const key = keys.shift();
     if (event === 'data' && key !== undefined) {
       setImmediate(() => cb(key));
     }
     return stdin;
-  });
+  }) as typeof stdin.on);
   jest.spyOn(console, 'error').mockImplementation(() => {});
 });
 
