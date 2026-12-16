@@ -632,6 +632,18 @@ describe('validateLoopModifiers with level option', () => {
     // No errors: $.path is allowed with allowDocPaths, and assertions is valid at assertion-block level
     expect(r.errors).toHaveLength(0);
   });
+
+  it('rejects forEach items at a $. path that is not in the document', () => {
+    const r = makeResult();
+    validateLoopModifiers(
+      { forEach: { items: '$.body.items', as: 'x', assertions: [] } },
+      'ctx',
+      r,
+      { allowDocPaths: true, level: 'assertion-block' },
+    );
+    expect(r.errors).toHaveLength(1);
+    expect(r.errors[0]).toContain('Did you mean "$.response.body.items"?');
+  });
 });
 
 // ---------------------------------------------------------------------------

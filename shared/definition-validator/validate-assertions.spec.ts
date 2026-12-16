@@ -286,7 +286,7 @@ describe('validateExtractRules', () => {
       validateExtractRules(
         {
           result: {
-            from: 'myVar',
+            from: '{{myVar}}',
             transform: 'values',
           },
         },
@@ -317,7 +317,7 @@ describe('validateExtractRules', () => {
         {
           result: {
             path: '$.response.body.data',
-            from: 'myVar',
+            from: '{{myVar}}',
             transform: 'keys',
           },
         },
@@ -1183,5 +1183,93 @@ describe('validateAssertionBlock', () => {
       );
       expect(r.errors).toHaveLength(0);
     });
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Paths checked against the document's roots
+// ---------------------------------------------------------------------------
+
+describe('document roots at each place a path is used', () => {
+  it('rejects a DB extract that reads $.data instead of $.response.data', () => {
+    const r = makeResult();
+    validateExtractRules({ userId: '$.data[0].id' }, 'ctx', r);
+    expect(r.errors).toHaveLength(1);
+    expect(r.errors[0]).toContain('Did you mean "$.response.data[0].id"?');
+  });
+
+  it('rejects a match path that is not in the document', () => {
+    const r = makeResult();
+    validateMatchCriteria({ path: '$.trafic' }, 'ctx', r);
+    expect(r.errors).toHaveLength(1);
+    expect(r.errors[0]).toContain('starts at "trafic"');
+  });
+
+  it('rejects "header" in a match assertion', () => {
+    const r = makeResult();
+    validateAssertionBlock(
+      {
+        match: { path: '$.traffic' },
+        assertions: [
+          {
+            path: '$.match.request.header.x-trace-id',
+            operator: 'eq',
+            value: 'abc',
+          },
+        ],
+      },
+      'ctx',
+      r,
+    );
+    expect(r.errors).toHaveLength(1);
+    expect(r.errors[0]).toContain('"$.match.request.headers.x-trace-id"');
+  });
+
+  it('rejects a value reference that is not in the document', () => {
+    const r = makeResult();
+    validateAssertionBlock(
+      {
+        assertions: [
+          {
+            path: '$.response.body.total',
+            operator: 'eq',
+            value: { from: '$.body.expected' },
+          },
+        ],
+      },
+      'ctx',
+      r,
+    );
+    expect(r.errors).toHaveLength(1);
+    expect(r.errors[0]).toContain('value.from');
+  });
+
+  it('leaves an object value whose "from" is not a $. path alone', () => {
+    const r = makeResult();
+    validateAssertionBlock(
+      {
+        assertions: [
+          {
+            path: '$.response.body.range',
+            operator: 'eq',
+            value: { from: 'Monday', to: 'Friday' },
+          },
+        ],
+      },
+      'ctx',
+      r,
+    );
+    expect(r.errors).toEqual([]);
+  });
+
+  it('rejects a transform extract whose "from" is not a {{variable}}', () => {
+    const r = makeResult();
+    validateExtractRules(
+      { result: { from: 'myVar', transform: 'keys' } },
+      'ctx',
+      r,
+    );
+    expect(r.errors).toHaveLength(1);
+    expect(r.errors[0]).toContain('like "{{myVar}}"');
   });
 });

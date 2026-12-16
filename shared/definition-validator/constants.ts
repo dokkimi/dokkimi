@@ -366,6 +366,27 @@ export const VALID_SOURCE_FIELDS = [
   'entries',
 ] as const;
 
+/**
+ * The top-level keys of the document the test agent evaluates `$.` paths
+ * against (services/test-agent: document_assembler.go, step_validator.go,
+ * and block_validators.go for the match keys). A path starting anywhere else
+ * can't resolve.
+ */
+export const DOCUMENT_ROOTS = [
+  'request',
+  'response',
+  'responseTime',
+  'variables',
+  'traffic',
+  'consoleLogs',
+  'dbLogs',
+  'messageLogs',
+  'timeline',
+  'match',
+  'lastMatch',
+  'matches',
+] as const;
+
 export const VALID_COUNT_OPERATORS = ['eq', 'gte', 'lte', 'gt', 'lt'] as const;
 
 export const VALID_COUNT_ASSERTION_KEYS = new Set(['operator', 'value']);

@@ -16,6 +16,7 @@ import {
   err,
   checkUnknownKeys,
   validatePathFormat,
+  validatePathRoot,
 } from './validate-helpers';
 import { goRegexProblem } from './go-regex';
 
@@ -168,6 +169,8 @@ export function validateMatchCriteria(
     err(r, `${ctx}: "path" is required and must be a non-empty string`);
   } else if (!m.path.startsWith('$.')) {
     err(r, `${ctx}: path must start with "$."`);
+  } else {
+    validatePathRoot(m.path, ctx, r);
   }
 
   if (m.where !== undefined) {
@@ -251,6 +254,12 @@ export function validateExtractRules(
         if (hasFrom) {
           if (typeof rule.from !== 'string' || !rule.from) {
             err(r, `${eCtx}: "from" must be a non-empty string`);
+          } else if (!/^\{\{[^{}]+\}\}$/.test(rule.from)) {
+            // The test agent only resolves the {{name}} form
+            err(
+              r,
+              `${eCtx}: "from" must be a variable reference like "{{${rule.from.replace(/[{}]/g, '')}}}"`,
+            );
           }
         } else {
           if (typeof rule.path !== 'string' || !rule.path) {
@@ -367,6 +376,17 @@ export function validateAssertion(
         validatePathFormat(a[field] as string, `${ctx}.${field}`, r);
       }
     }
+  }
+
+  // A value whose "from" is a $. path is a reference to another path
+  const value = a.value as Record<string, unknown> | undefined;
+  if (
+    value &&
+    typeof value === 'object' &&
+    typeof value.from === 'string' &&
+    value.from.startsWith('$.')
+  ) {
+    validatePathRoot(value.from, `${ctx}.value.from`, r);
   }
 
   // Validate operator — required unless disabled
