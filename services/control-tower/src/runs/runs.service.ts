@@ -506,6 +506,10 @@ export class RunsService implements OnApplicationBootstrap {
     message?: string,
     stepExecutions?: StepExecution[],
   ): Promise<void> {
+    // Before any await, so the instance's deadline can't fail it while this
+    // result is being stored
+    this.lifecycle.resultReceived(testRunId);
+
     const instance = await this.prisma.namespaceInstance.findUnique({
       where: { id: testRunId },
     });

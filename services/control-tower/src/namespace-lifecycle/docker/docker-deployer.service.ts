@@ -14,7 +14,10 @@ import { DockerLogCollectorService } from './docker-log-collector.service';
 import { DockerServiceGroupService } from './docker-service-group.service';
 import { DockerDatabaseGroupService } from './docker-database-group.service';
 import { DockerBrokerGroupService } from './docker-broker-group.service';
-import { DockerDeployConfigService } from './docker-deploy-config.service';
+import {
+  DEFAULT_TIMEOUT_SECONDS,
+  DockerDeployConfigService,
+} from './docker-deploy-config.service';
 import { DockerImagePullerService } from './docker-image-puller.service';
 import { sanitizeContainerName } from '../../utils/name.utils';
 import {
@@ -29,6 +32,12 @@ import { ItemStatus } from '@prisma/client';
 import { CtAuthService } from '../../auth/ct-auth.service';
 
 const CRASH_CHECK_INTERVAL_MS = 3000;
+
+/**
+ * Time on top of twice config.timeoutSeconds before an instance with no
+ * result fails: the test-agent's result POST can take 30s
+ */
+const RESULT_GRACE_SECONDS = 60;
 
 /** The containers that run what the user defined. The others are Dokkimi's. */
 const USER_CONTAINER_ROLES = ['service', 'worker', 'database', 'broker'];
@@ -50,6 +59,11 @@ interface DeploymentSession {
 export class DockerDeployerService {
   private readonly logger = new Logger(DockerDeployerService.name);
   private readonly crashMonitors = new Map<string, NodeJS.Timeout>();
+  /** When each instance without a result yet fails, and after how long */
+  private readonly resultDeadlines = new Map<
+    string,
+    { at: number; seconds: number }
+  >();
   private readonly deploymentSessions = new Map<string, DeploymentSession>();
   private readonly deployments = new Map<string, Promise<void>>();
 
@@ -168,6 +182,17 @@ export class DockerDeployerService {
         await this.markRunning(instanceId);
       }
 
+      // The test-agent spends up to timeoutSeconds getting the stages healthy,
+      // and up to timeoutSeconds again running the tests. A result lost on the
+      // way, or a test-agent that hangs, would otherwise leave the instance
+      // and its run going forever
+      const seconds =
+        2 * (ctx.definition.config?.timeoutSeconds || DEFAULT_TIMEOUT_SECONDS) +
+        RESULT_GRACE_SECONDS;
+      this.resultDeadlines.set(instanceId, {
+        at: Date.now() + seconds * 1000,
+        seconds,
+      });
       this.monitorForCrashedContainers(instanceId, onFailure);
 
       this.logger.log(
@@ -473,7 +498,9 @@ export class DockerDeployerService {
       return;
     }
 
-    const message = await this.describeCrash(instanceId);
+    const message =
+      (await this.describeCrash(instanceId)) ??
+      (await this.describeMissingResult(instanceId));
     if (!message) {
       return;
     }
@@ -513,6 +540,33 @@ export class DockerDeployerService {
       ),
     );
     return `Container(s) crashed: ${details.join('; ')}`;
+  }
+
+  /** Describes an instance past its deadline with no result, else null */
+  private async describeMissingResult(
+    instanceId: string,
+  ): Promise<string | null> {
+    const deadline = this.resultDeadlines.get(instanceId);
+    if (!deadline || Date.now() < deadline.at) {
+      return null;
+    }
+    const logTail = await this.dockerClient
+      .getExitDetails(`test-agent-${instanceId}`)
+      .then((d) => d.logTail)
+      .catch(() => []);
+    // A result that arrived while the log was read wins
+    if (!this.resultDeadlines.has(instanceId)) {
+      return null;
+    }
+    const tail = logTail.length
+      ? `. Its last log lines: ${logTail.join(' | ')}`
+      : '';
+    return `No result from the test agent within ${deadline.seconds}s (twice config.timeoutSeconds, plus ${RESULT_GRACE_SECONDS}s)${tail}`;
+  }
+
+  /** The test-agent's result has arrived: the instance has no deadline now */
+  resultReceived(instanceId: string): void {
+    this.resultDeadlines.delete(instanceId);
   }
 
   private async markRunning(instanceId: string): Promise<void> {
@@ -571,6 +625,7 @@ export class DockerDeployerService {
 
   async teardown(instanceId: string): Promise<void> {
     this.clearCrashMonitor(instanceId);
+    this.resultDeadlines.delete(instanceId);
     this.deploymentSessions.delete(instanceId);
     this.deployments.delete(instanceId);
     try {
