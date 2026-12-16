@@ -7,16 +7,15 @@ import (
 	"time"
 )
 
-// ExecuteTests executes all test steps (or a range) according to the test config.
-// startAtStep: first step index to execute (0 = all); stopBefore: stop before this index
-// (-1 or >= len means run to end). Returns step executions with timing information.
-func (e *TestExecutor) ExecuteTests(ctx context.Context, testConfig *TestConfig, startAtStep, stopBefore int) ([]StepExecution, error) {
-	log.Printf("Starting test execution for testRunId: %s (startAt=%d, stopBefore=%d)", testConfig.TestRunID, startAtStep, stopBefore)
+// ExecuteTests executes all test steps according to the test config.
+// Returns step executions with timing information.
+func (e *TestExecutor) ExecuteTests(ctx context.Context, testConfig *TestConfig) ([]StepExecution, error) {
+	log.Printf("Starting test execution for testRunId: %s", testConfig.TestRunID)
 	e.testExecutionLogger.LogEvent("TEST_EXECUTION_STARTED", "Starting test execution", nil, nil)
 	e.continuedFailures = nil
 
-	steps := e.flattenSteps(testConfig, true)
-	log.Printf("Executing %d total step(s), running steps [%d, %d)", len(steps), startAtStep, stopBefore)
+	steps := e.flattenSteps(testConfig)
+	log.Printf("Executing %d total step(s)", len(steps))
 
 	if len(steps) == 0 {
 		log.Printf("No test steps configured — nothing to run")
@@ -85,13 +84,6 @@ func (e *TestExecutor) ExecuteTests(ctx context.Context, testConfig *TestConfig,
 			}
 
 			for i, fs := range tg.steps {
-				if fs.globalIndex < startAtStep {
-					continue
-				}
-				if stopBefore >= 0 && fs.globalIndex >= stopBefore {
-					break
-				}
-
 				if len(stepExecutions) > 0 {
 					if fs.step.Action.Type != "wait" {
 						const DEFAULT_WAIT_MS = 100
@@ -123,22 +115,4 @@ func (e *TestExecutor) ExecuteTests(ctx context.Context, testConfig *TestConfig,
 	log.Printf("Test execution complete")
 	e.testExecutionLogger.LogEvent("TEST_EXECUTION_COMPLETED", "All tests completed", nil, nil)
 	return stepExecutions, nil
-}
-
-// ExecuteStep executes exactly one step and returns.
-// Used for debug "run-step" mode.
-func (e *TestExecutor) ExecuteStep(ctx context.Context, testConfig *TestConfig, stepIndex int) ([]StepExecution, error) {
-	log.Printf("Debug: executing single step %d for testRunId: %s", stepIndex, testConfig.TestRunID)
-	e.testExecutionLogger.LogEvent("TEST_EXECUTION_STARTED", fmt.Sprintf("Debug: executing step %d", stepIndex), nil, nil)
-	e.continuedFailures = nil
-
-	steps := e.flattenSteps(testConfig, false)
-	if stepIndex < 0 || stepIndex >= len(steps) {
-		return nil, fmt.Errorf("stepIndex %d out of range (total steps: %d)", stepIndex, len(steps))
-	}
-
-	stepExec, err := e.executeStepAt(ctx, steps[stepIndex])
-	executions := []StepExecution{stepExec}
-	e.testExecutionLogger.LogEvent("TEST_EXECUTION_COMPLETED", fmt.Sprintf("Debug: step %d complete", stepIndex), nil, nil)
-	return executions, err
 }

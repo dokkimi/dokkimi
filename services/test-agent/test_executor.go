@@ -132,10 +132,8 @@ func (s flatStep) label() string {
 // flattenSteps flattens all steps across all test definitions into a sequential list.
 // When resetVars is true (full runs), the variable context is reset first.
 // When false (debug re-runs), existing extracted variables are preserved.
-func (e *TestExecutor) flattenSteps(testConfig *TestConfig, resetVars bool) []flatStep {
-	if resetVars {
-		e.varCtx.Reset()
-	}
+func (e *TestExecutor) flattenSteps(testConfig *TestConfig) []flatStep {
+	e.varCtx.Reset()
 	if testConfig.Variables != nil {
 		for name, value := range testConfig.Variables {
 			e.varCtx.Set(name, value)

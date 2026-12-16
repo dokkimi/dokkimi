@@ -136,154 +136,92 @@ func main() {
 	// Control Tower alongside everything else.
 	completionNotifier := NewCompletionNotifier(cfg.ControlTowerURL+"/test-complete", testExecutionLogger)
 
-	// Mutex and WaitGroup to prevent concurrent executions and drain on shutdown
-	var executionMu sync.Mutex
-	var executionWg sync.WaitGroup
-	executing := false
-
-	// runExecution performs health check (only on first-time calls), loads latest config,
-	// dispatches the correct execution mode, and notifies Control Tower.
-	// healthChecked tracks whether we've already waited for services (skipped on re-runs).
-	healthChecked := false
-
-	runExecution := func(req ExecuteRequest) {
+	// Waits for each stage to be healthy, runs the tests once, and tells
+	// Control Tower the result
+	runTests := func() {
+		testRunID := testConfig.TestRunID
 		timeout := time.Duration(testConfig.TimeoutSeconds) * time.Second
 
-		if !healthChecked {
-			stages := configMapData.ExpectedItemStages
-			if len(stages) == 0 {
-				stages = [][]string{{}} // nothing to wait for but the deployment
-			}
-			deadline := time.Now().Add(timeout)
-
-			for stageIdx := range stages {
-				// CT answers once the stage is deployed. It starts stage 0 by itself.
-				log.Printf("Requesting CT to deploy stage %d", stageIdx)
-				if err := callCTRunStage(cfg.ControlTowerURL, instanceId, stageIdx, time.Until(deadline)); err != nil {
-					failureMessage := fmt.Sprintf("Failed to deploy stage %d: %v", stageIdx, err)
-					log.Printf("%s, aborting test execution", failureMessage)
-					testExecutionLogger.LogEvent("STAGE_DEPLOY_FAILED", failureMessage, nil, nil)
-					completionNotifier.NotifyCompletion(
-						req.TestRunID,
-						"failure",
-						failureMessage,
-						nil,
-					)
-					return
-				}
-
-				if stageIdx > 0 {
-					healthTracker.Reset(stages[stageIdx])
-				}
-
-				remaining := time.Until(deadline)
-				if remaining <= 0 {
-					remaining = time.Millisecond
-				}
-				stageTimer := time.NewTimer(remaining)
-				log.Printf("Waiting for stage %d/%d to be healthy (%d items)", stageIdx, len(stages)-1, len(stages[stageIdx]))
-
-				allReady := false
-				failureMessage := ""
-				select {
-				case <-healthTracker.allReadyChan:
-					stageTimer.Stop()
-					allReady = true
-				case <-stageTimer.C:
-					notReady := healthTracker.NotReadyNames()
-					if len(notReady) > 0 {
-						failureMessage = fmt.Sprintf("Startup timeout: %s not ready after %ds (stage %d)", strings.Join(notReady, ", "), testConfig.TimeoutSeconds, stageIdx)
-					} else {
-						failureMessage = fmt.Sprintf("Startup timeout after %ds (stage %d)", testConfig.TimeoutSeconds, stageIdx)
-					}
-				}
-
-				if !allReady {
-					log.Printf("%s, aborting test execution", failureMessage)
-					testExecutionLogger.LogEvent("HEALTH_TIMEOUT", failureMessage, nil, nil)
-					notificationErr := completionNotifier.NotifyCompletion(
-						req.TestRunID,
-						"failure",
-						failureMessage,
-						nil,
-					)
-					if notificationErr != nil {
-						log.Printf("Failed to notify Control Tower: %v", notificationErr)
-					}
-					return
-				}
-
-				log.Printf("Stage %d healthy", stageIdx)
-			}
-
-			log.Printf("All stages healthy, all items reported ready")
-			healthChecked = true
+		stages := configMapData.ExpectedItemStages
+		if len(stages) == 0 {
+			stages = [][]string{{}} // nothing to wait for but the deployment
 		}
+		deadline := time.Now().Add(timeout)
 
-		// Re-read config before execution
-		var latestConfigMapData *ConfigMapData
-		{
-			fileReader := NewFileConfigReader(cfg.ConfigFilePath)
-			readData, readErr := fileReader.ReadConfigData()
-			if readErr != nil {
-				log.Printf("Warning: failed to re-read config file before execution: %v, using cached config", readErr)
-				latestConfigMapData = configMapData
-			} else {
-				latestConfigMapData = readData
-			}
-		}
-		if latestConfigMapData.TestConfig == nil {
-			log.Printf("Warning: testConfig missing from re-read config, using cached config")
-			latestConfigMapData = configMapData
-		}
-
-		// Use the testRunId from the execute request (scopes this run's logs)
-		runConfig := &TestConfig{
-			TestRunID:      req.TestRunID,
-			TimeoutSeconds: latestConfigMapData.TestConfig.TimeoutSeconds,
-			ExecutionMode:  latestConfigMapData.TestConfig.ExecutionMode,
-			Tests:          latestConfigMapData.TestConfig.Tests,
-			Variables:      latestConfigMapData.TestConfig.Variables,
-		}
-
-		execTimeout := time.Duration(runConfig.TimeoutSeconds) * time.Second
-		testCtx, cancel := context.WithTimeout(ctx, execTimeout)
-		defer cancel()
-
-		var stepExecutions []StepExecution
-		var execErr error
-
-		switch req.Mode {
-		case "run-step":
-			if req.StepIndex == nil {
-				log.Printf("run-step mode requires stepIndex")
-				completionNotifier.NotifyCompletion(req.TestRunID, "failure", "run-step mode requires stepIndex", nil)
+		for stageIdx := range stages {
+			// CT answers once the stage is deployed. It starts stage 0 by itself.
+			log.Printf("Requesting CT to deploy stage %d", stageIdx)
+			if err := callCTRunStage(cfg.ControlTowerURL, instanceId, stageIdx, time.Until(deadline)); err != nil {
+				failureMessage := fmt.Sprintf("Failed to deploy stage %d: %v", stageIdx, err)
+				log.Printf("%s, aborting test execution", failureMessage)
+				testExecutionLogger.LogEvent("STAGE_DEPLOY_FAILED", failureMessage, nil, nil)
+				completionNotifier.NotifyCompletion(
+					testRunID,
+					"failure",
+					failureMessage,
+					nil,
+				)
 				return
 			}
-			log.Printf("Debug: executing step %d", *req.StepIndex)
-			stepExecutions, execErr = testExecutor.ExecuteStep(testCtx, runConfig, *req.StepIndex)
 
-		default: // "all"
-			startAt := 0
-			if req.StartAtStep != nil {
-				startAt = *req.StartAtStep
+			if stageIdx > 0 {
+				healthTracker.Reset(stages[stageIdx])
 			}
-			stopBefore := -1
-			if req.StopBefore != nil {
-				stopBefore = *req.StopBefore
+
+			remaining := time.Until(deadline)
+			if remaining <= 0 {
+				remaining = time.Millisecond
 			}
-			log.Printf("Executing all steps startAt=%d stopBefore=%d", startAt, stopBefore)
-			stepExecutions, execErr = testExecutor.ExecuteTests(testCtx, runConfig, startAt, stopBefore)
+			stageTimer := time.NewTimer(remaining)
+			log.Printf("Waiting for stage %d/%d to be healthy (%d items)", stageIdx, len(stages)-1, len(stages[stageIdx]))
+
+			allReady := false
+			failureMessage := ""
+			select {
+			case <-healthTracker.allReadyChan:
+				stageTimer.Stop()
+				allReady = true
+			case <-stageTimer.C:
+				notReady := healthTracker.NotReadyNames()
+				if len(notReady) > 0 {
+					failureMessage = fmt.Sprintf("Startup timeout: %s not ready after %ds (stage %d)", strings.Join(notReady, ", "), testConfig.TimeoutSeconds, stageIdx)
+				} else {
+					failureMessage = fmt.Sprintf("Startup timeout after %ds (stage %d)", testConfig.TimeoutSeconds, stageIdx)
+				}
+			}
+
+			if !allReady {
+				log.Printf("%s, aborting test execution", failureMessage)
+				testExecutionLogger.LogEvent("HEALTH_TIMEOUT", failureMessage, nil, nil)
+				notificationErr := completionNotifier.NotifyCompletion(
+					testRunID,
+					"failure",
+					failureMessage,
+					nil,
+				)
+				if notificationErr != nil {
+					log.Printf("Failed to notify Control Tower: %v", notificationErr)
+				}
+				return
+			}
+
+			log.Printf("Stage %d healthy", stageIdx)
 		}
 
+		log.Printf("All stages healthy, all items reported ready")
+
+		testCtx, cancel := context.WithTimeout(ctx, timeout)
+		defer cancel()
+
+		stepExecutions, execErr := testExecutor.ExecuteTests(testCtx, testConfig)
 		if execErr != nil {
 			log.Printf("Test execution failed: %v", execErr)
 			message := fmt.Sprintf("Test execution failed: %v", execErr)
 			if testCtx.Err() == context.DeadlineExceeded {
-				message = fmt.Sprintf("Timed out after %ds (config.timeoutSeconds): %v", runConfig.TimeoutSeconds, execErr)
+				message = fmt.Sprintf("Timed out after %ds (config.timeoutSeconds): %v", testConfig.TimeoutSeconds, execErr)
 			}
 			notificationErr := completionNotifier.NotifyCompletion(
-				req.TestRunID,
+				testRunID,
 				"failure",
 				message,
 				stepExecutions,
@@ -299,7 +237,7 @@ func main() {
 		if status == "failure" {
 			log.Printf("Failures detected: %s", message)
 		}
-		if notifyErr := completionNotifier.NotifyCompletion(req.TestRunID, status, message, stepExecutions); notifyErr != nil {
+		if notifyErr := completionNotifier.NotifyCompletion(testRunID, status, message, stepExecutions); notifyErr != nil {
 			log.Printf("Failed to notify Control Tower: %v", notifyErr)
 		}
 	}
@@ -361,56 +299,6 @@ func main() {
 		w.WriteHeader(http.StatusOK)
 	})
 
-	// POST /execute — trigger test execution on demand (used in manual executionMode
-	// and for re-runs in run-tests-keep-alive mode)
-	mux.HandleFunc("/execute", func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != http.MethodPost {
-			http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
-			return
-		}
-
-		var req ExecuteRequest
-		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-			http.Error(w, fmt.Sprintf("Failed to decode request: %v", err), http.StatusBadRequest)
-			return
-		}
-
-		if req.TestRunID == "" {
-			http.Error(w, "testRunId is required", http.StatusBadRequest)
-			return
-		}
-
-		validModes := map[string]bool{"all": true, "run-step": true}
-		if req.Mode != "" && !validModes[req.Mode] {
-			http.Error(w, fmt.Sprintf("invalid mode: %q", req.Mode), http.StatusBadRequest)
-			return
-		}
-
-		executionMu.Lock()
-		if executing {
-			executionMu.Unlock()
-			http.Error(w, `{"error":"already executing"}`, http.StatusConflict)
-			return
-		}
-		executing = true
-		executionMu.Unlock()
-
-		// Accept immediately, run async
-		w.WriteHeader(http.StatusAccepted)
-		w.Write([]byte(`{"status":"accepted"}`))
-
-		executionWg.Add(1)
-		go func() {
-			defer func() {
-				executionMu.Lock()
-				executing = false
-				executionMu.Unlock()
-				executionWg.Done()
-			}()
-			runExecution(req)
-		}()
-	})
-
 	server := &http.Server{
 		Addr:    ":" + cfg.Port,
 		Handler: mux,
@@ -424,33 +312,15 @@ func main() {
 		}
 	}()
 
-	// Auto mode: run tests immediately after server starts (preserves existing behavior
-	// for run-tests and run-tests-keep-alive modes)
-	executionMode := testConfig.ExecutionMode
-	if executionMode == "" {
-		executionMode = "auto"
-	}
-
-	if executionMode == "auto" {
-		executionWg.Add(1)
-		go func() {
-			executionMu.Lock()
-			executing = true
-			executionMu.Unlock()
-
-			defer func() {
-				executionMu.Lock()
-				executing = false
-				executionMu.Unlock()
-				executionWg.Done()
-			}()
-
-			runExecution(ExecuteRequest{TestRunID: testConfig.TestRunID, Mode: "all"})
-			log.Printf("Test execution complete. Test-agent continuing to run for /execute commands.")
-		}()
-	} else {
-		log.Printf("executionMode=manual: test-agent waiting for POST /execute commands")
-	}
+	// Run the tests once the server is up. It then keeps serving the sidecars'
+	// logs until teardown
+	var executionWg sync.WaitGroup
+	executionWg.Add(1)
+	go func() {
+		defer executionWg.Done()
+		runTests()
+		log.Printf("Test execution complete. Serving logs until teardown.")
+	}()
 
 	// Wait for shutdown signal (ctx is cancelled by SIGINT/SIGTERM via signal.NotifyContext)
 	<-ctx.Done()

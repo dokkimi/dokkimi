@@ -105,7 +105,7 @@ Init files, mount files, artifacts and baseline writes (`persistBaseline`) take 
 ### Out of scope
 
 - **Your own processes.** See "Who K stops".
-- **The test agent's own HTTP server** (`/execute`, and `/logs/*` from interceptors) is reachable by the services under test inside the VM. At worst they could falsify that instance's own results; they can't reach the machine. Noted for later.
+- **The test agent's own HTTP server** (`/logs/*` from interceptors; `/execute`, which could re-run the tests, has since been removed) is reachable by the services under test inside the VM. At worst they could falsify that instance's own results; they can't reach the machine. Noted for later.
 
 ## K3: CORS
 

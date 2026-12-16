@@ -454,7 +454,6 @@ describe('ConfigMapBuilderService', () => {
         testRunId: 'run-123',
         callbackUrl: 'http://localhost:19001/test-complete',
         timeoutSeconds: 60,
-        executionMode: 'sequential',
         tests: [{ name: 'test-1', steps: [] }],
         variables: { BASE_URL: 'http://svc' },
       };
@@ -471,7 +470,6 @@ describe('ConfigMapBuilderService', () => {
       expect(parsed.testRunId).toBe('run-123');
       expect(parsed.callbackUrl).toBe('http://localhost:19001/test-complete');
       expect(parsed.timeoutSeconds).toBe(60);
-      expect(parsed.executionMode).toBe('sequential');
       expect(parsed.tests).toEqual([{ name: 'test-1', steps: [] }]);
       expect(parsed.variables).toEqual({ BASE_URL: 'http://svc' });
     });

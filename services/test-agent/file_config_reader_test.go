@@ -14,7 +14,7 @@ func TestFileConfigReader_ReadConfigData(t *testing.T) {
 
 		data := map[string]string{
 			"expectedItemStages": `[["item-1","item-2"]]`,
-			"testConfig":         `{"testRunId":"run-1","timeoutSeconds":60,"executionMode":"auto","tests":[]}`,
+			"testConfig":         `{"testRunId":"run-1","timeoutSeconds":60,"tests":[]}`,
 			"urlMap":             `{"api-gateway":{"scheme":"http","url":"http://api-gateway","name":"api-gateway","instanceItemId":"item-1"}}`,
 			"databaseMap":        `{"postgres-db":{"type":"postgresql","user":"dokkimi","password":"dokkimi","database":"dokkimi","instanceItemId":"item-2"}}`,
 		}
@@ -77,7 +77,7 @@ func TestFileConfigReader_ReadConfigData(t *testing.T) {
 		configPath := filepath.Join(dir, "config.json")
 
 		data := map[string]string{
-			"testConfig": `{"testRunId":"run-1","timeoutSeconds":30,"executionMode":"auto","tests":[]}`,
+			"testConfig": `{"testRunId":"run-1","timeoutSeconds":30,"tests":[]}`,
 		}
 		raw, _ := json.Marshal(data)
 		os.WriteFile(configPath, raw, 0644)
