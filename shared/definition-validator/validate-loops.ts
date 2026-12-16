@@ -3,7 +3,12 @@ import {
   VALID_FOR_KEYS,
   VALID_REPEAT_KEYS,
 } from './constants';
-import { ValidationResult, err, checkUnknownKeys } from './validate-helpers';
+import {
+  ValidationResult,
+  err,
+  checkUnknownKeys,
+  validatePathRoot,
+} from './validate-helpers';
 import { validateAssertion } from './validate-assertions';
 
 // ---------------------------------------------------------------------------
@@ -157,6 +162,8 @@ function validateForEachLoop(
       r,
       `${ctx}: "items" with a $.path is only supported on assertion-block forEach; use a {{variable}} reference instead`,
     );
+  } else if (typeof fe.items === 'string' && fe.items.startsWith('$.')) {
+    validatePathRoot(fe.items, `${ctx}.items`, r);
   }
 
   validateAsField(fe.as, ctx, r);

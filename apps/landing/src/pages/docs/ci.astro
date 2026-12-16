@@ -27,7 +27,9 @@ jobs:
         with:
           tests: .dokkimi/`} lang="yaml" />
 
-  <p>That's it. The action installs the Dokkimi CLI, runs your tests (the CLI pulls the sidecar images it needs), and uploads a dump artifact on failure. Results stream to the GitHub Actions log.</p>
+  <p>That's it. The action frees disk space in the background, installs the Dokkimi CLI, runs your tests (the CLI pulls the sidecar images it needs), and uploads a dump artifact on failure. Results stream to the GitHub Actions log.</p>
+
+  <p>Each of the <a href="/docs/examples">example projects</a> runs its suite this way; see their <code>.github/workflows/</code>.</p>
 
   <h3>Configuration</h3>
   <p>Override defaults with <code>with:</code> inputs — no config files needed:</p>
@@ -56,6 +58,7 @@ jobs:
       <tr><td><code>report</code></td><td><code>true</code></td><td>Post the test summary to the job summary and as a PR comment. Set to <code>false</code> for intermediate runs in multi-project setups</td></tr>
       <tr><td><code>dump-retention-days</code></td><td><code>1</code></td><td>Days to retain the failed-run dump artifact (0 to disable)</td></tr>
       <tr><td><code>dokkimi-version</code></td><td><code>latest</code></td><td>Dokkimi CLI version to install</td></tr>
+      <tr><td><code>free-disk-space</code></td><td><code>true</code></td><td>Delete the runner's preinstalled Android, .NET, Haskell and PowerShell SDKs in the background while the CLI installs. Set to <code>false</code> to skip it, if your tests don't need the space or your job needs those SDKs</td></tr>
     </tbody>
   </table>
 
@@ -274,7 +277,7 @@ dokkimi junit --summary                 # Markdown summary instead of XML`} lang
   <h2>Tips</h2>
 
   <h3>Free disk space on GitHub Actions</h3>
-  <p>GitHub runners have limited disk. Deleting the preinstalled SDKs you don't need frees most of it, but takes a minute or two, so start it in the background and wait for it before the tests:</p>
+  <p>The GitHub Action does this for you (see <code>free-disk-space</code>). For a manual setup: GitHub runners have limited disk. Deleting the preinstalled SDKs you don't need frees most of it, but takes a minute or two, so start it in the background and wait for it before the tests:</p>
   <CodeBlock code={`- name: Free disk space
   run: |
     (sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/share/powershell \\

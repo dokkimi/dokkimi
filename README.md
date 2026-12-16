@@ -185,6 +185,7 @@ Full architecture doc: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
 
 - [Website](https://dokkimi.com)
 - [Docs](https://dokkimi.com/docs)
+- [Examples](https://dokkimi.com/docs/examples): complete projects with working test suites
 - [Tutorials](https://dokkimi.com/tutorials)
 - [Community](https://github.com/dokkimi/dokkimi/discussions)
 

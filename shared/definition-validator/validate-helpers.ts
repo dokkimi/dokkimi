@@ -1,3 +1,5 @@
+import { DOCUMENT_ROOTS } from './constants';
+
 export const MAX_REF_DEPTH = 10;
 
 export interface ValidationResult {
@@ -74,6 +76,7 @@ export function validatePathFormat(
   }
 
   if (pathValue.startsWith('$.')) {
+    validatePathRoot(pathValue, ctx, r);
     return;
   }
 
@@ -85,6 +88,55 @@ export function validatePathFormat(
     }
   }
   err(r, `${ctx}: path "${pathValue}" must start with "$.".${suggestion}`);
+}
+
+/** Roots a step's own result used to sit at, before it moved under `$.response` */
+const RESPONSE_FIELDS = new Set([
+  'status',
+  'body',
+  'headers',
+  'success',
+  'data',
+  'error',
+  'rowsAffected',
+]);
+
+/**
+ * Checks a `$.` path against the document's shape: it must start at one of
+ * DOCUMENT_ROOTS, and requests and responses have `headers`, not `header`.
+ * Both mistakes pass the format check and only fail when the test runs.
+ */
+export function validatePathRoot(
+  pathValue: string,
+  ctx: string,
+  r: ValidationResult,
+): void {
+  const rest = pathValue.slice(2);
+  const root = rest.match(/^[^.[]*/)![0];
+  if (root.includes('{{')) {
+    return;
+  }
+  if (!(DOCUMENT_ROOTS as readonly string[]).includes(root)) {
+    let suggestion = '';
+    if (RESPONSE_FIELDS.has(root)) {
+      suggestion = ` Did you mean "$.response.${rest}"?`;
+    } else if (root === 'duration') {
+      suggestion = ' Did you mean "$.responseTime"?';
+    }
+    err(
+      r,
+      `${ctx}: path "${pathValue}" starts at "${root}", which isn't in the document. Paths start at one of: ${DOCUMENT_ROOTS.join(', ')}.${suggestion}`,
+    );
+    return;
+  }
+  const singular = /(^|\.)(request|response)\.header(?=$|[.[])/;
+  if (singular.test(rest)) {
+    const fixed = '$.' + rest.replace(singular, '$1$2.headers');
+    err(
+      r,
+      `${ctx}: path "${pathValue}" uses "header". Did you mean "${fixed}"?`,
+    );
+  }
 }
 
 export function warn(r: ValidationResult, msg: string) {
