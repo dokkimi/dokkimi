@@ -244,7 +244,8 @@ jobs:
         run: yarn build
 
       # Layers are cached between runs in GitHub's cache, so an image whose
-      # code didn't change builds from cache. This is for building Dokkimi's
+      # code didn't change builds from cache. A cache that can't be reached
+      # only loses the speed-up: saving to it may fail without failing the build. This is for building Dokkimi's
       # own images; a workflow using the published ones has nothing to build
       - uses: docker/setup-buildx-action@v3
 
@@ -254,9 +255,12 @@ jobs:
         uses: actions/github-script@v7
         with:
           script: |
-            for (const name of ['ACTIONS_CACHE_URL', 'ACTIONS_RESULTS_URL', 'ACTIONS_RUNTIME_TOKEN']) {
-              if (process.env[name]) core.exportVariable(name, process.env[name]);
-            }
+            // ACTIONS_CACHE_SERVICE_V2 tells buildx which version of the
+            // cache service to use; without it, it uses the retired one
+            const names = ['ACTIONS_CACHE_URL', 'ACTIONS_RESULTS_URL', 'ACTIONS_RUNTIME_TOKEN', 'ACTIONS_CACHE_SERVICE_V2'];
+            const present = names.filter((name) => process.env[name]);
+            for (const name of present) core.exportVariable(name, process.env[name]);
+            core.info(`Passed on: ${present.join(', ')}`);
 
       - name: Build Docker images
         run: |
@@ -268,7 +272,7 @@ jobs:
             local name=$1; shift
             docker buildx build --load \
               --cache-from "type=gha,scope=$name" \
-              --cache-to "type=gha,scope=$name,mode=max" "$@" &
+              --cache-to "type=gha,scope=$name,mode=max,ignore-error=true" "$@" &
             names+=("$name"); pids+=($!)
           }
           build control-tower -t dokkimi/control-tower:latest \
