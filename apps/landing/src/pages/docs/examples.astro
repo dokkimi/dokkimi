@@ -1,0 +1,55 @@
+---
+import DocsLayout from '../../layouts/DocsLayout.astro';
+import CodeBlock from '../../components/CodeBlock.astro';
+---
+
+<DocsLayout title="Examples — Dokkimi Docs" description="Complete example projects with Dokkimi test suites: a React SPA, a Next.js app, a NestJS API with OAuth, and a reference suite covering every feature.">
+  <h1>Examples</h1>
+  <p class="subtitle">Complete projects with working <code>.dokkimi/</code> folders and CI. Each one passes on the current release, so you can copy from them directly.</p>
+
+  <p>Every example runs the same way:</p>
+  <CodeBlock code={`git clone https://github.com/dokkimi/demo-spa
+cd demo-spa
+docker build -t demo-spa:latest .
+dokkimi run .dokkimi`} lang="bash" />
+  <p>Each repo's README gives the image name to build and explains the app. Each also runs its suite in CI with the <a href="/docs/ci">GitHub Action</a>; see <code>.github/workflows/</code>.</p>
+
+  <h2>demo-spa</h2>
+  <p><a href="https://github.com/dokkimi/demo-spa">github.com/dokkimi/demo-spa</a> — a React single-page app served by nginx, talking to backend services and Postgres.</p>
+  <ul>
+    <li><a href="/docs/actions">UI actions</a> that drive a real browser: clicking, typing, waiting for elements, and extracting values from the page</li>
+    <li>Screenshots compared against approved baselines</li>
+    <li>Asserting on the HTTP traffic a click causes, including calls between backend services and three requests fired in parallel</li>
+    <li>Checking the database row a form submission wrote</li>
+  </ul>
+
+  <h2>demo-nextjs</h2>
+  <p><a href="https://github.com/dokkimi/demo-nextjs">github.com/dokkimi/demo-nextjs</a> — a Next.js app with Google sign-in, Postgres, and an infinite-scroll feed.</p>
+  <ul>
+    <li><a href="/docs/mocks">Mocks</a> standing in for Google's OAuth endpoints, including failures</li>
+    <li>A sign-in, create and sign-out flow driven through the browser</li>
+    <li>Infinite scroll: scrolling and counting the items the page loads</li>
+  </ul>
+
+  <h2>demo-oauth-flow</h2>
+  <p><a href="https://github.com/dokkimi/demo-oauth-flow">github.com/dokkimi/demo-oauth-flow</a> — a NestJS API with an OAuth authorization code flow and Postgres. There is no frontend: the tests play the client.</p>
+  <ul>
+    <li>Mocking an external OAuth provider, and its error responses</li>
+    <li>HTTP requests carrying <a href="/docs/variables">variables</a> from one step to the next, such as a session token</li>
+    <li>Database queries checking what the API stored, and console log assertions</li>
+  </ul>
+
+  <h2>demo-traffic-tester</h2>
+  <p><a href="https://github.com/dokkimi/demo-traffic-tester">github.com/dokkimi/demo-traffic-tester</a> — a reference suite rather than an app. A small service that sends whatever requests and queries a test tells it to is used to exercise each feature on its own.</p>
+  <ul>
+    <li><a href="/docs/assertions">Assertions</a>: the operators, match blocks on traffic and console logs, counts, and source fields</li>
+    <li><a href="/docs/databases">Postgres, MySQL, MongoDB and Redis</a>, including several instances and versions in one environment</li>
+    <li><a href="/docs/variables">Variables</a>, regex extraction, <a href="/docs/refs">$ref</a> fragments, and parallel steps</li>
+  </ul>
+  <p>Use it to look up how a specific feature is written. For how to lay out a real project, start with one of the apps above.</p>
+
+  <div class="nav-links">
+    <a href="/docs">← Getting Started</a>
+    <a href="/docs/ai-integration">AI Integration →</a>
+  </div>
+</DocsLayout>

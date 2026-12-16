@@ -221,7 +221,7 @@ dokkimi junit --summary                    # Markdown summary instead of XML`} l
   <h2>dokkimi validate</h2>
   <CodeBlock code={`dokkimi validate                  # Validate all definitions
 dokkimi validate .dokkimi/auth.json  # Validate a specific file`} lang="bash" />
-  <p>Checks that all <code>$ref</code> paths resolve, schemas are valid, and naming rules are followed — without deploying anything. An unknown key, usually a typo, is an error.</p>
+  <p>Checks that all <code>$ref</code> paths resolve, schemas are valid, and naming rules are followed — without deploying anything. An unknown key, usually a typo, is an error, and so is a <code>$.</code> path that can't exist in the document a test runs against, such as <code>$.data</code> for <code>$.response.data</code> or <code>header</code> for <code>headers</code>.</p>
 
   <h2>Other commands</h2>
 
