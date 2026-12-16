@@ -172,7 +172,6 @@ jobs:
   integration-tests:
     name: Integration Tests
     runs-on: ubuntu-latest
-    needs: build-and-test
     env:
       CONTROL_TOWER_HOST: 0.0.0.0
       DOKKIMI_MAX_CONCURRENT_NAMESPACES: 4
@@ -182,6 +181,28 @@ jobs:
       DOKKIMI_APP_VERSION: latest
     steps:
       - uses: actions/checkout@v5
+
+      # In the background, so they overlap the install and build. "Wait for
+      # disk space and images" waits for both and fails if a pull failed
+      - name: Free disk space and pull external images
+        run: |
+          # Each records its outcome. The step runs with bash -e, which would
+          # end a subshell at a failure before it could record it
+          (sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/share/powershell \
+             && echo 0 > /tmp/disk-freed || echo 1 > /tmp/disk-freed) > /dev/null 2>&1 &
+          ( (for image in \
+              andyshinn/dnsmasq:2.83 \
+              ghcr.io/dokkimi/demo-spa:0.3.1 \
+              ghcr.io/dokkimi/nextjs-demo:0.1.0 \
+              ghcr.io/dokkimi/traffic-tester:0.1.0 \
+              ghcr.io/dokkimi/demo-oauth-flow:0.1.0 \
+              rabbitmq:3 \
+              apache/kafka:4.3.1 \
+              elasticsearch:8.17.0 \
+              cgr.dev/chainguard/minio@sha256:e70b2b1e74d79457f808710483bd726ff364529ca30736eaa15a6ab547d3a5a7; do
+              docker pull -q "$image" || exit 1
+            done) > /tmp/pull.log 2>&1 \
+             && echo 0 > /tmp/images-pulled || echo 1 > /tmp/images-pulled) &
 
       - name: Post in-progress comment
         if: github.event_name == 'pull_request'
@@ -222,26 +243,57 @@ jobs:
       - name: Build all packages
         run: yarn build
 
+      # Layers are cached between runs in GitHub's cache, so an image whose
+      # code didn't change builds from cache. A cache that can't be reached
+      # only loses the speed-up: saving to it may fail without failing the build. This is for building Dokkimi's
+      # own images; a workflow using the published ones has nothing to build
+      - uses: docker/setup-buildx-action@v3
+
+      # buildx reads the cache's address and token from the environment, which
+      # GitHub gives actions but not run steps
+      - name: Expose the cache to buildx
+        uses: actions/github-script@v7
+        with:
+          script: |
+            // ACTIONS_CACHE_SERVICE_V2 tells buildx which version of the
+            // cache service to use; without it, it uses the retired one
+            const names = ['ACTIONS_CACHE_URL', 'ACTIONS_RESULTS_URL', 'ACTIONS_RUNTIME_TOKEN', 'ACTIONS_CACHE_SERVICE_V2'];
+            const present = names.filter((name) => process.env[name]);
+            for (const name of present) core.exportVariable(name, process.env[name]);
+            core.info(`Passed on: ${present.join(', ')}`);
+
       - name: Build Docker images
         run: |
           # Builds run in parallel. Wait on each one: a bare `wait` succeeds even
           # when a build failed, and the tests would then run against the
           # published :latest image instead of this commit's.
           names=() pids=()
-          build() { local name=$1; shift; docker build "$@" & names+=("$name"); pids+=($!); }
+          build() {
+            local name=$1; shift
+            docker buildx build --load "$@" &
+            names+=("$name"); pids+=($!)
+          }
+          # The Go sidecars' layers are cached under each image's name. Control
+          # Tower's aren't: its builder stage holds every workspace's
+          # node_modules, and saving that cache took longer than the build
+          cached() {
+            local name=$1; shift
+            build "$name" --cache-from "type=gha,scope=$name" \
+              --cache-to "type=gha,scope=$name,mode=max,ignore-error=true" "$@"
+          }
           build control-tower -t dokkimi/control-tower:latest \
             -f services/control-tower/Dockerfile .
-          build interceptor -t ghcr.io/dokkimi/interceptor:latest \
+          cached interceptor -t ghcr.io/dokkimi/interceptor:latest \
             -f services/interceptor/Dockerfile services/interceptor
-          build test-agent -t ghcr.io/dokkimi/test-agent:latest \
+          cached test-agent -t ghcr.io/dokkimi/test-agent:latest \
             -f services/test-agent/Dockerfile services/test-agent
           for db in postgres mysql mongo redis; do
-            build db-proxy-${db} -t ghcr.io/dokkimi/db-proxy-${db}:latest \
+            cached db-proxy-${db} -t ghcr.io/dokkimi/db-proxy-${db}:latest \
               -f services/db-proxy/${db}/Dockerfile services/db-proxy
           done
-          build broker-proxy-amqp -t ghcr.io/dokkimi/broker-proxy-amqp:latest \
+          cached broker-proxy-amqp -t ghcr.io/dokkimi/broker-proxy-amqp:latest \
             -f services/broker-proxy/amqp/Dockerfile services/broker-proxy
-          build broker-proxy-kafka -t ghcr.io/dokkimi/broker-proxy-kafka:latest \
+          cached broker-proxy-kafka -t ghcr.io/dokkimi/broker-proxy-kafka:latest \
             -f services/broker-proxy/kafka/Dockerfile services/broker-proxy
           failed=()
           for i in "${!pids[@]}"; do
@@ -252,23 +304,21 @@ jobs:
             exit 1
           fi
 
-      - name: Free disk space
+      # The cleanup and pulls started after checkout must be done before the
+      # tests start containers
+      - name: Wait for disk space and images
+        timeout-minutes: 10
         run: |
-          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/share/powershell
+          until [ -f /tmp/disk-freed ] && [ -f /tmp/images-pulled ]; do sleep 2; done
+          cat /tmp/pull.log
+          if [ "$(cat /tmp/disk-freed)" != 0 ]; then
+            echo "::error::Freeing disk space failed"; exit 1
+          fi
+          if [ "$(cat /tmp/images-pulled)" != 0 ]; then
+            echo "::error::Pulling the external images failed"; exit 1
+          fi
           docker builder prune -af
           df -h /
-
-      - name: Pull external images
-        run: |
-          docker pull andyshinn/dnsmasq:2.83
-          docker pull ghcr.io/dokkimi/demo-spa:0.3.1
-          docker pull ghcr.io/dokkimi/nextjs-demo:0.1.0
-          docker pull ghcr.io/dokkimi/traffic-tester:0.1.0
-          docker pull ghcr.io/dokkimi/demo-oauth-flow:0.1.0
-          docker pull rabbitmq:3
-          docker pull apache/kafka:4.3.1
-          docker pull elasticsearch:8.17.0
-          docker pull cgr.dev/chainguard/minio@sha256:e70b2b1e74d79457f808710483bd726ff364529ca30736eaa15a6ab547d3a5a7
 
       - name: Run demo-oauth-flow tests
         timeout-minutes: 10
