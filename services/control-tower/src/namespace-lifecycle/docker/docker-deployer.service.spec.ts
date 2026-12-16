@@ -772,6 +772,95 @@ describe('DockerDeployerService', () => {
     });
   });
 
+  // Before, an instance whose result never reached Control Tower stayed
+  // RUNNING, and so did its run: the next run got 409 until `dokkimi stop`
+  describe('no result from the test agent', () => {
+    const onFailure = jest.fn();
+    const wait = (seconds: number) =>
+      jest.advanceTimersByTimeAsync(seconds * 1000);
+    const deployWith = (timeoutSeconds?: number) => {
+      const ctx = buildCtx();
+      return service.deploy(
+        {
+          ...ctx,
+          definition: { ...ctx.definition, config: { timeoutSeconds } },
+        },
+        onFailure,
+      );
+    };
+
+    beforeEach(() => {
+      jest.useFakeTimers();
+      onFailure.mockClear();
+      mockDockerClient.getExitDetails.mockResolvedValue({
+        exitCode: 0,
+        oomKilled: false,
+        logTail: ['Failed to notify Control Tower: EOF'],
+      });
+    });
+
+    it('fails the instance after twice timeoutSeconds plus 60s, with the test-agent log', async () => {
+      await deployWith(100);
+
+      await wait(255);
+      expect(mockInstanceService.failIfActive).not.toHaveBeenCalled();
+
+      await wait(6);
+      expect(mockDockerClient.getExitDetails).toHaveBeenCalledWith(
+        'test-agent-test-instance',
+      );
+      expect(mockInstanceService.failIfActive).toHaveBeenCalledWith(
+        'test-instance',
+        'No result from the test agent within 260s (twice config.timeoutSeconds, plus 60s). Its last log lines: Failed to notify Control Tower: EOF',
+      );
+      expect(mockDockerClient.removeNetwork).toHaveBeenCalledTimes(1);
+      expect(onFailure).toHaveBeenCalledTimes(1);
+    });
+
+    it('uses the default timeoutSeconds, 300, and works without the log', async () => {
+      mockDockerClient.getExitDetails.mockRejectedValue(new Error('gone'));
+      await deployWith(undefined);
+
+      await wait(655);
+      expect(mockInstanceService.failIfActive).not.toHaveBeenCalled();
+
+      await wait(6);
+      expect(mockInstanceService.failIfActive).toHaveBeenCalledWith(
+        'test-instance',
+        'No result from the test agent within 660s (twice config.timeoutSeconds, plus 60s)',
+      );
+    });
+
+    it('does not fail an instance whose result arrived', async () => {
+      await deployWith(10);
+      service.resultReceived('test-instance');
+
+      await wait(200);
+
+      expect(mockInstanceService.failIfActive).not.toHaveBeenCalled();
+      expect(onFailure).not.toHaveBeenCalled();
+    });
+
+    it('lets a result that arrives while the log is read win', async () => {
+      let readLog!: () => void;
+      mockDockerClient.getExitDetails.mockReturnValue(
+        new Promise((resolve) => {
+          readLog = () =>
+            resolve({ exitCode: 0, oomKilled: false, logTail: [] });
+        }),
+      );
+      await deployWith(10);
+      await wait(81);
+      expect(mockDockerClient.getExitDetails).toHaveBeenCalled();
+
+      service.resultReceived('test-instance');
+      readLog();
+      await wait(3);
+
+      expect(mockInstanceService.failIfActive).not.toHaveBeenCalled();
+    });
+  });
+
   describe('waiting for stage 0', () => {
     it('returns once the deployment is done', async () => {
       let finish = (_: string) => {};

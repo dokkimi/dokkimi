@@ -52,6 +52,7 @@ describe('RunsService', () => {
   };
 
   const mockLifecycle = {
+    resultReceived: jest.fn(),
     stopInstance: jest.fn().mockResolvedValue(undefined),
   };
 
@@ -504,6 +505,19 @@ describe('RunsService', () => {
         name: 'api-tests',
         tests: [{ name: 'users', steps: [step, step, step] }],
       });
+    });
+
+    // Before it awaits anything, so the deadline can't fail the instance
+    // while the result is being stored
+    it('ends the wait for a result before storing it', async () => {
+      await service.handleTestCompletion('inst-1', 'success');
+
+      expect(mockLifecycle.resultReceived).toHaveBeenCalledWith('inst-1');
+      expect(
+        mockLifecycle.resultReceived.mock.invocationCallOrder[0],
+      ).toBeLessThan(
+        mockPrisma.namespaceInstance.findUnique.mock.invocationCallOrder[0],
+      );
     });
 
     it('stores PASSED on success', async () => {

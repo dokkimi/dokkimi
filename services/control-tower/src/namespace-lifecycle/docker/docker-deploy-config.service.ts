@@ -11,6 +11,9 @@ import {
 } from '../deployment-context.types';
 import { usesBrowser } from '@dokkimi/definition-validator';
 
+/** The test-agent's time limit when the definition sets none */
+export const DEFAULT_TIMEOUT_SECONDS = 300;
+
 @Injectable()
 export class DockerDeployConfigService {
   private readonly logger = new Logger(DockerDeployConfigService.name);
@@ -76,7 +79,8 @@ export class DockerDeployConfigService {
     if (ctx.definition.tests?.length) {
       testConfig = {
         testRunId: ctx.instanceId,
-        timeoutSeconds: ctx.definition.config?.timeoutSeconds || 300,
+        timeoutSeconds:
+          ctx.definition.config?.timeoutSeconds || DEFAULT_TIMEOUT_SECONDS,
         executionMode: 'auto',
         tests: ctx.definition.tests,
         variables: ctx.definition.variables,
