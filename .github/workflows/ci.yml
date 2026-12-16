@@ -270,24 +270,30 @@ jobs:
           names=() pids=()
           build() {
             local name=$1; shift
-            docker buildx build --load \
-              --cache-from "type=gha,scope=$name" \
-              --cache-to "type=gha,scope=$name,mode=max,ignore-error=true" "$@" &
+            docker buildx build --load "$@" &
             names+=("$name"); pids+=($!)
+          }
+          # The Go sidecars' layers are cached under each image's name. Control
+          # Tower's aren't: its builder stage holds every workspace's
+          # node_modules, and saving that cache took longer than the build
+          cached() {
+            local name=$1; shift
+            build "$name" --cache-from "type=gha,scope=$name" \
+              --cache-to "type=gha,scope=$name,mode=max,ignore-error=true" "$@"
           }
           build control-tower -t dokkimi/control-tower:latest \
             -f services/control-tower/Dockerfile .
-          build interceptor -t ghcr.io/dokkimi/interceptor:latest \
+          cached interceptor -t ghcr.io/dokkimi/interceptor:latest \
             -f services/interceptor/Dockerfile services/interceptor
-          build test-agent -t ghcr.io/dokkimi/test-agent:latest \
+          cached test-agent -t ghcr.io/dokkimi/test-agent:latest \
             -f services/test-agent/Dockerfile services/test-agent
           for db in postgres mysql mongo redis; do
-            build db-proxy-${db} -t ghcr.io/dokkimi/db-proxy-${db}:latest \
+            cached db-proxy-${db} -t ghcr.io/dokkimi/db-proxy-${db}:latest \
               -f services/db-proxy/${db}/Dockerfile services/db-proxy
           done
-          build broker-proxy-amqp -t ghcr.io/dokkimi/broker-proxy-amqp:latest \
+          cached broker-proxy-amqp -t ghcr.io/dokkimi/broker-proxy-amqp:latest \
             -f services/broker-proxy/amqp/Dockerfile services/broker-proxy
-          build broker-proxy-kafka -t ghcr.io/dokkimi/broker-proxy-kafka:latest \
+          cached broker-proxy-kafka -t ghcr.io/dokkimi/broker-proxy-kafka:latest \
             -f services/broker-proxy/kafka/Dockerfile services/broker-proxy
           failed=()
           for i in "${!pids[@]}"; do
