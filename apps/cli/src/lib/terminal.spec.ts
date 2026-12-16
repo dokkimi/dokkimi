@@ -161,14 +161,17 @@ describe('terminal', () => {
       Object.defineProperty(process.stdin, 'setRawMode', {
         value: mockSetRawMode,
         configurable: true,
+        writable: true,
       });
       Object.defineProperty(process.stdin, 'resume', {
         value: mockResume,
         configurable: true,
+        writable: true,
       });
       Object.defineProperty(process.stdin, 'pause', {
         value: mockPause,
         configurable: true,
+        writable: true,
       });
 
       const _origOnce = process.stdin.once.bind(process.stdin);
@@ -207,6 +210,7 @@ describe('terminal', () => {
       Object.defineProperty(process.stdin, 'isTTY', {
         value: false,
         configurable: true,
+        writable: true,
       });
 
       const result = await scrollableView(['line 1', 'line 2'], 0, 1);
@@ -219,6 +223,7 @@ describe('terminal', () => {
       Object.defineProperty(process.stdin, 'isTTY', {
         value: true,
         configurable: true,
+        writable: true,
       });
       Object.defineProperty(process.stdout, 'rows', {
         value: 10,
@@ -239,14 +244,17 @@ describe('terminal', () => {
       Object.defineProperty(process.stdin, 'setRawMode', {
         value: mockSetRawMode,
         configurable: true,
+        writable: true,
       });
       Object.defineProperty(process.stdin, 'resume', {
         value: mockResume,
         configurable: true,
+        writable: true,
       });
       Object.defineProperty(process.stdin, 'setEncoding', {
         value: mockSetEncoding,
         configurable: true,
+        writable: true,
       });
       jest
         .spyOn(process.stdin, 'on')
@@ -291,6 +299,7 @@ describe('terminal', () => {
       Object.defineProperty(process.stdin, 'isTTY', {
         value: true,
         configurable: true,
+        writable: true,
       });
       Object.defineProperty(process.stdout, 'rows', {
         value: 10,
@@ -311,14 +320,17 @@ describe('terminal', () => {
       Object.defineProperty(process.stdin, 'setRawMode', {
         value: mockSetRawMode,
         configurable: true,
+        writable: true,
       });
       Object.defineProperty(process.stdin, 'resume', {
         value: mockResume,
         configurable: true,
+        writable: true,
       });
       Object.defineProperty(process.stdin, 'setEncoding', {
         value: mockSetEncoding,
         configurable: true,
+        writable: true,
       });
       jest
         .spyOn(process.stdin, 'on')

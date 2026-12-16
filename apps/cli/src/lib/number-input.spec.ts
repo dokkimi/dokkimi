@@ -11,6 +11,7 @@ describe('numberInput', () => {
     Object.defineProperty(process.stdin, 'isTTY', {
       value: true,
       configurable: true,
+      writable: true,
     });
 
     const mockSetRawMode = jest.fn();
@@ -21,18 +22,22 @@ describe('numberInput', () => {
     Object.defineProperty(process.stdin, 'setRawMode', {
       value: mockSetRawMode,
       configurable: true,
+      writable: true,
     });
     Object.defineProperty(process.stdin, 'resume', {
       value: mockResume,
       configurable: true,
+      writable: true,
     });
     Object.defineProperty(process.stdin, 'setEncoding', {
       value: mockSetEncoding,
       configurable: true,
+      writable: true,
     });
     Object.defineProperty(process.stdin, 'pause', {
       value: mockPause,
       configurable: true,
+      writable: true,
     });
 
     jest
@@ -153,6 +158,7 @@ describe('numberInput', () => {
     Object.defineProperty(process.stdin, 'isTTY', {
       value: false,
       configurable: true,
+      writable: true,
     });
 
     // eslint-disable-next-line @typescript-eslint/no-require-imports

@@ -63,6 +63,7 @@ beforeEach(() => {
   Object.defineProperty(process.stdin, 'isTTY', {
     value: true,
     configurable: true,
+    writable: true,
   });
 
   mockLoadConfig.mockReturnValue({
@@ -89,6 +90,7 @@ afterEach(() => {
   Object.defineProperty(process.stdin, 'isTTY', {
     value: originalIsTTY,
     configurable: true,
+    writable: true,
   });
 });
 
@@ -294,6 +296,7 @@ describe('baselines', () => {
     Object.defineProperty(process.stdin, 'isTTY', {
       value: false,
       configurable: true,
+      writable: true,
     });
 
     await expect(baselines([])).rejects.toThrow('process.exit');
