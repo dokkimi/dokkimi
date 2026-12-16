@@ -259,6 +259,53 @@ describe('pollForCompletionCI', () => {
     expect(allOutput).toContain('Not passed: svc-b');
   });
 
+  // Before, a run that ended early left them out, and so did its JUnit report
+  describe('keeps the invalid definitions when the run ends early', () => {
+    const invalid = inst('invalid-orders', 'orders', 'INVALID');
+    const running = statusResponse('RUNNING', [inst('i1', 'svc-a', 'RUNNING')]);
+
+    it.each([
+      [
+        'at the timeout',
+        () => {
+          let now = 0;
+          jest.spyOn(Date, 'now').mockImplementation(() => (now += 10));
+          mockFetchJson.mockResolvedValue(running);
+          return pollForCompletionCI(
+            'http://ct',
+            'run-1',
+            undefined,
+            [invalid],
+            100,
+          );
+        },
+      ],
+      [
+        'when Dokkimi stops answering',
+        () => {
+          mockFetchJson.mockResolvedValue(null);
+          return pollForCompletionCI('http://ct', 'run-1', undefined, [
+            invalid,
+          ]);
+        },
+      ],
+      [
+        'when stopped',
+        () => {
+          const abort = new AbortController();
+          mockFetchJson.mockResolvedValueOnce(running);
+          mockSleep.mockImplementationOnce(async () => abort.abort());
+          return pollForCompletionCI('http://ct', 'run-1', abort, [invalid]);
+        },
+      ],
+    ])('%s', async (_, end) => {
+      const result = await end();
+
+      expect(result.passed).toBe(false);
+      expect(result.instances.map((i) => i.name)).toContain('orders');
+    });
+  });
+
   it('on timeout, names the definitions still running', async () => {
     // Each look at the clock is 10ms on, under the 50ms lost-contact limit
     let now = 0;

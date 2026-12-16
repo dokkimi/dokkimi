@@ -17,6 +17,8 @@ interface HealthResponse {
 export interface Health {
   healthy: boolean;
   detail?: string;
+  /** What answers on Control Tower's port instead, when it isn't Control Tower */
+  otherService?: string;
   version?: string;
   activeRun?: boolean;
   concurrency?: Concurrency;
@@ -39,7 +41,11 @@ export async function checkHealth(url: string): Promise<Health> {
     }
     const body = (await res.json()) as HealthResponse;
     if (body.service && body.service !== SERVICE_ID) {
-      return { healthy: false, detail: `wrong service: ${body.service}` };
+      return {
+        healthy: false,
+        detail: `wrong service: ${body.service}`,
+        otherService: body.service,
+      };
     }
     if (body.status !== 'healthy') {
       return { healthy: false, detail: `status: ${body.status}` };

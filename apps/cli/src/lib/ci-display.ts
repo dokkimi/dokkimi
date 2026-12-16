@@ -42,12 +42,14 @@ export async function pollForCompletionCI(
   let lastAnswerAt = runStart;
 
   while (true) {
+    // Every early end keeps the invalid definitions: they're only known here,
+    // and before, a timed-out run's report left them out
     if (abort?.signal.aborted) {
       return {
         passed: false,
         runId,
         runStatus: latestStatus?.status ?? '',
-        instances: latestStatus?.instances ?? [],
+        instances: [...(latestStatus?.instances ?? []), ...skipped],
       };
     }
 
@@ -61,10 +63,7 @@ export async function pollForCompletionCI(
         passed: false,
         runId,
         runStatus: latestStatus?.status ?? '',
-        instances: [
-          ...(latestStatus?.instances ?? []),
-          ...skipped.filter((s) => !printedInstances.has(s.id)),
-        ],
+        instances: [...(latestStatus?.instances ?? []), ...skipped],
       };
     }
 
@@ -79,10 +78,7 @@ export async function pollForCompletionCI(
         passed: false,
         runId,
         runStatus: latestStatus?.status ?? '',
-        instances: [
-          ...(latestStatus?.instances ?? []),
-          ...skipped.filter((s) => !printedInstances.has(s.id)),
-        ],
+        instances: [...(latestStatus?.instances ?? []), ...skipped],
       };
     }
 

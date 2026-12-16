@@ -84,6 +84,19 @@ describe('dump_results', () => {
     expect(fs.existsSync(path.join(dir, 'args.json'))).toBe(false);
   });
 
+  // Before, the error escaped the handler and came back as plain text
+  it('is a JSON error, and dumps nothing, when the history cannot be read', async () => {
+    mockCtFetch.mockRejectedValue(new Error('Control Tower returned 500'));
+
+    const result = await dump(written, { runIndex: 2 });
+
+    expect(result.isError).toBe(true);
+    expect(parseContent(result)).toEqual({
+      error: 'Control Tower returned 500',
+    });
+    expect(fs.existsSync(path.join(dir, 'args.json'))).toBe(false);
+  });
+
   it('is an error, with stderr, when the dump failed', async () => {
     const result = await dump(
       `console.error('No run found for this project'); process.exitCode = 1;`,

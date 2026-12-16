@@ -85,6 +85,14 @@ export async function ensureServicesRunning(
       health = await waitForHealth(url, UNRESPONSIVE_GRACE_MS, signal);
     }
 
+    // Before, Control Tower was started anyway, couldn't take the port, and
+    // the CLI waited out the timeout to say only that it hadn't started
+    if (health.otherService) {
+      throw new Error(
+        `${url} is answered by another program ("${health.otherService}"), not Control Tower, so Dokkimi can't start. Stop that program, or set CONTROL_TOWER_PORT to a free port.`,
+      );
+    }
+
     if (health.healthy) {
       if (!isLocal) {
         return;
