@@ -134,6 +134,23 @@ jobs:
       - name: Go tests — test-agent
         run: cd services/test-agent && go test -vet=off ./...
 
+      # The browser tests skip without a Chrome to talk to. The tests serve
+      # their pages on 127.0.0.1, so Chrome shares the runner's network. Same
+      # Chrome build the test agent uses for `type: ui` steps.
+      - name: Go tests — test-agent browser
+        run: |
+          set -o pipefail
+          version=$(sed -n "s/^export const DEFAULT_CHROME_VERSION = '\(.*\)';/\1/p" services/control-tower/src/constants/image-tags.ts)
+          docker run -d --rm --name chrome --network host chromedp/headless-shell:"$version"
+          timeout 60 sh -c 'until curl -sf http://127.0.0.1:9222/json/version > /dev/null; do sleep 1; done'
+          cd services/test-agent
+          DOKKIMI_UI_BROWSER_URL=http://127.0.0.1:9222 DOKKIMI_UI_TEST_HOST=127.0.0.1 \
+            go test -vet=off -count=1 -run 'TestBrowserClient|TestUIExecutor_Integration' -v ./... 2>&1 | tee browser-tests.log
+          if grep -q -- '--- SKIP' browser-tests.log; then
+            echo "::error::A browser test was skipped, so Chrome wasn't reached"
+            exit 1
+          fi
+
       - name: Go tests — db-proxy-postgres
         run: cd services/db-proxy/postgres && go test ./...
 
