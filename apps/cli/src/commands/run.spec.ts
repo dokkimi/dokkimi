@@ -139,6 +139,7 @@ function setupDefaultMocks() {
   Object.defineProperty(process.stdin, 'isTTY', {
     value: false,
     configurable: true,
+    writable: true,
   });
   Object.defineProperty(process.stdout, 'isTTY', {
     value: false,

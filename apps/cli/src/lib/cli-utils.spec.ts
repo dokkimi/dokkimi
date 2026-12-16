@@ -381,6 +381,7 @@ describe('prompt', () => {
     Object.defineProperty(process.stdin, 'isTTY', {
       value: true,
       configurable: true,
+      writable: true,
     });
 
     // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -405,6 +406,7 @@ describe('prompt', () => {
     Object.defineProperty(process.stdin, 'isTTY', {
       value: false,
       configurable: true,
+      writable: true,
     });
 
     const result = await prompt('Continue?');
