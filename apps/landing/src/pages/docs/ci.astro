@@ -150,10 +150,12 @@ jobs:
         with:
           node-version: 26
 
+      # In the background, so it overlaps the image builds.
+      # "Wait for disk space" waits for it before the tests
       - name: Free disk space
         run: |
-          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/share/powershell
-          docker builder prune -af
+          (sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/share/powershell \\
+            && echo 0 > /tmp/disk-freed || echo 1 > /tmp/disk-freed) > /dev/null 2>&1 &
 
       - name: Build service images
         run: |
@@ -162,6 +164,13 @@ jobs:
 
       - name: Install Dokkimi
         run: npm install -g dokkimi
+
+      - name: Wait for disk space
+        timeout-minutes: 10
+        run: |
+          until [ -f /tmp/disk-freed ]; do sleep 2; done
+          [ "$(cat /tmp/disk-freed)" = 0 ]
+          docker builder prune -af
 
       - name: Run tests
         timeout-minutes: 15
@@ -264,11 +273,21 @@ dokkimi junit --summary                 # Markdown summary instead of XML`} lang
   <h2>Tips</h2>
 
   <h3>Free disk space on GitHub Actions</h3>
-  <p>GitHub runners have limited disk. If you're building multiple Docker images, free space early in your workflow:</p>
+  <p>GitHub runners have limited disk. Deleting the preinstalled SDKs you don't need frees most of it, but takes a minute or two, so start it in the background and wait for it before the tests:</p>
   <CodeBlock code={`- name: Free disk space
   run: |
-    sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/share/powershell
+    (sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/share/powershell \\
+      && echo 0 > /tmp/disk-freed || echo 1 > /tmp/disk-freed) > /dev/null 2>&1 &
+
+# ... build your images, install Dokkimi ...
+
+- name: Wait for disk space
+  timeout-minutes: 10
+  run: |
+    until [ -f /tmp/disk-freed ]; do sleep 2; done
+    [ "$(cat /tmp/disk-freed)" = 0 ]
     docker builder prune -af`} lang="yaml" />
+  <p>If your image builds need the freed space, wait for it before building instead.</p>
 
   <h3 id="pre-pull-images">Pre-pull sidecar images</h3>
   <p>The CLI pulls sidecar images automatically, but pre-pulling avoids delays during the first test run. Add this step before <code>dokkimi run</code>:</p>
