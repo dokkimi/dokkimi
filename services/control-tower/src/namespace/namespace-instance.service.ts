@@ -1,11 +1,9 @@
-import { Injectable, NotFoundException, Logger } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { InstanceStatus } from '@prisma/client';
 
 @Injectable()
 export class NamespaceInstanceService {
-  private readonly logger = new Logger(NamespaceInstanceService.name);
-
   constructor(private prisma: PrismaService) {}
 
   /**

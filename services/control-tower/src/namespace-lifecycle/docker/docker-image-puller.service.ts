@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { DockerClientService } from './docker-client.service';
 import { DockerDatabaseGroupService } from './docker-database-group.service';
 import { DockerBrokerGroupService } from './docker-broker-group.service';
@@ -13,8 +13,6 @@ import { DeploymentContext } from '../deployment-context.types';
 
 @Injectable()
 export class DockerImagePullerService {
-  private readonly logger = new Logger(DockerImagePullerService.name);
-
   constructor(
     private readonly dockerClient: DockerClientService,
     private readonly databaseConfig: DatabaseConfigService,

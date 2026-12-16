@@ -3,7 +3,6 @@ import {
   fetchJson,
   fetchJsonOrThrow,
   fetchAction,
-  fetchPost,
   fetchPostWithError,
   checkService,
   formatUptime,
@@ -42,14 +41,13 @@ describe('the daemon token', () => {
     await fetchJson('http://ct/a');
     await fetchJsonOrThrow('http://ct/b');
     await fetchAction('http://ct/c', 'POST');
-    await fetchPost('http://ct/d', {});
     await fetchPostWithError('http://ct/e', {});
     await stopRun('http://ct', 'r');
     await checkService('ct', 'http://ct');
     for (const [, init] of mockFetch.mock.calls) {
       expect(init.headers.Authorization).toBe('Bearer daemon-token');
     }
-    expect(mockFetch).toHaveBeenCalledTimes(7);
+    expect(mockFetch).toHaveBeenCalledTimes(6);
   });
 });
 
@@ -163,41 +161,6 @@ describe('stopRun', () => {
   it("returns false when Dokkimi can't be reached", async () => {
     mockFetch.mockRejectedValue(new Error('Connection refused'));
     expect(await stopRun('http://ct', 'run-1')).toBe(false);
-  });
-});
-
-// ---------------------------------------------------------------------------
-// fetchPost
-// ---------------------------------------------------------------------------
-
-describe('fetchPost', () => {
-  it('returns parsed JSON on success', async () => {
-    mockFetch.mockResolvedValue({
-      ok: true,
-      json: async () => ({ created: true }),
-    });
-    const result = await fetchPost('http://localhost/api', { name: 'test' });
-    expect(result).toEqual({ created: true });
-    expect(mockFetch).toHaveBeenCalledWith(
-      'http://localhost/api',
-      expect.objectContaining({
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: 'test' }),
-      }),
-    );
-  });
-
-  it('returns null on non-OK response', async () => {
-    mockFetch.mockResolvedValue({ ok: false, status: 400 });
-    const result = await fetchPost('http://localhost/api', {});
-    expect(result).toBeNull();
-  });
-
-  it('returns null on error', async () => {
-    mockFetch.mockRejectedValue(new Error('fail'));
-    const result = await fetchPost('http://localhost/api', {});
-    expect(result).toBeNull();
   });
 });
 

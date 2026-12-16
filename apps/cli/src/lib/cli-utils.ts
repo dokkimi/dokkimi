@@ -134,27 +134,6 @@ export async function stopRun(ctUrl: string, runId: string): Promise<boolean> {
   }
 }
 
-export async function fetchPost<T>(
-  url: string,
-  body: unknown,
-  timeoutMs = TIMEOUT_ACTION,
-): Promise<T | null> {
-  try {
-    const res = await fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', ...ctAuthHeaders() },
-      body: JSON.stringify(body),
-      signal: AbortSignal.timeout(timeoutMs),
-    });
-    if (!res.ok) {
-      return null;
-    }
-    return (await res.json()) as T;
-  } catch {
-    return null;
-  }
-}
-
 export type FetchPostResult<T> =
   | { data: T; error?: never }
   | { data?: never; error: string };

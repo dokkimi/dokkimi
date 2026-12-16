@@ -13,7 +13,6 @@
   },
   "dependencies": {
     "@dokkimi/config": "workspace:*",
-    "@dokkimi/platform": "workspace:*",
     "posthog-node": "^5.38.2"
   },
   "devDependencies": {

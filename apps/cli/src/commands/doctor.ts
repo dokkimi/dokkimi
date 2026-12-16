@@ -24,20 +24,6 @@ interface Check {
   fix?: string;
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
-function checkCommand(
-  cmd: string,
-  versionFlag: string = '--version',
-): { available: boolean; version: string } {
-  try {
-    const output = execSilent(`${cmd} ${versionFlag}`, { timeout: 5000 });
-    const firstLine = output.split('\n')[0].trim();
-    return { available: true, version: firstLine };
-  } catch {
-    return { available: false, version: '' };
-  }
-}
-
 function checkDocker(): Check {
   try {
     execSilent('docker info', { timeout: 10000 });

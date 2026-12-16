@@ -384,13 +384,6 @@ describe('RunStorageService', () => {
       expect(p).toContain(path.join('baselines', 'mybase.png'));
     });
   });
-
-  describe('absoluteUri', () => {
-    it('should return the uri as-is (always absolute)', () => {
-      const abs = service.absoluteUri('/some/absolute/path');
-      expect(abs).toBe('/some/absolute/path');
-    });
-  });
 });
 
 describe('pathInside', () => {
