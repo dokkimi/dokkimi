@@ -3,7 +3,6 @@ import {
   deriveGroupStatuses,
   deriveStepAssertionStatuses,
   rewriteErrorMessage,
-  getGroupError,
   getGroupVariables,
   filterLogsByTimeWindow,
 } from './inspect-helpers';
@@ -248,51 +247,6 @@ describe('rewriteErrorMessage', () => {
     ];
     const result = rewriteErrorMessage('step group 1 failed', groups);
     expect(result).toBe('"My Test" failed');
-  });
-});
-
-// ---------------------------------------------------------------------------
-// getGroupError
-// ---------------------------------------------------------------------------
-
-describe('getGroupError', () => {
-  it('returns error from STEP_FAILED log for the given stepIndex', () => {
-    const logs = [
-      makeExecLog({
-        eventType: 'STEP_FAILED',
-        stepIndex: 2,
-        error: 'assertion failed',
-      }),
-    ];
-    expect(getGroupError(logs, 2)).toBe('assertion failed');
-  });
-
-  it('returns message when no error field', () => {
-    const logs = [
-      makeExecLog({
-        eventType: 'STEP_FAILED',
-        stepIndex: 0,
-        error: null,
-        message: 'step timed out',
-      }),
-    ];
-    expect(getGroupError(logs, 0)).toBe('step timed out');
-  });
-
-  it('returns null when no STEP_FAILED log found', () => {
-    const logs = [makeExecLog({ eventType: 'STEP_COMPLETED', stepIndex: 0 })];
-    expect(getGroupError(logs, 0)).toBeNull();
-  });
-
-  it('returns null for different stepIndex', () => {
-    const logs = [
-      makeExecLog({
-        eventType: 'STEP_FAILED',
-        stepIndex: 1,
-        error: 'wrong step',
-      }),
-    ];
-    expect(getGroupError(logs, 0)).toBeNull();
   });
 });
 

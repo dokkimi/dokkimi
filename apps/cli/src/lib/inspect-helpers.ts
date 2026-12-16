@@ -193,21 +193,6 @@ export function rewriteErrorMessage(
 }
 
 /**
- * Get the error message from execution logs for a specific group index.
- */
-export function getGroupError(
-  execLogs: TestExecutionLog[],
-  stepIndex: number,
-): string | null {
-  for (const log of execLogs) {
-    if (log.stepIndex === stepIndex && log.eventType === 'STEP_FAILED') {
-      return log.error ?? log.message ?? null;
-    }
-  }
-  return null;
-}
-
-/**
  * Get the variable snapshots before and after a step's execution.
  * "before" = snapshot from the previous step's completion (or initial state).
  * "after"  = snapshot from this step's completion/failure.

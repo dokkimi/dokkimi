@@ -329,10 +329,6 @@ export class RunStorageService {
     return dir;
   }
 
-  private initFilesDir(instanceId: string, itemName: string): string {
-    return pathInside(this.instanceDir(instanceId), 'db-init-files', itemName);
-  }
-
   private async resolveInitFilesDir(
     instanceId: string,
     itemName: string,
@@ -347,14 +343,6 @@ export class RunStorageService {
   ): Promise<string> {
     const dir = await this.resolveInstanceDir(instanceId);
     return pathInside(dir, 'mount-files', itemName);
-  }
-
-  absoluteUri(uri: string): string {
-    return uri;
-  }
-
-  private artifactsDir(instanceId: string): string {
-    return path.join(this.instanceDir(instanceId), 'artifacts');
   }
 
   private async resolveArtifactsDir(instanceId: string): Promise<string> {

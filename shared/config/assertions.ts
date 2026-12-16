@@ -286,6 +286,3 @@ export interface StepExecution {
   startTime: string;
   endTime: string;
 }
-
-/** @deprecated Use StepExecution instead. */
-export type GroupExecution = StepExecution;

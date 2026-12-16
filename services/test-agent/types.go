@@ -81,10 +81,6 @@ type LoopAssertions struct {
 	Blocks []AssertionBlock
 }
 
-func (la LoopAssertions) IsEmpty() bool {
-	return len(la.Flat) == 0 && len(la.Blocks) == 0
-}
-
 func (la LoopAssertions) MarshalJSON() ([]byte, error) {
 	if len(la.Blocks) > 0 {
 		return json.Marshal(la.Blocks)

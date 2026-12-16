@@ -17,7 +17,6 @@ export const VALID_ITEM_TYPES = [
   'BROKER',
   'MOCK',
 ] as const;
-export type ItemType = (typeof VALID_ITEM_TYPES)[number];
 
 export const VALID_DATABASES = [
   'postgres',
@@ -240,8 +239,6 @@ export const VALID_UI_SUB_STEP_KEYS = [
   'viewport',
 ] as const;
 
-export type UiSubStepKind = (typeof VALID_UI_SUB_STEP_KEYS)[number];
-
 export const VALID_UI_SUB_STEP_KEY_SET = new Set<string>(
   VALID_UI_SUB_STEP_KEYS,
 );
@@ -293,8 +290,6 @@ export const VALID_UI_EXTRACT_URL_PARTS = [
   'hash',
   'host',
 ] as const;
-
-export type UiExtractUrlPart = (typeof VALID_UI_EXTRACT_URL_PARTS)[number];
 
 export const VALID_ASSERTION_BLOCK_KEYS = new Set([
   'assertions',

@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 
 /**
@@ -71,8 +71,6 @@ export type UiTimelineChild = (
  */
 @Injectable()
 export class UiTimelineService {
-  private readonly logger = new Logger(UiTimelineService.name);
-
   constructor(private readonly prisma: PrismaService) {}
 
   async getTimeline(instanceId: string): Promise<UiTimelineEntry[]> {

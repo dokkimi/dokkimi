@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { getConfig } from '@dokkimi/config';
 import {
   DockerConfigService,
@@ -16,8 +16,6 @@ export const DEFAULT_TIMEOUT_SECONDS = 300;
 
 @Injectable()
 export class DockerDeployConfigService {
-  private readonly logger = new Logger(DockerDeployConfigService.name);
-
   constructor(private readonly dockerConfig: DockerConfigService) {}
 
   async writeConfig(
