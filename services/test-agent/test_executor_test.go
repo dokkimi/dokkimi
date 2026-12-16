@@ -158,7 +158,7 @@ func TestTestExecutor_ExecuteTests(t *testing.T) {
 	}
 
 	ctx := context.Background()
-	_, err := executor.ExecuteTests(ctx, testConfig, 0, -1)
+	_, err := executor.ExecuteTests(ctx, testConfig)
 
 	if err != nil {
 		t.Errorf("ExecuteTests() error = %v", err)
@@ -201,7 +201,7 @@ func TestTestExecutor_FlattenSteps_DefinitionLevelVariables(t *testing.T) {
 		},
 	}
 
-	steps := executor.flattenSteps(testConfig, true)
+	steps := executor.flattenSteps(testConfig)
 
 	if len(steps) != 1 {
 		t.Fatalf("Expected 1 step, got %d", len(steps))
@@ -247,7 +247,7 @@ func TestTestExecutor_FlattenSteps_NoDefinitionVariables(t *testing.T) {
 		},
 	}
 
-	steps := executor.flattenSteps(testConfig, true)
+	steps := executor.flattenSteps(testConfig)
 
 	if len(steps) != 1 {
 		t.Fatalf("Expected 1 step, got %d", len(steps))
@@ -289,7 +289,7 @@ func TestTestExecutor_FlattenSteps_MultiTestVariableIsolation(t *testing.T) {
 		},
 	}
 
-	steps := executor.flattenSteps(testConfig, true)
+	steps := executor.flattenSteps(testConfig)
 
 	if len(steps) != 2 {
 		t.Fatalf("Expected 2 steps, got %d", len(steps))
@@ -393,57 +393,6 @@ func TestTestExecutor_ResponseBreaksOff(t *testing.T) {
 	}
 }
 
-// ── Audit finding #2: test-level loop + startAtStep skipping step 0 prevents variable setup ──
-
-func TestTestExecutor_TestVarsNotSeededWhenStartAtStepSkipsStepZero(t *testing.T) {
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.WriteHeader(http.StatusOK)
-		w.Write([]byte(`{}`))
-	}))
-	defer server.Close()
-
-	logger := NewTestExecutionLogger(server.URL, "test-instance", 5*time.Second)
-	defer logger.Stop()
-	executor := NewTestExecutor(server.URL, 30*time.Second, nil, logger)
-
-	testConfig := &TestConfig{
-		TestRunID:      "test-startat-loop",
-		TimeoutSeconds: 30,
-		Tests: []TestDefinition{
-			{
-				Name: "looped test with test-level vars",
-				Variables: map[string]interface{}{
-					"testVar": "should-be-seeded",
-				},
-				ForEach: &ForEachLoop{
-					Items: []interface{}{"a"},
-					As:    "item",
-					Steps: []TestStep{
-						{Action: StepAction{Type: "httpRequest", Method: "GET", URL: "svc/step0"}},
-						{Action: StepAction{Type: "httpRequest", Method: "GET", URL: "svc/step1"}},
-					},
-				},
-			},
-		},
-	}
-
-	ctx := context.Background()
-	_, err := executor.ExecuteTests(ctx, testConfig, 1, -1) // skip step 0
-	if err != nil {
-		t.Fatalf("ExecuteTests error: %v", err)
-	}
-
-	// Test-level variables should be seeded even when startAtStep skips step 0.
-	// The seeding code is inside the `if fs.stepIndex == 0` guard, so it's
-	// skipped when step 0 is filtered out by startAtStep.
-	val, varErr := executor.varCtx.Resolve("{{testVar}}")
-	if varErr != nil {
-		t.Errorf("Bug #2: test-level variable {{testVar}} not set when startAtStep skips step 0: %v", varErr)
-	} else if val != "should-be-seeded" {
-		t.Errorf("Bug #2: expected testVar='should-be-seeded', got '%s'", val)
-	}
-}
-
 func TestTestExecutor_TestLevelLoopUsesTestVariables(t *testing.T) {
 	var paths []string
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -469,7 +418,7 @@ func TestTestExecutor_TestLevelLoopUsesTestVariables(t *testing.T) {
 		},
 	}
 
-	if _, err := executor.ExecuteTests(context.Background(), testConfig, 0, -1); err != nil {
+	if _, err := executor.ExecuteTests(context.Background(), testConfig); err != nil {
 		t.Fatalf("ExecuteTests() error = %v", err)
 	}
 	if want := []string{"/svc/a", "/svc/b", "/svc/c", "/svc/d"}; !reflect.DeepEqual(paths, want) {
@@ -501,7 +450,7 @@ func TestTestExecutor_StopOnFailureFalseContinuesAndFails(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			executor := NewTestExecutor("http://unused", time.Second, nil, nil)
 			executor.SetInlineValidation(NewStepValidator(NewStepLogBuffer(), executor.VarContext()), nil, "run")
-			execs, err := executor.ExecuteTests(context.Background(), &TestConfig{TestRunID: "run", Tests: []TestDefinition{tc.test}}, 0, -1)
+			execs, err := executor.ExecuteTests(context.Background(), &TestConfig{TestRunID: "run", Tests: []TestDefinition{tc.test}})
 			if err != nil {
 				t.Fatalf("ExecuteTests() error = %v, want the test to continue", err)
 			}
@@ -687,7 +636,7 @@ func TestTestExecutor_StopOnFailureUnsetStopsTheTest(t *testing.T) {
 			executor := NewTestExecutor("http://unused", time.Second, nil, nil)
 			executor.SetInlineValidation(NewStepValidator(NewStepLogBuffer(), executor.VarContext()), nil, "run")
 			test := TestDefinition{Name: "t", Steps: []TestStep{tc.step, {Action: StepAction{Type: "wait", DurationMs: 1}}}}
-			execs, err := executor.ExecuteTests(context.Background(), &TestConfig{TestRunID: "run", Tests: []TestDefinition{test}}, 0, -1)
+			execs, err := executor.ExecuteTests(context.Background(), &TestConfig{TestRunID: "run", Tests: []TestDefinition{test}})
 			if err == nil || !strings.Contains(err.Error(), tc.wantErr) {
 				t.Errorf("ExecuteTests() error = %v, want it to contain %q", err, tc.wantErr)
 			}
@@ -716,7 +665,7 @@ func TestTestExecutor_StopOnFailureUnsetStopsALoopWhoseActionFails(t *testing.T)
 		{Repeat: &RepeatLoop{Count: 3, As: "i", Action: &StepAction{Type: "httpRequest", Method: "GET", URL: "nosuch/x"}}},
 		{Action: StepAction{Type: "wait", DurationMs: 1}},
 	}}
-	execs, err := executor.ExecuteTests(context.Background(), &TestConfig{TestRunID: "run", Tests: []TestDefinition{test}}, 0, -1)
+	execs, err := executor.ExecuteTests(context.Background(), &TestConfig{TestRunID: "run", Tests: []TestDefinition{test}})
 	if err == nil || !strings.Contains(err.Error(), `no service named "nosuch"`) {
 		t.Errorf("ExecuteTests() error = %v, want the failed request", err)
 	}

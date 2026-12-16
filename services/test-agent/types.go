@@ -26,18 +26,8 @@ type HealthStatusDetails struct {
 type TestConfig struct {
 	TestRunID      string                 `json:"testRunId"`
 	TimeoutSeconds int                    `json:"timeoutSeconds"`
-	ExecutionMode  string                 `json:"executionMode"` // "auto" | "manual" (default: "auto")
 	Tests          []TestDefinition       `json:"tests"`
 	Variables      map[string]interface{} `json:"variables,omitempty"`
-}
-
-// ExecuteRequest is the body for POST /execute
-type ExecuteRequest struct {
-	TestRunID   string `json:"testRunId"`             // Required: scopes this execution run
-	Mode        string `json:"mode"`                  // "all" | "run-step"
-	StartAtStep *int   `json:"startAtStep,omitempty"` // "all" mode: start from this step index (skip earlier)
-	StopBefore  *int   `json:"stopBefore,omitempty"`  // "all" mode: stop before this step index (exclusive)
-	StepIndex   *int   `json:"stepIndex,omitempty"`   // "run-step" mode
 }
 
 // TestDefinition represents a named test with sequential steps

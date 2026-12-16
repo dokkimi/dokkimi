@@ -80,7 +80,6 @@ export class ConfigMapBuilderService {
       testRunId: string;
       callbackUrl?: string;
       timeoutSeconds: number;
-      executionMode: string;
       tests: any[];
       variables?: Record<string, unknown>;
     },

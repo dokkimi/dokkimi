@@ -49,7 +49,6 @@ export class DockerConfigService {
     testConfig?: {
       testRunId: string;
       timeoutSeconds: number;
-      executionMode: string;
       tests: Record<string, unknown>[];
       variables?: Record<string, unknown>;
     },

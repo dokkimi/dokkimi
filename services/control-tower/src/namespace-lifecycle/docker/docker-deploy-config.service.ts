@@ -69,7 +69,6 @@ export class DockerDeployConfigService {
       | {
           testRunId: string;
           timeoutSeconds: number;
-          executionMode: string;
           tests: any[];
           variables?: Record<string, unknown>;
         }
@@ -81,7 +80,6 @@ export class DockerDeployConfigService {
         testRunId: ctx.instanceId,
         timeoutSeconds:
           ctx.definition.config?.timeoutSeconds || DEFAULT_TIMEOUT_SECONDS,
-        executionMode: 'auto',
         tests: ctx.definition.tests,
         variables: ctx.definition.variables,
       };
