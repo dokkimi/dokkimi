@@ -21,30 +21,29 @@ function classifyFragment(
     return null;
   }
 
-  // Shared item fragment: has "type" field (SERVICE, DATABASE, MOCK)
+  // An item fragment has a "type" (SERVICE, DATABASE, MOCK...). An action
+  // fragment has an "action" object, and a UI sub-step fragment a "steps" list
+  const action = parsed.action;
+  let type: string;
   if (typeof parsed.type === 'string') {
-    return {
-      filePath,
-      type: String(parsed.type).toLowerCase(),
-      name:
-        typeof parsed.name === 'string'
-          ? parsed.name
-          : path.basename(filePath, path.extname(filePath)),
-      description:
-        typeof parsed.description === 'string' ? parsed.description : undefined,
-    };
+    type = parsed.type.toLowerCase();
+  } else if (action && typeof action === 'object' && !Array.isArray(action)) {
+    type = 'action';
+  } else if (Array.isArray(parsed.steps)) {
+    type = 'steps';
+  } else {
+    return null;
   }
-
-  // Array of steps — likely a shared action ref
-  if (Array.isArray(parsed)) {
-    return {
-      filePath,
-      type: 'actions',
-      name: path.basename(filePath, path.extname(filePath)),
-    };
-  }
-
-  return null;
+  return {
+    filePath,
+    type,
+    name:
+      typeof parsed.name === 'string'
+        ? parsed.name
+        : path.basename(filePath, path.extname(filePath)),
+    description:
+      typeof parsed.description === 'string' ? parsed.description : undefined,
+  };
 }
 
 export function registerListFragments(server: McpServer): void {

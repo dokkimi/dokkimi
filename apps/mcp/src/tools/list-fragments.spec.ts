@@ -16,6 +16,18 @@ beforeEach(() => {
       mockTarget: 'api.stripe.com',
       mockPath: '/v1/*',
     }),
+    '.dokkimi/shared/create-order.yaml': `name: Create order
+description: POST an order
+action:
+  type: httpRequest
+  method: POST
+  url: api/orders
+`,
+    '.dokkimi/shared/login-flow.yaml': `steps:
+  - visit: /login
+  - click: "[data-testid='login-btn']"
+`,
+    '.dokkimi/shared/db-vars.json': JSON.stringify({ dbUser: 'app' }),
     '.dokkimi/shared/broken.yaml': 'type: DATABASE\nname: [\n',
     '.dokkimi/definitions/orders.yaml': `name: orders
 items:
@@ -38,7 +50,9 @@ async function list(projectPath: string) {
 }
 
 describe('list_fragments', () => {
-  it('lists item fragments, not definitions, config or unparseable files', async () => {
+  // Before, only item fragments were listed: action and sub-step fragments,
+  // the forms `$ref` takes on a step's action and in a UI action's steps, weren't
+  it('lists item, action and UI sub-step fragments, not definitions, config or unparseable files', async () => {
     const result = await list(root);
     const { fragments } = parseContent(result);
 
@@ -54,7 +68,18 @@ describe('list_fragments', () => {
         name: 'api',
         description: 'Orders API',
       },
+      {
+        filePath: path.join(root, '.dokkimi/shared/create-order.yaml'),
+        type: 'action',
+        name: 'Create order',
+        description: 'POST an order',
+      },
       // A fragment without a name is named after its file
+      {
+        filePath: path.join(root, '.dokkimi/shared/login-flow.yaml'),
+        type: 'steps',
+        name: 'login-flow',
+      },
       {
         filePath: path.join(root, '.dokkimi/shared/stripe.json'),
         type: 'mock',

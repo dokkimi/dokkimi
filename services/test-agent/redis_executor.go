@@ -29,10 +29,14 @@ func (e *DatabaseQueryExecutor) getRedisClient(databaseName string) (*redis.Clie
 	if port == 0 {
 		port = 6379
 	}
+	// RESP2, because go-redis defaults to RESP3, where HGETALL and other
+	// commands reply with maps that normalizeRedisResult doesn't know and
+	// encoding/json can't encode
 	client := redis.NewClient(&redis.Options{
 		Addr:     fmt.Sprintf("%s:%d", databaseName, port),
 		Password: dbInfo.Password,
 		DB:       db,
+		Protocol: 2,
 	})
 
 	e.redisClients[databaseName] = client
