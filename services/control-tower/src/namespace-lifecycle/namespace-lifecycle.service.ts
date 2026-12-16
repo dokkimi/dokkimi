@@ -20,6 +20,11 @@ export class NamespaceLifecycleService {
     await this.dockerDeployer.deployStage(instanceId, stage);
   }
 
+  /** Ends the wait for the instance's test result: it has arrived */
+  resultReceived(instanceId: string): void {
+    this.dockerDeployer.resultReceived(instanceId);
+  }
+
   async stopInstance(instanceId: string): Promise<void> {
     this.logger.log(`Stopping instance ${instanceId}`);
 
