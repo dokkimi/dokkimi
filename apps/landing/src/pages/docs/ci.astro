@@ -123,6 +123,7 @@ jobs:
     </thead>
     <tbody>
       <tr><td><code>CONTROL_TOWER_HOST</code></td><td><code>localhost</code></td><td>Host IP that containers use to reach Control Tower</td></tr>
+      <tr><td><code>CONTROL_TOWER_PORT</code></td><td><code>19001</code></td><td>Port Control Tower listens on. Set it wherever <code>dokkimi</code> runs, the MCP server included.</td></tr>
       <tr><td><code>DOKKIMI_MAX_CONCURRENT_NAMESPACES</code></td><td><code>6</code></td><td>Max parallel test environments</td></tr>
       <tr><td><code>DOKKIMI_MAX_BOOTING_NAMESPACES</code></td><td><code>2</code></td><td>Max environments booting at once</td></tr>
       <tr><td><code>DOKKIMI_HTTP_TIMEOUT</code></td><td><code>30000</code></td><td>How long a test step waits for an HTTP response (ms). A step's own <code>timeout</code> wins.</td></tr>

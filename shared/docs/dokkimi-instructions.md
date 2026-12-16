@@ -2180,6 +2180,10 @@ The `dokkimi` CLI manages the full lifecycle: validate definitions, run tests, i
 | `dokkimi uninstall`             | Remove Dokkimi data, images, and services                                                                                      |
 | `dokkimi version`               | Show installed version                                                                                                         |
 
+### Control Tower's port
+
+The CLI starts Dokkimi's local service, Control Tower, when a command needs it. It listens on port 19001. If another program already answers on that port, the command stops and names it. To use another port, set `CONTROL_TOWER_PORT`. Set it wherever `dokkimi` runs, including the environment the MCP server starts in, or that command looks for Control Tower on 19001.
+
 ### `dokkimi run`
 
 Resolves definitions, submits them to Control Tower, and streams live status with spinners and elapsed time. Exits with code 0 only when every definition passed. It exits 1 when any failed, was cancelled, never ran or is invalid, when the target matches nothing, and on an unknown option. Invalid definitions are listed with the run (as `INVALID`), and every file's errors and warnings are printed before it starts.

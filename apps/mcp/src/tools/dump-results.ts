@@ -53,7 +53,27 @@ export function registerDumpResults(server: McpServer): void {
         if (projectPath) {
           params.projectPath = projectPath;
         }
-        const history = await ctFetch<HistoryRun[]>('/runs/history', params);
+        // Before, an error here escaped the handler and reached the caller as
+        // plain text, not the {error} JSON the other tools return
+        let history: HistoryRun[];
+        try {
+          history = await ctFetch<HistoryRun[]>('/runs/history', params);
+        } catch (err) {
+          return {
+            content: [
+              {
+                type: 'text' as const,
+                text: JSON.stringify({
+                  error:
+                    err instanceof Error
+                      ? err.message
+                      : 'Failed to fetch run history',
+                }),
+              },
+            ],
+            isError: true,
+          };
+        }
         if (!history || history.length < runIndex) {
           return {
             content: [

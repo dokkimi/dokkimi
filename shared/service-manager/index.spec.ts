@@ -289,6 +289,19 @@ describe('ensureServicesRunning', () => {
     expect(fs.existsSync(daemonLock())).toBe(false);
   });
 
+  it('says another program has the port, and starts nothing', async () => {
+    otherServer = async () => healthResponse({ service: 'grafana' });
+
+    await expect(
+      loadServiceManager().ensureServicesRunning(home, config),
+    ).rejects.toThrow(
+      'http://localhost:19001 is answered by another program ("grafana"), not Control Tower, so Dokkimi can\'t start. Stop that program, or set CONTROL_TOWER_PORT to a free port.',
+    );
+
+    expect(spawn).not.toHaveBeenCalled();
+    expect(fs.existsSync(daemonLock())).toBe(false);
+  });
+
   it('throws and records nothing when the process gets no pid', async () => {
     spawn.mockReturnValue({ pid: undefined, unref: jest.fn() });
 
