@@ -457,7 +457,10 @@ export async function run(args: string[]): Promise<void> {
   if (!ciMode) {
     attachKeyboard();
   }
+  // SIGTERM: the MCP's run_tests timeout. SIGHUP: the terminal was closed
   process.on('SIGINT', cleanup);
+  process.on('SIGTERM', cleanup);
+  process.on('SIGHUP', cleanup);
 
   // ---------------------------------------------------------------------------
   // Initial run

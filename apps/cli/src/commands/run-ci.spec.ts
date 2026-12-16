@@ -34,7 +34,12 @@ jest.mock('../lib/update-check', () => ({
 
 import { run } from './run';
 import { resolveDefinitions } from '@dokkimi/definition-resolver';
-import { fetchJson, fetchPostWithError, sleep } from '../lib/cli-utils';
+import {
+  fetchJson,
+  fetchPostWithError,
+  sleep,
+  stopRun,
+} from '../lib/cli-utils';
 
 const mockResolveDefinitions = resolveDefinitions as jest.Mock;
 const mockFetchJson = fetchJson as jest.Mock;
@@ -103,6 +108,8 @@ afterEach(() => {
   jest.useRealTimers();
   jest.restoreAllMocks();
   process.removeAllListeners('SIGINT');
+  process.removeAllListeners('SIGTERM');
+  process.removeAllListeners('SIGHUP');
 });
 
 const passedOrders = {
@@ -175,5 +182,33 @@ describe('dokkimi run --ci exit code', () => {
       expect.stringContaining('Timed out after'),
     );
     expect(exitSpy).toHaveBeenCalledWith(1);
+  });
+});
+
+// Before, only SIGINT was handled: the MCP's run_tests timeout (SIGTERM) or a
+// closed terminal (SIGHUP) killed the CLI and left the run holding Control Tower
+describe.each(['SIGTERM', 'SIGHUP'])('dokkimi run --ci on %s', (signal) => {
+  it('stops its run and exits 1 without waiting for the timeout', async () => {
+    ctReports('RUNNING', [
+      { ...passedOrders, status: 'RUNNING', testStatus: null },
+      { ...passedUsers, status: 'RUNNING', testStatus: null },
+    ]);
+    // The signal arrives during the first poll wait. The test calls the
+    // handler itself so it can await it
+    let handling: Promise<void> | undefined;
+    mockSleep.mockImplementationOnce(async () => {
+      const [handler] = process.listeners(signal as NodeJS.Signals);
+      handling = (handler as () => Promise<void>)();
+    });
+
+    await expect(run(['--ci'])).rejects.toThrow('process.exit');
+    await expect(handling).rejects.toThrow('process.exit');
+
+    expect(stopRun).toHaveBeenCalledWith('http://ct', 'run-1');
+    expect(exitSpy).toHaveBeenCalledWith(1);
+    expect(mockSleep).toHaveBeenCalledTimes(1);
+    expect(console.log).not.toHaveBeenCalledWith(
+      expect.stringContaining('Timed out after'),
+    );
   });
 });

@@ -120,9 +120,10 @@ func TestNormalizeRedisResult(t *testing.T) {
 }
 
 // fakeRedis serves RESP on a local port, answering the connection handshake
-// as Redis 7 does and every other command with reply(args). It returns the
-// port and a function giving the commands received.
-func fakeRedis(t *testing.T, reply func(args []string) string) (int, func() [][]string) {
+// as Redis 7 does and every other command with reply(proto, args), where proto
+// is the protocol version the client asked for in HELLO. It returns the port
+// and a function giving the commands received.
+func fakeRedis(t *testing.T, reply func(proto int, args []string) string) (int, func() [][]string) {
 	t.Helper()
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
@@ -140,6 +141,7 @@ func fakeRedis(t *testing.T, reply func(args []string) string) (int, func() [][]
 			go func() {
 				defer conn.Close()
 				r := bufio.NewReader(conn)
+				proto := 2 // until HELLO says otherwise, as in Redis
 				for {
 					header, err := r.ReadString('\n') // *<n>
 					if err != nil {
@@ -154,14 +156,19 @@ func fakeRedis(t *testing.T, reply func(args []string) string) (int, func() [][]
 					}
 					switch strings.ToUpper(args[0]) {
 					case "HELLO":
-						conn.Write([]byte("%1\r\n$5\r\nproto\r\n:3\r\n"))
+						proto, _ = strconv.Atoi(args[1])
+						if proto == 3 {
+							conn.Write([]byte("%1\r\n$5\r\nproto\r\n:3\r\n"))
+						} else {
+							conn.Write([]byte("*2\r\n$5\r\nproto\r\n:2\r\n"))
+						}
 					case "CLIENT":
 						conn.Write([]byte("+OK\r\n"))
 					default:
 						mu.Lock()
 						got = append(got, args)
 						mu.Unlock()
-						conn.Write([]byte(reply(args)))
+						conn.Write([]byte(reply(proto, args)))
 					}
 				}
 			}()
@@ -175,13 +182,21 @@ func fakeRedis(t *testing.T, reply func(args []string) string) (int, func() [][]
 }
 
 func TestRedisExecutor_Replies(t *testing.T) {
-	port, received := fakeRedis(t, func(args []string) string {
+	port, received := fakeRedis(t, func(proto int, args []string) string {
 		switch args[0] {
 		case "GET":
 			if args[1] == "user:1" {
 				return "$5\r\nAlice\r\n"
 			}
-			return "_\r\n" // RESP3 null: the key doesn't exist
+			if proto == 3 {
+				return "_\r\n" // the key doesn't exist
+			}
+			return "$-1\r\n"
+		case "HGETALL":
+			if proto == 3 {
+				return "%2\r\n$4\r\nname\r\n$5\r\nAlice\r\n$4\r\nrole\r\n$5\r\nadmin\r\n"
+			}
+			return "*4\r\n$4\r\nname\r\n$5\r\nAlice\r\n$4\r\nrole\r\n$5\r\nadmin\r\n"
 		case "LRANGE":
 			return "*2\r\n$1\r\na\r\n$1\r\nb\r\n"
 		case "SET":
@@ -200,6 +215,11 @@ func TestRedisExecutor_Replies(t *testing.T) {
 	}
 	if res, err := run("GET user:404"); err != nil || !res.Success || len(res.Data) != 0 || res.Error != "" {
 		t.Errorf("GET of a missing key: got %+v, %v; want success with no rows", res, err)
+	}
+	// Before, the client spoke RESP3, got HGETALL as a map, and returned
+	// [{"value": {...}}]
+	if res, err := run("HGETALL user:1"); err != nil || !reflect.DeepEqual(res.Data, []map[string]interface{}{{"name": "Alice", "role": "admin"}}) {
+		t.Errorf("HGETALL: got %+v, %v; want one row of the hash's fields", res, err)
 	}
 	if res, err := run("LRANGE queue 0 -1"); err != nil || len(res.Data) != 2 || res.Data[1]["value"] != "b" {
 		t.Errorf("LRANGE: got %+v, %v", res, err)

@@ -151,6 +151,12 @@ beforeEach(() => {
   setupDefaultMocks();
 });
 
+afterEach(() => {
+  process.removeAllListeners('SIGINT');
+  process.removeAllListeners('SIGTERM');
+  process.removeAllListeners('SIGHUP');
+});
+
 afterAll(() => {
   logSpy.mockRestore();
   errorSpy.mockRestore();
