@@ -1,356 +1,176 @@
-import { Test, TestingModule } from '@nestjs/testing';
 import { ConsoleLogProcessorService } from './console-log-processor.service';
-import { StorageService } from '../storage.service';
-import { NamespaceValidationService } from '../namespace-validation/namespace-validation.service';
-import { ConsoleLogMessage } from '../../types/messages';
 import { RawConsoleLogDto } from '../dto/raw-console-log.dto';
 
 describe('ConsoleLogProcessorService', () => {
-  let service: ConsoleLogProcessorService;
-  let storageService: jest.Mocked<StorageService>;
-  let namespaceValidationService: jest.Mocked<NamespaceValidationService>;
+  const instanceId = 'test-instance';
+  const logStore = { enqueue: jest.fn(), countDrop: jest.fn() };
+  const validation = { validateInstance: jest.fn() };
+  const service = new ConsoleLogProcessorService(
+    logStore as any,
+    validation as any,
+  );
 
-  beforeEach(async () => {
-    const mockStorageService = {
-      storeConsoleLog: jest.fn(),
-    };
+  /** The rows of the last enqueue */
+  const queued = () => logStore.enqueue.mock.calls.at(-1)?.[1];
 
-    const mockNamespaceValidationService = {
-      validateInstance: jest.fn(),
-      clearCache: jest.fn(),
-    };
-
-    const module: TestingModule = await Test.createTestingModule({
-      providers: [
-        ConsoleLogProcessorService,
-        {
-          provide: StorageService,
-          useValue: mockStorageService,
-        },
-        {
-          provide: NamespaceValidationService,
-          useValue: mockNamespaceValidationService,
-        },
-      ],
-    }).compile();
-
-    service = module.get<ConsoleLogProcessorService>(
-      ConsoleLogProcessorService,
-    );
-    storageService = module.get(StorageService);
-    namespaceValidationService = module.get(NamespaceValidationService);
-  });
-
-  afterEach(() => {
-    jest.clearAllMocks();
-  });
-
-  it('should be defined', () => {
-    expect(service).toBeDefined();
-  });
-
-  describe('process', () => {
-    const instanceId = 'test-instance';
-    const message: ConsoleLogMessage = {
-      instanceId,
-      level: 'INFO',
-      message: 'Service started',
-    };
-
-    it('should process and store console log for valid namespace', async () => {
-      namespaceValidationService.validateInstance.mockResolvedValue(true);
-      storageService.storeConsoleLog.mockResolvedValue('log-id-123');
-
-      await service.process(message, instanceId);
-
-      expect(namespaceValidationService.validateInstance).toHaveBeenCalledWith(
-        instanceId,
-      );
-      expect(storageService.storeConsoleLog).toHaveBeenCalledWith(message);
-    });
-
-    it('should skip processing for invalid namespace', async () => {
-      namespaceValidationService.validateInstance.mockResolvedValue(false);
-
-      await service.process(message, instanceId);
-
-      expect(namespaceValidationService.validateInstance).toHaveBeenCalledWith(
-        instanceId,
-      );
-      expect(storageService.storeConsoleLog).not.toHaveBeenCalled();
-    });
-
-    it('should handle console log with all fields', async () => {
-      const fullMessage: ConsoleLogMessage = {
-        instanceId,
-        instanceItemId: 'service-id',
-        level: 'ERROR',
-        message: 'Error occurred',
-        timestamp: '2024-01-01T00:00:00.000Z',
-      };
-
-      namespaceValidationService.validateInstance.mockResolvedValue(true);
-      storageService.storeConsoleLog.mockResolvedValue('log-id-456');
-
-      await service.process(fullMessage, instanceId);
-
-      expect(storageService.storeConsoleLog).toHaveBeenCalledWith(fullMessage);
-    });
-
-    it('should throw error on storage failure', async () => {
-      namespaceValidationService.validateInstance.mockResolvedValue(true);
-      storageService.storeConsoleLog.mockRejectedValue(
-        new Error('Database error'),
-      );
-
-      await expect(service.process(message, instanceId)).rejects.toThrow(
-        'Database error',
-      );
-
-      expect(storageService.storeConsoleLog).toHaveBeenCalled();
-    });
+  beforeEach(() => {
+    logStore.enqueue.mockReset().mockReturnValue('ok');
+    logStore.countDrop.mockReset();
+    validation.validateInstance.mockReset().mockResolvedValue(true);
   });
 
   describe('processRawLogs', () => {
-    const instanceId = 'test-instance';
-
-    it('should process single raw console log message', async () => {
-      const message: RawConsoleLogDto = {
+    it('queues a CRI line with its level, message and time', async () => {
+      const result = await service.processRawLogs({
         instanceId,
-        log: '2025-11-27T17:50:38.989944416Z stdout F [INFO] Service started',
+        log: '2025-11-27T17:50:38.989Z stdout F [WARN] Warning message',
         stream: 'stdout',
-        time: '2025-11-27T17:50:38.989944416Z',
-      };
+      });
 
-      namespaceValidationService.validateInstance.mockResolvedValue(true);
-      storageService.storeConsoleLog.mockResolvedValue('log-id-123');
-
-      await service.processRawLogs(message);
-
-      expect(namespaceValidationService.validateInstance).toHaveBeenCalledWith(
-        instanceId,
-      );
-      expect(storageService.storeConsoleLog).toHaveBeenCalledWith(
-        expect.objectContaining({
+      expect(result).toBe('ok');
+      expect(validation.validateInstance).toHaveBeenCalledWith(instanceId);
+      expect(logStore.enqueue).toHaveBeenCalledWith('console', [
+        {
           instanceId,
-          level: 'INFO',
-          message: '[INFO] Service started',
-        }),
-      );
+          instanceItemId: null,
+          level: 'WARN',
+          message: '[WARN] Warning message',
+          timestamp: Date.parse('2025-11-27T17:50:38.989Z'),
+        },
+      ]);
     });
 
-    it('should process array of raw console log messages', async () => {
-      const messages: RawConsoleLogDto[] = [
+    it('queues an array in one call', async () => {
+      await service.processRawLogs([
         {
           instanceId,
           log: '2025-11-27T17:50:38.989944416Z stdout F [INFO] First log',
-          stream: 'stdout',
         },
         {
           instanceId,
           log: '2025-11-27T17:50:39.000000000Z stderr F [ERROR] Second log',
-          stream: 'stderr',
         },
-      ];
+      ]);
 
-      namespaceValidationService.validateInstance.mockResolvedValue(true);
-      storageService.storeConsoleLog
-        .mockResolvedValueOnce('log-id-1')
-        .mockResolvedValueOnce('log-id-2');
-
-      await service.processRawLogs(messages);
-
-      expect(storageService.storeConsoleLog).toHaveBeenCalledTimes(2);
-      expect(storageService.storeConsoleLog).toHaveBeenNthCalledWith(
-        1,
+      expect(logStore.enqueue).toHaveBeenCalledTimes(1);
+      expect(queued()).toEqual([
+        expect.objectContaining({ level: 'INFO', message: '[INFO] First log' }),
         expect.objectContaining({
-          instanceId,
-          level: 'INFO',
-          message: '[INFO] First log',
-        }),
-      );
-      expect(storageService.storeConsoleLog).toHaveBeenNthCalledWith(
-        2,
-        expect.objectContaining({
-          instanceId,
           level: 'ERROR',
           message: '[ERROR] Second log',
         }),
-      );
+      ]);
     });
 
-    it('should skip message without instanceId', async () => {
-      const message: RawConsoleLogDto = {
-        log: '[INFO] Service started',
-      } as any;
-
-      await service.processRawLogs(message);
+    it("answers what the log store answered (busy: the sender's 429)", async () => {
+      logStore.enqueue.mockReturnValue('busy');
 
       expect(
-        namespaceValidationService.validateInstance,
-      ).not.toHaveBeenCalled();
-      expect(storageService.storeConsoleLog).not.toHaveBeenCalled();
+        await service.processRawLogs({ instanceId, log: '[INFO] hello' }),
+      ).toBe('busy');
     });
 
-    it('should handle CRI format log line', async () => {
-      const message: RawConsoleLogDto = {
-        instanceId,
-        log: '2025-11-27T17:50:38.989944416Z stdout F [WARN] Warning message',
-      };
-
-      namespaceValidationService.validateInstance.mockResolvedValue(true);
-      storageService.storeConsoleLog.mockResolvedValue('log-id-123');
-
-      await service.processRawLogs(message);
-
-      expect(storageService.storeConsoleLog).toHaveBeenCalledWith(
-        expect.objectContaining({
-          instanceId,
-          level: 'WARN',
-          message: '[WARN] Warning message',
-          timestamp: '2025-11-27T17:50:38.989944416Z',
-        }),
+    it('skips lines without an instance or of an unknown one', async () => {
+      validation.validateInstance.mockImplementation(
+        async (id: string) => id === instanceId,
       );
+
+      const result = await service.processRawLogs([
+        { log: '[INFO] no instance' } as RawConsoleLogDto,
+        { instanceId: 'unknown', log: '[INFO] unknown instance' },
+        { instanceId, log: '[INFO] kept' },
+      ]);
+
+      expect(result).toBe('ok');
+      expect(queued()).toEqual([
+        expect.objectContaining({ message: '[INFO] kept' }),
+      ]);
     });
 
-    it('should handle non-CRI format log line', async () => {
-      const message: RawConsoleLogDto = {
+    it('queues nothing when every line is skipped', async () => {
+      validation.validateInstance.mockResolvedValue(false);
+
+      expect(
+        await service.processRawLogs({ instanceId, log: '[INFO] x' }),
+      ).toBe('skipped');
+      expect(logStore.enqueue).not.toHaveBeenCalled();
+    });
+
+    it("uses the record's time for a line without a CRI timestamp", async () => {
+      await service.processRawLogs({
         instanceId,
         log: '[DEBUG] Simple log message',
-        time: '2025-11-27T17:50:38.989944416Z',
-      };
-
-      namespaceValidationService.validateInstance.mockResolvedValue(true);
-      storageService.storeConsoleLog.mockResolvedValue('log-id-123');
-
-      await service.processRawLogs(message);
-
-      expect(storageService.storeConsoleLog).toHaveBeenCalledWith(
-        expect.objectContaining({
-          instanceId,
-          level: 'DEBUG',
-          message: '[DEBUG] Simple log message',
-          timestamp: '2025-11-27T17:50:38.989944416Z',
-        }),
-      );
-    });
-
-    it('should use time from raw console log if CRI timestamp not available', async () => {
-      const message: RawConsoleLogDto = {
-        instanceId,
-        log: 'Simple log without CRI format',
         time: '2025-11-27T17:50:38.000Z',
-      };
+      });
 
-      namespaceValidationService.validateInstance.mockResolvedValue(true);
-      storageService.storeConsoleLog.mockResolvedValue('log-id-123');
-
-      await service.processRawLogs(message);
-
-      expect(storageService.storeConsoleLog).toHaveBeenCalledWith(
-        expect.objectContaining({
-          timestamp: '2025-11-27T17:50:38.000Z',
-        }),
-      );
+      expect(queued()[0]).toMatchObject({
+        level: 'DEBUG',
+        message: '[DEBUG] Simple log message',
+        timestamp: Date.parse('2025-11-27T17:50:38.000Z'),
+      });
     });
 
-    it('should parse different log levels correctly', async () => {
-      const testCases = [
-        { log: '[ERROR] Error message', expectedLevel: 'ERROR' },
-        { log: '[WARN] Warning message', expectedLevel: 'WARN' },
-        { log: '[DEBUG] Debug message', expectedLevel: 'DEBUG' },
-        { log: '[INFO] Info message', expectedLevel: 'INFO' },
-        { log: 'ERROR: Something went wrong', expectedLevel: 'ERROR' },
-        { log: 'WARN: This is a warning', expectedLevel: 'WARN' },
-        { log: 'DEBUG: Debug info', expectedLevel: 'DEBUG' },
-        { log: 'INFO: Information', expectedLevel: 'INFO' },
-        { log: 'No level prefix', expectedLevel: 'INFO' }, // Default
-      ];
+    it('reads a JSON-wrapped line', async () => {
+      await service.processRawLogs({
+        instanceId,
+        log: '{"log":"[ERROR] boom\\n","stream":"stderr","time":"2026-01-25T20:40:53.405Z"}',
+      });
 
-      namespaceValidationService.validateInstance.mockResolvedValue(true);
-      storageService.storeConsoleLog.mockResolvedValue('log-id');
-
-      for (const testCase of testCases) {
-        jest.clearAllMocks();
-        const message: RawConsoleLogDto = {
-          instanceId,
-          log: testCase.log,
-        };
-
-        await service.processRawLogs(message);
-
-        expect(storageService.storeConsoleLog).toHaveBeenCalledWith(
-          expect.objectContaining({
-            level: testCase.expectedLevel,
-          }),
-        );
-      }
+      expect(queued()[0]).toMatchObject({
+        level: 'ERROR',
+        message: '[ERROR] boom',
+        timestamp: Date.parse('2026-01-25T20:40:53.405Z'),
+      });
     });
 
-    it('should handle instanceItemId from raw console log', async () => {
-      const message: RawConsoleLogDto = {
+    it.each([
+      ['[ERROR] Error message', 'ERROR'],
+      ['[WARN] Warning message', 'WARN'],
+      ['[DEBUG] Debug message', 'DEBUG'],
+      ['[INFO] Info message', 'INFO'],
+      ['ERROR: Something went wrong', 'ERROR'],
+      ['WARN: This is a warning', 'WARN'],
+      ['DEBUG: Debug info', 'DEBUG'],
+      ['INFO: Information', 'INFO'],
+      ['No level prefix', 'INFO'],
+      ['', 'INFO'],
+    ])('reads the level of %j as %s', async (log, level) => {
+      await service.processRawLogs({ instanceId, log });
+
+      expect(queued()[0]).toMatchObject({ level, message: log });
+    });
+
+    it('keeps the instance item', async () => {
+      await service.processRawLogs({
         instanceId,
         instanceItemId: 'service-id-123',
         log: '[INFO] Service heartbeat',
-      };
+      });
 
-      namespaceValidationService.validateInstance.mockResolvedValue(true);
-      storageService.storeConsoleLog.mockResolvedValue('log-id-123');
+      expect(queued()[0]).toMatchObject({ instanceItemId: 'service-id-123' });
+    });
+  });
 
-      await service.processRawLogs(message);
+  describe('collect', () => {
+    it('queues a collected line without looking the instance up', () => {
+      service.collect({ instanceId, log: '[INFO] from the proxy' });
 
-      expect(storageService.storeConsoleLog).toHaveBeenCalledWith(
+      expect(validation.validateInstance).not.toHaveBeenCalled();
+      expect(queued()).toEqual([
         expect.objectContaining({
           instanceId,
-          instanceItemId: 'service-id-123',
+          message: '[INFO] from the proxy',
         }),
-      );
+      ]);
+      expect(logStore.countDrop).not.toHaveBeenCalled();
     });
 
-    it('should continue processing other messages if one fails', async () => {
-      const messages: RawConsoleLogDto[] = [
-        {
-          instanceId,
-          log: '[INFO] First log',
-        },
-        {
-          instanceId,
-          log: '[ERROR] Second log that will fail',
-        },
-        {
-          instanceId,
-          log: '[INFO] Third log',
-        },
-      ];
+    it("counts a line the log store couldn't take as dropped", () => {
+      logStore.enqueue.mockReturnValue('busy');
 
-      namespaceValidationService.validateInstance.mockResolvedValue(true);
-      storageService.storeConsoleLog
-        .mockResolvedValueOnce('log-id-1')
-        .mockRejectedValueOnce(new Error('Storage error'))
-        .mockResolvedValueOnce('log-id-3');
+      service.collect({ instanceId, log: '[INFO] lost' });
 
-      await service.processRawLogs(messages);
-
-      expect(storageService.storeConsoleLog).toHaveBeenCalledTimes(3);
-    });
-
-    it('should handle empty log line', async () => {
-      const message: RawConsoleLogDto = {
-        instanceId,
-        log: '',
-      };
-
-      namespaceValidationService.validateInstance.mockResolvedValue(true);
-      storageService.storeConsoleLog.mockResolvedValue('log-id-123');
-
-      await service.processRawLogs(message);
-
-      expect(storageService.storeConsoleLog).toHaveBeenCalledWith(
-        expect.objectContaining({
-          message: '',
-          level: 'INFO', // Default level
-        }),
-      );
+      expect(logStore.countDrop).toHaveBeenCalledWith(instanceId, 'console');
     });
   });
 });

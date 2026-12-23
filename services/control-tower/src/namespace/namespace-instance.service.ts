@@ -10,24 +10,9 @@ export class NamespaceInstanceService {
    * Gets all namespace instances
    */
   async findAllInstances() {
-    const instances = await this.prisma.namespaceInstance.findMany({
-      include: {
-        items: true,
-        _count: {
-          select: {
-            testExecutionLogs: true,
-          },
-        },
-      },
+    return this.prisma.namespaceInstance.findMany({
+      include: { items: true },
       orderBy: { createdAt: 'desc' },
-    });
-
-    return instances.map((instance) => {
-      const { _count, ...rest } = instance;
-      return {
-        ...rest,
-        testExecutionLogCount: _count.testExecutionLogs,
-      };
     });
   }
 

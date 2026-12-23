@@ -1,27 +1,31 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { ConsoleLogMessage } from '../../types/messages';
-import { StorageService } from '../storage.service';
 import { NamespaceValidationService } from '../namespace-validation/namespace-validation.service';
 import { RawConsoleLogDto } from '../dto/raw-console-log.dto';
+import {
+  EnqueueResult,
+  LogStoreService,
+} from '../../log-store/log-store.service';
+import { consoleRow } from '../../log-store/log-rows';
+import type { LogRow } from '../../log-store/log-tables';
 
 @Injectable()
 export class ConsoleLogProcessorService {
   private readonly logger = new Logger(ConsoleLogProcessorService.name);
 
   constructor(
-    private readonly storage: StorageService,
+    private readonly logStore: LogStoreService,
     private readonly namespaceValidation: NamespaceValidationService,
   ) {}
 
   /**
-   * Processes raw console log messages from container stdout/stderr.
+   * Queues raw console lines from container stdout/stderr for storage.
    * Accepts: { log, stream, time, instanceId, instanceItemId } or array of these
    */
   async processRawLogs(
     message: RawConsoleLogDto | RawConsoleLogDto[],
-  ): Promise<void> {
+  ): Promise<EnqueueResult | 'skipped'> {
     const messages = Array.isArray(message) ? message : [message];
-
+    const rows: LogRow[] = [];
     for (const msg of messages) {
       if (!msg.instanceId) {
         this.logger.warn(
@@ -29,55 +33,39 @@ export class ConsoleLogProcessorService {
         );
         continue;
       }
-
-      try {
-        // Parse CRI format from log line: <timestamp> <stream> <tag> <log>
-        // Example: 2025-11-27T17:50:38.989944416Z stdout F [INFO] Service heartbeat
-        const parsed = this.parseCRILogLine(msg.log);
-
-        // Parse log level from the message (look for [INFO], [WARN], [ERROR], [DEBUG])
-        const level = this.parseLogLevel(parsed.message);
-
-        // Create the formatted console log message
-        const consoleLog: ConsoleLogMessage = {
-          instanceId: msg.instanceId,
-          instanceItemId: msg.instanceItemId,
-          level,
-          message: parsed.message,
-          timestamp: parsed.timestamp || msg.time || new Date().toISOString(),
-        };
-
-        await this.process(consoleLog, consoleLog.instanceId);
-      } catch (error) {
-        this.logger.error(
-          `Error processing console log: ${JSON.stringify(msg)}`,
-          error,
+      if (!(await this.namespaceValidation.validateInstance(msg.instanceId))) {
+        this.logger.warn(
+          `Skipping console log for invalid instance: ${msg.instanceId}`,
         );
-        // Continue processing other messages
+        continue;
       }
+      rows.push(this.toRow(msg));
     }
+    return rows.length ? this.logStore.enqueue('console', rows) : 'skipped';
   }
 
   /**
-   * Processes a console log message
+   * A line Control Tower collected itself (a proxy container's stdout). Its
+   * instance is known, so no lookup; nobody can resend it, so a line the log
+   * store can't take is counted as dropped.
    */
-  async process(message: ConsoleLogMessage, instanceId: string): Promise<void> {
-    try {
-      // Validate instance exists
-      const isValid =
-        await this.namespaceValidation.validateInstance(instanceId);
-      if (!isValid) {
-        this.logger.warn(
-          `Skipping console log for invalid instance: ${instanceId}`,
-        );
-        return;
-      }
-
-      await this.storage.storeConsoleLog(message);
-    } catch (error) {
-      this.logger.error(`Error processing console log:`, error);
-      throw error;
+  collect(msg: RawConsoleLogDto): void {
+    if (this.logStore.enqueue('console', [this.toRow(msg)]) !== 'ok') {
+      this.logStore.countDrop(msg.instanceId, 'console');
     }
+  }
+
+  private toRow(msg: RawConsoleLogDto): LogRow {
+    // CRI format: <timestamp> <stream> <tag> <log>
+    // Example: 2025-11-27T17:50:38.989944416Z stdout F [INFO] Service heartbeat
+    const parsed = this.parseCRILogLine(msg.log);
+    return consoleRow({
+      instanceId: msg.instanceId,
+      instanceItemId: msg.instanceItemId,
+      level: this.parseLogLevel(parsed.message),
+      message: parsed.message,
+      timestamp: parsed.timestamp || msg.time || new Date().toISOString(),
+    });
   }
 
   /**

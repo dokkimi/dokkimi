@@ -19,7 +19,7 @@ describe('DockerLogCollectorService', () => {
     };
 
     mockConsoleLogProcessor = {
-      processRawLogs: jest.fn().mockResolvedValue(undefined),
+      collect: jest.fn(),
     };
 
     service = new DockerLogCollectorService(
@@ -101,7 +101,7 @@ describe('DockerLogCollectorService', () => {
       const frame = buildDockerFrame(1, 'hello world\n');
       capturedCallback!(frame);
 
-      expect(mockConsoleLogProcessor.processRawLogs).toHaveBeenCalledWith(
+      expect(mockConsoleLogProcessor.collect).toHaveBeenCalledWith(
         expect.objectContaining({
           log: 'hello world',
           stream: 'stdout',
@@ -116,7 +116,7 @@ describe('DockerLogCollectorService', () => {
       const frame = buildDockerFrame(2, 'error message\n');
       capturedCallback!(frame);
 
-      expect(mockConsoleLogProcessor.processRawLogs).toHaveBeenCalledWith(
+      expect(mockConsoleLogProcessor.collect).toHaveBeenCalledWith(
         expect.objectContaining({
           log: 'error message',
           stream: 'stderr',
@@ -131,7 +131,7 @@ describe('DockerLogCollectorService', () => {
       const combined = Buffer.concat([frame1, frame2]);
       capturedCallback!(combined);
 
-      expect(mockConsoleLogProcessor.processRawLogs).toHaveBeenCalledTimes(2);
+      expect(mockConsoleLogProcessor.collect).toHaveBeenCalledTimes(2);
     });
 
     it('should split multi-line payloads into separate log entries', async () => {
@@ -139,11 +139,11 @@ describe('DockerLogCollectorService', () => {
       const frame = buildDockerFrame(1, 'first\nsecond\nthird\n');
       capturedCallback!(frame);
 
-      expect(mockConsoleLogProcessor.processRawLogs).toHaveBeenCalledTimes(3);
-      expect(mockConsoleLogProcessor.processRawLogs).toHaveBeenCalledWith(
+      expect(mockConsoleLogProcessor.collect).toHaveBeenCalledTimes(3);
+      expect(mockConsoleLogProcessor.collect).toHaveBeenCalledWith(
         expect.objectContaining({ log: 'first' }),
       );
-      expect(mockConsoleLogProcessor.processRawLogs).toHaveBeenCalledWith(
+      expect(mockConsoleLogProcessor.collect).toHaveBeenCalledWith(
         expect.objectContaining({ log: 'third' }),
       );
     });
@@ -153,7 +153,7 @@ describe('DockerLogCollectorService', () => {
       const frame = buildDockerFrame(1, '  \n');
       capturedCallback!(frame);
 
-      expect(mockConsoleLogProcessor.processRawLogs).not.toHaveBeenCalled();
+      expect(mockConsoleLogProcessor.collect).not.toHaveBeenCalled();
     });
 
     // Before, the start of a split frame was logged as text (with its
@@ -164,13 +164,13 @@ describe('DockerLogCollectorService', () => {
         buildDockerFrame(2, '2026-06-12T15:29:02.213456790Z second line\n'),
       ]);
       for (let cut = 1; cut < all.length; cut++) {
-        mockConsoleLogProcessor.processRawLogs.mockClear();
+        mockConsoleLogProcessor.collect.mockClear();
         await service.startCollecting('inst-1', `c${cut}`, 'api');
         capturedCallback!(all.subarray(0, cut));
         capturedCallback!(all.subarray(cut));
 
         expect(
-          mockConsoleLogProcessor.processRawLogs.mock.calls.map(
+          mockConsoleLogProcessor.collect.mock.calls.map(
             ([m]: [{ log: string; stream: string }]) => [m.log, m.stream],
           ),
         ).toEqual([
@@ -185,24 +185,13 @@ describe('DockerLogCollectorService', () => {
       const frame = buildDockerFrame(1, 'hello world\n');
       capturedCallback!(frame.subarray(0, 3));
       capturedCallback!(frame.subarray(3, 12));
-      expect(mockConsoleLogProcessor.processRawLogs).not.toHaveBeenCalled();
+      expect(mockConsoleLogProcessor.collect).not.toHaveBeenCalled();
 
       capturedCallback!(frame.subarray(12));
-      expect(mockConsoleLogProcessor.processRawLogs).toHaveBeenCalledTimes(1);
-      expect(mockConsoleLogProcessor.processRawLogs).toHaveBeenCalledWith(
+      expect(mockConsoleLogProcessor.collect).toHaveBeenCalledTimes(1);
+      expect(mockConsoleLogProcessor.collect).toHaveBeenCalledWith(
         expect.objectContaining({ log: 'hello world' }),
       );
-    });
-
-    it('should not crash if processRawLogs rejects', async () => {
-      mockConsoleLogProcessor.processRawLogs.mockRejectedValue(
-        new Error('db error'),
-      );
-
-      await service.startCollecting('inst-1', 'c1', 'api');
-      const frame = buildDockerFrame(1, 'some log\n');
-
-      expect(() => capturedCallback!(frame)).not.toThrow();
     });
   });
 });

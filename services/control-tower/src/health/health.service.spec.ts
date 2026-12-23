@@ -4,6 +4,7 @@ import { ReadinessStatus } from '@prisma/client';
 import { HealthService } from './health.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { ConfigService } from '@nestjs/config';
+import { LogStoreService } from '../log-store/log-store.service';
 import { DOKKIMI_VERSION } from '@dokkimi/config';
 
 describe('HealthService', () => {
@@ -27,6 +28,10 @@ describe('HealthService', () => {
         {
           provide: PrismaService,
           useValue: mockPrismaService,
+        },
+        {
+          provide: LogStoreService,
+          useValue: { status: () => ({ status: 'ok' }) },
         },
         {
           provide: ConfigService,

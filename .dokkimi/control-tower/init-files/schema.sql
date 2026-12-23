@@ -150,6 +150,14 @@ CREATE TABLE public.test_execution_logs (
     variables jsonb DEFAULT '{}'::jsonb NOT NULL,
     "timestamp" timestamp(3) without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL
 );
+-- Lines lost per instance and kind; logs have no foreign keys: Control
+-- Tower's log worker writes them and deletes them with their run
+CREATE TABLE public.log_drops (
+    "instanceId" text NOT NULL,
+    kind text NOT NULL,
+    count integer NOT NULL,
+    PRIMARY KEY ("instanceId", kind)
+);
 CREATE TABLE public.artifacts (
     id text NOT NULL,
     "instanceId" text NOT NULL,
@@ -267,16 +275,6 @@ ALTER TABLE ONLY public.namespace_instances
     ADD CONSTRAINT "namespace_instances_runId_fkey" FOREIGN KEY ("runId") REFERENCES public.runs(id) ON UPDATE CASCADE ON DELETE CASCADE;
 ALTER TABLE ONLY public.instance_items
     ADD CONSTRAINT "instance_items_instanceId_fkey" FOREIGN KEY ("instanceId") REFERENCES public.namespace_instances(id) ON UPDATE CASCADE ON DELETE CASCADE;
-ALTER TABLE ONLY public.http_logs
-    ADD CONSTRAINT "http_logs_instanceId_fkey" FOREIGN KEY ("instanceId") REFERENCES public.namespace_instances(id) ON UPDATE CASCADE ON DELETE CASCADE;
-ALTER TABLE ONLY public.console_logs
-    ADD CONSTRAINT "console_logs_instanceId_fkey" FOREIGN KEY ("instanceId") REFERENCES public.namespace_instances(id) ON UPDATE CASCADE ON DELETE CASCADE;
-ALTER TABLE ONLY public.database_logs
-    ADD CONSTRAINT "database_logs_instanceId_fkey" FOREIGN KEY ("instanceId") REFERENCES public.namespace_instances(id) ON UPDATE CASCADE ON DELETE CASCADE;
-ALTER TABLE ONLY public.message_logs
-    ADD CONSTRAINT "message_logs_instanceId_fkey" FOREIGN KEY ("instanceId") REFERENCES public.namespace_instances(id) ON UPDATE CASCADE ON DELETE CASCADE;
-ALTER TABLE ONLY public.test_execution_logs
-    ADD CONSTRAINT "test_execution_logs_instanceId_fkey" FOREIGN KEY ("instanceId") REFERENCES public.namespace_instances(id) ON UPDATE CASCADE ON DELETE CASCADE;
 ALTER TABLE ONLY public.artifacts
     ADD CONSTRAINT "artifacts_instanceId_fkey" FOREIGN KEY ("instanceId") REFERENCES public.namespace_instances(id) ON UPDATE CASCADE ON DELETE CASCADE;
 ALTER TABLE ONLY public.assertion_results

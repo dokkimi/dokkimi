@@ -2,6 +2,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { NamespaceLifecycleService } from './namespace-lifecycle.service';
 import { DockerDeployerService } from './docker/docker-deployer.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { LogStoreService } from '../log-store/log-store.service';
 import { NamespaceInstanceService } from '../namespace/namespace-instance.service';
 import { InstanceItemService } from '../namespace/instance-item.service';
 import { InstanceStatus, ItemStatus } from '@prisma/client';
@@ -23,6 +24,10 @@ describe('NamespaceLifecycleService', () => {
 
   const mockDockerDeployer = {
     teardown: jest.fn(),
+  };
+
+  const mockLogStore = {
+    flush: jest.fn(),
   };
 
   const mockPrisma = {
@@ -56,6 +61,7 @@ describe('NamespaceLifecycleService', () => {
           provide: InstanceItemService,
           useValue: mockInstanceItemService,
         },
+        { provide: LogStoreService, useValue: mockLogStore },
       ],
     }).compile();
 
@@ -73,6 +79,33 @@ describe('NamespaceLifecycleService', () => {
       mockDockerDeployer.teardown.mockResolvedValue(undefined);
       mockPrisma.namespaceInstance.update.mockResolvedValue(undefined);
       mockPrisma.instanceItem.updateMany.mockResolvedValue(undefined);
+      mockLogStore.flush.mockResolvedValue({ timedOut: false });
+    });
+
+    it("writes the instance's logs after teardown, before STOPPED", async () => {
+      const order: string[] = [];
+      mockDockerDeployer.teardown.mockImplementation(async () => {
+        order.push('teardown');
+      });
+      mockLogStore.flush.mockImplementation(async () => {
+        order.push('flush');
+        return { timedOut: false };
+      });
+      mockPrisma.namespaceInstance.update.mockImplementation(async () => {
+        order.push('stopped');
+      });
+
+      await service.stopInstance(instanceId);
+
+      expect(order).toEqual(['teardown', 'flush', 'stopped']);
+    });
+
+    it('stops the instance even when its logs take too long', async () => {
+      mockLogStore.flush.mockResolvedValue({ timedOut: true });
+
+      await service.stopInstance(instanceId);
+
+      expect(mockPrisma.namespaceInstance.update).toHaveBeenCalled();
     });
 
     it('should set instance status to STOPPING', async () => {

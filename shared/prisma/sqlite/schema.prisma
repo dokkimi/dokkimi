@@ -110,11 +110,6 @@ model NamespaceInstance {
   // Relations
   run               Run?                 @relation(fields: [runId], references: [id], onDelete: Cascade)
   items             InstanceItem[]
-  httpLogs          HttpLog[]
-  consoleLogs       ConsoleLog[]
-  databaseLogs      DatabaseLog[]
-  messageLogs       MessageLog[]
-  testExecutionLogs TestExecutionLog[]
   assertionResults  AssertionResult[]
   artifacts         Artifact[]
 
@@ -147,142 +142,9 @@ model InstanceItem {
 }
 
 // ============================================
-// RUNTIME DATA (logs, metrics)
+// LOGS: not here. Control Tower's log worker keeps them in logs.db, next to
+// this database (services/control-tower/src/log-store/log-tables.ts).
 // ============================================
-
-// HTTP request/response logs
-model HttpLog {
-  id                String    @id @default(uuid())
-  instanceId        String?   // Which instance
-  instanceItemId    String?   // Which item made/received request
-  method            String
-  url               String
-  statusCode        Int?
-  requestBody       Json?
-  responseBody      Json?
-  requestHeaders    Json?
-  responseHeaders   Json?
-  origin            String?   // Service name making request
-  target            String?   // Target hostname
-  targetId          String?   // Target's instanceItemId
-  isMocked          Boolean?
-  requestSentAt     DateTime? // When the request was sent
-  responseReceivedAt DateTime? // When the response was received
-  timestamp        DateTime  @default(now())
-  logId          String?   // Sidecar-stamped delivery-dedup id (nullable: older sidecars omit it)
-
-  // Relations
-  instance NamespaceInstance? @relation(fields: [instanceId], references: [id], onDelete: Cascade)
-
-  @@index([instanceId])
-  @@index([instanceItemId])
-  @@index([timestamp])
-  @@index([instanceId, timestamp]) // For timestamp window queries
-  @@index([origin, target])
-  @@index([isMocked])
-  @@unique([logId, timestamp]) // Dedup for retried deliveries; composite so it stays hypertable-compatible
-  @@map("http_logs")
-}
-
-// Console logs from services
-model ConsoleLog {
-  id             String   @id @default(uuid())
-  instanceId     String?
-  instanceItemId String?
-  level          LogLevel
-  message        String
-  timestamp      DateTime @default(now())
-
-  // Relations
-  instance NamespaceInstance? @relation(fields: [instanceId], references: [id], onDelete: Cascade)
-
-  @@index([instanceId])
-  @@index([instanceItemId])
-  @@index([timestamp])
-  @@index([level])
-  @@map("console_logs")
-}
-
-// Database query logs
-model DatabaseLog {
-  id             String   @id @default(uuid())
-  instanceId     String?
-  instanceItemId String? // Database instance item ID
-  databaseType   String // "postgresql", "mysql", "mongodb"
-  databaseName   String // Database service name
-  query          String // The query that was executed
-  params         Json? // Query parameters (if any)
-  success        Boolean // Whether query succeeded
-  data           Json? // Query results (rows/data)
-  rowsAffected   Int? // For write queries
-  error          String? // Error message if failed
-  duration       Int? // Query duration in milliseconds
-  timestamp      DateTime @default(now())
-  logId          String?   // Sidecar-stamped delivery-dedup id (nullable: older sidecars omit it)
-
-  // Relations
-  instance NamespaceInstance? @relation(fields: [instanceId], references: [id], onDelete: Cascade)
-
-  @@index([instanceId])
-  @@index([instanceItemId])
-  @@index([databaseName])
-  @@index([timestamp])
-  @@index([databaseType])
-  @@unique([logId, timestamp]) // Dedup for retried deliveries; composite so it stays hypertable-compatible
-  @@map("database_logs")
-}
-
-// Message broker logs (publish/deliver via broker-proxy)
-model MessageLog {
-  id             String   @id @default(uuid())
-  instanceId     String?
-  instanceItemId String?
-  brokerType     String // "amqp", "kafka", etc.
-  brokerName     String // Broker item name
-  operation      String // "publish" or "deliver"
-  body           Json?
-  contentType    String?
-  metadata       Json?  // Protocol-specific fields (e.g. exchange/routingKey for AMQP, topic/partition for Kafka)
-  timestamp      DateTime @default(now())
-  logId          String?   // Sidecar-stamped delivery-dedup id (nullable: older sidecars omit it)
-
-  instance NamespaceInstance? @relation(fields: [instanceId], references: [id], onDelete: Cascade)
-
-  @@index([instanceId])
-  @@index([instanceItemId])
-  @@index([brokerName])
-  @@index([timestamp])
-  @@unique([logId, timestamp]) // Dedup for retried deliveries; composite so it stays hypertable-compatible
-  @@map("message_logs")
-}
-
-// Test execution logs
-model TestExecutionLog {
-  id             String   @id @default(uuid())
-  instanceId     String // NamespaceInstance ID (same as testRunId)
-  eventType      String // Event type (enum)
-  message        String // Human-readable message
-  stepIndex      Int? // Sequential step index (when applicable)
-  subActionIndex Int? // Sub-action index within a parallel or UI step (when applicable)
-  subStepIndex   Int? // Sub-step index for UI actions (0-based; nth entry in action.steps[])
-  actionType     String? // For UI sub-steps: the sub-step kind (visit/click/type/waitFor/extract/screenshot)
-  selector       String? // For UI sub-steps: the CSS selector (when applicable)
-  duration       Int? // Duration in milliseconds (for *_COMPLETED events)
-  error          String? // Error message (if network/transport error)
-  errorType      String? // Error type (if error occurred)
-  variables      Json     @default(dbgenerated("'{}'")) // SQLite requires dbgenerated(); PostgreSQL uses @default("{}") — intentional divergence
-  timestamp      DateTime @default(now())
-
-  // Relations
-  instance NamespaceInstance? @relation(fields: [instanceId], references: [id], onDelete: Cascade)
-
-  @@index([instanceId])
-  @@index([eventType])
-  @@index([timestamp])
-  @@index([stepIndex, subActionIndex]) // For correlating requests
-  @@index([instanceId, timestamp]) // For windowing downstream logs into UI sub-steps
-  @@map("test_execution_logs")
-}
 
 // ============================================
 // TEST VALIDATION MODELS

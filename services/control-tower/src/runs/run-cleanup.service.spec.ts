@@ -39,6 +39,10 @@ describe('RunCleanupService', () => {
     clearCredentials: jest.fn(),
   };
 
+  const mockLogStore: any = {
+    deleteInstances: jest.fn(),
+  };
+
   beforeEach(() => {
     service = new RunCleanupService(
       mockPrisma,
@@ -46,6 +50,7 @@ describe('RunCleanupService', () => {
       mockDockerClient,
       mockRunStorage,
       mockRegistryService,
+      mockLogStore,
     );
     jest.clearAllMocks();
   });
@@ -192,6 +197,11 @@ describe('RunCleanupService', () => {
       expect(mockPrisma.run.delete).not.toHaveBeenCalledWith({
         where: { id: 'completed-1' },
       });
+
+      // Their logs go with them
+      expect(mockLogStore.deleteInstances).toHaveBeenCalledWith(['inst-3']);
+      expect(mockLogStore.deleteInstances).toHaveBeenCalledWith(['inst-4']);
+      expect(mockLogStore.deleteInstances).toHaveBeenCalledTimes(2);
     });
 
     it('scopes active run query by projectPath', async () => {

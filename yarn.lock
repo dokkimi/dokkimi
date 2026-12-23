@@ -11307,6 +11307,7 @@ __metadata:
     class-validator: "npm:^0.15.1"
     dockerode: "npm:^5.0.0"
     jest: "npm:^30.4.2"
+    libsql: "npm:^0.5.29"
     multer: "npm:^2.2.0"
     node-forge: "npm:^1.4.0"
     pg: "npm:^8.20.0"
@@ -15730,7 +15731,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"libsql@npm:^0.5.28":
+"libsql@npm:^0.5.28, libsql@npm:^0.5.29":
   version: 0.5.29
   resolution: "libsql@npm:0.5.29"
   dependencies:

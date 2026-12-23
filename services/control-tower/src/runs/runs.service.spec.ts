@@ -30,9 +30,6 @@ describe('RunsService', () => {
     assertionResult: {
       create: jest.fn(),
     },
-    testExecutionLog: {
-      create: jest.fn(),
-    },
     createInstanceItemsAndStartRun: jest.fn(),
   };
 
@@ -76,6 +73,12 @@ describe('RunsService', () => {
     handleInstancesStopped: jest.fn().mockResolvedValue(undefined),
   };
 
+  const mockLogStore = {
+    enqueue: jest.fn(),
+    countDrop: jest.fn(),
+    deleteInstances: jest.fn(),
+  };
+
   beforeEach(() => {
     service = new RunsService(
       mockPrisma as any,
@@ -85,8 +88,10 @@ describe('RunsService', () => {
       mockTelemetry as any,
       mockCleanup as any,
       mockScheduler as any,
+      mockLogStore as any,
     );
     jest.clearAllMocks();
+    mockLogStore.enqueue.mockReturnValue('ok');
   });
 
   it('should be defined', () => {
@@ -542,16 +547,23 @@ describe('RunsService', () => {
           passed: false,
         }),
       ]);
-      const logs = mockPrisma.testExecutionLog.create.mock.calls.map(
-        ([arg]) => arg.data,
-      );
-      expect(logs).toEqual([
-        expect.objectContaining({
-          instanceId: 'inst-1',
-          eventType: 'REQUEST_SKIPPED',
-          stepIndex: 2,
-        }),
+      const logs = mockLogStore.enqueue.mock.calls.map(([kind, rows]) => [
+        kind,
+        rows,
       ]);
+      expect(logs).toEqual([
+        [
+          'test-execution',
+          [
+            expect.objectContaining({
+              instanceId: 'inst-1',
+              eventType: 'REQUEST_SKIPPED',
+              stepIndex: 2,
+            }),
+          ],
+        ],
+      ]);
+      expect(mockLogStore.countDrop).not.toHaveBeenCalled();
       expect(storedResult()).toMatchObject({
         testStatus: 'FAILED',
         errorMessage: 'Step 1 failed: expected 200, got 500',
@@ -795,6 +807,10 @@ describe('RunsService', () => {
       expect(mockPrisma.run.delete).toHaveBeenCalledWith({
         where: { id: 'run-1' },
       });
+      expect(mockLogStore.deleteInstances).toHaveBeenCalledWith([
+        'inst-1',
+        'inst-2',
+      ]);
       expect(mockRunStorage.deleteRunDir).toHaveBeenCalledWith(
         projectPath,
         createdAt,

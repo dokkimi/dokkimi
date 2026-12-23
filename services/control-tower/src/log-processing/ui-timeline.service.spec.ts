@@ -1,6 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { UiTimelineService } from './ui-timeline.service';
-import { PrismaService } from '../prisma/prisma.service';
+import { LogStoreService } from '../log-store/log-store.service';
 
 /**
  * UiTimelineService correlates UI sub-step boundary events with HTTP and DB
@@ -9,14 +9,15 @@ import { PrismaService } from '../prisma/prisma.service';
  */
 describe('UiTimelineService', () => {
   let service: UiTimelineService;
-  let mockPrisma: {
+  // One findMany per kind the service reads through LogStoreService.find
+  let mockLogs: {
     testExecutionLog: { findMany: jest.Mock };
     httpLog: { findMany: jest.Mock };
     databaseLog: { findMany: jest.Mock };
   };
 
   beforeEach(async () => {
-    mockPrisma = {
+    mockLogs = {
       testExecutionLog: { findMany: jest.fn() },
       httpLog: { findMany: jest.fn() },
       databaseLog: { findMany: jest.fn() },
@@ -25,7 +26,17 @@ describe('UiTimelineService', () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         UiTimelineService,
-        { provide: PrismaService, useValue: mockPrisma },
+        {
+          provide: LogStoreService,
+          useValue: {
+            find: (kind: string, query: unknown) =>
+              ({
+                'test-execution': mockLogs.testExecutionLog,
+                http: mockLogs.httpLog,
+                database: mockLogs.databaseLog,
+              })[kind]!.findMany(query),
+          },
+        },
       ],
     }).compile();
 
@@ -65,16 +76,16 @@ describe('UiTimelineService', () => {
   // ---------------------------------------------------------------------------
 
   it('returns empty timeline when no UI events exist', async () => {
-    mockPrisma.testExecutionLog.findMany.mockResolvedValue([]);
+    mockLogs.testExecutionLog.findMany.mockResolvedValue([]);
 
     const result = await service.getTimeline('inst-empty');
 
     expect(result).toEqual([]);
-    expect(mockPrisma.httpLog.findMany).not.toHaveBeenCalled();
+    expect(mockLogs.httpLog.findMany).not.toHaveBeenCalled();
   });
 
   it('pairs STARTED with matching COMPLETED by (group, step, subStep)', async () => {
-    mockPrisma.testExecutionLog.findMany.mockResolvedValue([
+    mockLogs.testExecutionLog.findMany.mockResolvedValue([
       uiEvent({
         eventType: 'UI_SUBSTEP_STARTED',
         timestamp: t(0),
@@ -89,8 +100,8 @@ describe('UiTimelineService', () => {
         duration: 50,
       }),
     ]);
-    mockPrisma.httpLog.findMany.mockResolvedValue([]);
-    mockPrisma.databaseLog.findMany.mockResolvedValue([]);
+    mockLogs.httpLog.findMany.mockResolvedValue([]);
+    mockLogs.databaseLog.findMany.mockResolvedValue([]);
 
     const result = await service.getTimeline('inst-1');
 
@@ -103,7 +114,7 @@ describe('UiTimelineService', () => {
   });
 
   it('marks sub-step as failed when completion is UI_SUBSTEP_FAILED', async () => {
-    mockPrisma.testExecutionLog.findMany.mockResolvedValue([
+    mockLogs.testExecutionLog.findMany.mockResolvedValue([
       uiEvent({ eventType: 'UI_SUBSTEP_STARTED', timestamp: t(0) }),
       uiEvent({
         eventType: 'UI_SUBSTEP_FAILED',
@@ -112,8 +123,8 @@ describe('UiTimelineService', () => {
         error: 'element not visible',
       }),
     ]);
-    mockPrisma.httpLog.findMany.mockResolvedValue([]);
-    mockPrisma.databaseLog.findMany.mockResolvedValue([]);
+    mockLogs.httpLog.findMany.mockResolvedValue([]);
+    mockLogs.databaseLog.findMany.mockResolvedValue([]);
 
     const result = await service.getTimeline('inst-fail');
 
@@ -122,11 +133,11 @@ describe('UiTimelineService', () => {
   });
 
   it('marks sub-step as in-progress when there is no completion event', async () => {
-    mockPrisma.testExecutionLog.findMany.mockResolvedValue([
+    mockLogs.testExecutionLog.findMany.mockResolvedValue([
       uiEvent({ eventType: 'UI_SUBSTEP_STARTED', timestamp: t(0) }),
     ]);
-    mockPrisma.httpLog.findMany.mockResolvedValue([]);
-    mockPrisma.databaseLog.findMany.mockResolvedValue([]);
+    mockLogs.httpLog.findMany.mockResolvedValue([]);
+    mockLogs.databaseLog.findMany.mockResolvedValue([]);
 
     const result = await service.getTimeline('inst-inflight');
 
@@ -136,7 +147,7 @@ describe('UiTimelineService', () => {
 
   it('windows HTTP and DB logs into the correct sub-step', async () => {
     // Two sub-steps: sub0 at [0, 100), sub1 at [100, 200).
-    mockPrisma.testExecutionLog.findMany.mockResolvedValue([
+    mockLogs.testExecutionLog.findMany.mockResolvedValue([
       uiEvent({
         eventType: 'UI_SUBSTEP_STARTED',
         timestamp: t(0),
@@ -165,7 +176,7 @@ describe('UiTimelineService', () => {
       }),
     ]);
 
-    mockPrisma.httpLog.findMany.mockResolvedValue([
+    mockLogs.httpLog.findMany.mockResolvedValue([
       {
         timestamp: t(50),
         method: 'POST',
@@ -189,7 +200,7 @@ describe('UiTimelineService', () => {
         responseReceivedAt: t(180),
       },
     ]);
-    mockPrisma.databaseLog.findMany.mockResolvedValue([
+    mockLogs.databaseLog.findMany.mockResolvedValue([
       {
         timestamp: t(155),
         databaseType: 'postgresql',
@@ -226,11 +237,11 @@ describe('UiTimelineService', () => {
   it('nests HTTP calls by origin/target chain (deep service hops)', async () => {
     // Single sub-step. Three HTTP hops simulating UI → tt → downstream.
     // Origins/targets chain so the algorithm should produce a 3-deep tree.
-    mockPrisma.testExecutionLog.findMany.mockResolvedValue([
+    mockLogs.testExecutionLog.findMany.mockResolvedValue([
       uiEvent({ eventType: 'UI_SUBSTEP_STARTED', timestamp: t(0) }),
       uiEvent({ eventType: 'UI_SUBSTEP_COMPLETED', timestamp: t(500) }),
     ]);
-    mockPrisma.httpLog.findMany.mockResolvedValue([
+    mockLogs.httpLog.findMany.mockResolvedValue([
       {
         // Outer hop: UI → routing-test-ui (origin null = browser).
         timestamp: t(10),
@@ -268,7 +279,7 @@ describe('UiTimelineService', () => {
         isMocked: false,
       },
     ]);
-    mockPrisma.databaseLog.findMany.mockResolvedValue([]);
+    mockLogs.databaseLog.findMany.mockResolvedValue([]);
 
     const result = await service.getTimeline('inst-chain');
 
@@ -303,11 +314,11 @@ describe('UiTimelineService', () => {
   it('keeps parallel calls as siblings under the same parent', async () => {
     // One outer call from the UI. The receiving service makes three concurrent
     // downstream calls — they should all become siblings under the outer call.
-    mockPrisma.testExecutionLog.findMany.mockResolvedValue([
+    mockLogs.testExecutionLog.findMany.mockResolvedValue([
       uiEvent({ eventType: 'UI_SUBSTEP_STARTED', timestamp: t(0) }),
       uiEvent({ eventType: 'UI_SUBSTEP_COMPLETED', timestamp: t(500) }),
     ]);
-    mockPrisma.httpLog.findMany.mockResolvedValue([
+    mockLogs.httpLog.findMany.mockResolvedValue([
       {
         // Outer browser → API.
         timestamp: t(10),
@@ -354,7 +365,7 @@ describe('UiTimelineService', () => {
         isMocked: false,
       },
     ]);
-    mockPrisma.databaseLog.findMany.mockResolvedValue([]);
+    mockLogs.databaseLog.findMany.mockResolvedValue([]);
 
     const result = await service.getTimeline('inst-fanout');
 
@@ -376,11 +387,11 @@ describe('UiTimelineService', () => {
   });
 
   it('keeps children in timestamp order within each window', async () => {
-    mockPrisma.testExecutionLog.findMany.mockResolvedValue([
+    mockLogs.testExecutionLog.findMany.mockResolvedValue([
       uiEvent({ eventType: 'UI_SUBSTEP_STARTED', timestamp: t(0) }),
       uiEvent({ eventType: 'UI_SUBSTEP_COMPLETED', timestamp: t(300) }),
     ]);
-    mockPrisma.httpLog.findMany.mockResolvedValue([
+    mockLogs.httpLog.findMany.mockResolvedValue([
       {
         timestamp: t(100),
         method: 'GET',
@@ -400,7 +411,7 @@ describe('UiTimelineService', () => {
         isMocked: false,
       },
     ]);
-    mockPrisma.databaseLog.findMany.mockResolvedValue([
+    mockLogs.databaseLog.findMany.mockResolvedValue([
       {
         timestamp: t(150),
         databaseType: 'postgresql',
@@ -436,11 +447,11 @@ describe('UiTimelineService', () => {
 
   it('ignores events with timestamps outside every window', async () => {
     // One sub-step [t(100), t(200)). Log at t(50) predates everything.
-    mockPrisma.testExecutionLog.findMany.mockResolvedValue([
+    mockLogs.testExecutionLog.findMany.mockResolvedValue([
       uiEvent({ eventType: 'UI_SUBSTEP_STARTED', timestamp: t(100) }),
       uiEvent({ eventType: 'UI_SUBSTEP_COMPLETED', timestamp: t(200) }),
     ]);
-    mockPrisma.httpLog.findMany.mockResolvedValue([
+    mockLogs.httpLog.findMany.mockResolvedValue([
       {
         timestamp: t(50),
         method: 'GET',
@@ -451,7 +462,7 @@ describe('UiTimelineService', () => {
         isMocked: false,
       },
     ]);
-    mockPrisma.databaseLog.findMany.mockResolvedValue([]);
+    mockLogs.databaseLog.findMany.mockResolvedValue([]);
 
     const result = await service.getTimeline('inst-early');
 
@@ -463,7 +474,7 @@ describe('UiTimelineService', () => {
   // ---------------------------------------------------------------------------
 
   it('defaults actionType to "unknown" when null', async () => {
-    mockPrisma.testExecutionLog.findMany.mockResolvedValue([
+    mockLogs.testExecutionLog.findMany.mockResolvedValue([
       uiEvent({
         eventType: 'UI_SUBSTEP_STARTED',
         timestamp: t(0),
@@ -475,8 +486,8 @@ describe('UiTimelineService', () => {
         duration: 50,
       }),
     ]);
-    mockPrisma.httpLog.findMany.mockResolvedValue([]);
-    mockPrisma.databaseLog.findMany.mockResolvedValue([]);
+    mockLogs.httpLog.findMany.mockResolvedValue([]);
+    mockLogs.databaseLog.findMany.mockResolvedValue([]);
 
     const result = await service.getTimeline('inst-null-action');
 
@@ -484,7 +495,7 @@ describe('UiTimelineService', () => {
   });
 
   it('propagates selector as null when not set', async () => {
-    mockPrisma.testExecutionLog.findMany.mockResolvedValue([
+    mockLogs.testExecutionLog.findMany.mockResolvedValue([
       uiEvent({
         eventType: 'UI_SUBSTEP_STARTED',
         timestamp: t(0),
@@ -496,8 +507,8 @@ describe('UiTimelineService', () => {
         duration: 50,
       }),
     ]);
-    mockPrisma.httpLog.findMany.mockResolvedValue([]);
-    mockPrisma.databaseLog.findMany.mockResolvedValue([]);
+    mockLogs.httpLog.findMany.mockResolvedValue([]);
+    mockLogs.databaseLog.findMany.mockResolvedValue([]);
 
     const result = await service.getTimeline('inst-no-selector');
 
@@ -512,7 +523,7 @@ describe('UiTimelineService', () => {
   // ---------------------------------------------------------------------------
 
   it('assigns log exactly at window start to that window', async () => {
-    mockPrisma.testExecutionLog.findMany.mockResolvedValue([
+    mockLogs.testExecutionLog.findMany.mockResolvedValue([
       uiEvent({
         eventType: 'UI_SUBSTEP_STARTED',
         timestamp: t(0),
@@ -531,7 +542,7 @@ describe('UiTimelineService', () => {
       }),
     ]);
     // Log at exactly t(100) — the boundary of window 1.
-    mockPrisma.httpLog.findMany.mockResolvedValue([
+    mockLogs.httpLog.findMany.mockResolvedValue([
       {
         timestamp: t(100),
         method: 'GET',
@@ -544,7 +555,7 @@ describe('UiTimelineService', () => {
         responseReceivedAt: t(110),
       },
     ]);
-    mockPrisma.databaseLog.findMany.mockResolvedValue([]);
+    mockLogs.databaseLog.findMany.mockResolvedValue([]);
 
     const result = await service.getTimeline('inst-boundary');
 
@@ -554,7 +565,7 @@ describe('UiTimelineService', () => {
   });
 
   it('handles only DB logs with no HTTP logs', async () => {
-    mockPrisma.testExecutionLog.findMany.mockResolvedValue([
+    mockLogs.testExecutionLog.findMany.mockResolvedValue([
       uiEvent({ eventType: 'UI_SUBSTEP_STARTED', timestamp: t(0) }),
       uiEvent({
         eventType: 'UI_SUBSTEP_COMPLETED',
@@ -562,8 +573,8 @@ describe('UiTimelineService', () => {
         duration: 200,
       }),
     ]);
-    mockPrisma.httpLog.findMany.mockResolvedValue([]);
-    mockPrisma.databaseLog.findMany.mockResolvedValue([
+    mockLogs.httpLog.findMany.mockResolvedValue([]);
+    mockLogs.databaseLog.findMany.mockResolvedValue([
       {
         timestamp: t(50),
         databaseType: 'mysql',
@@ -602,7 +613,7 @@ describe('UiTimelineService', () => {
   // ---------------------------------------------------------------------------
 
   it('uses timestamp as start when requestSentAt is null', async () => {
-    mockPrisma.testExecutionLog.findMany.mockResolvedValue([
+    mockLogs.testExecutionLog.findMany.mockResolvedValue([
       uiEvent({ eventType: 'UI_SUBSTEP_STARTED', timestamp: t(0) }),
       uiEvent({
         eventType: 'UI_SUBSTEP_COMPLETED',
@@ -610,7 +621,7 @@ describe('UiTimelineService', () => {
         duration: 300,
       }),
     ]);
-    mockPrisma.httpLog.findMany.mockResolvedValue([
+    mockLogs.httpLog.findMany.mockResolvedValue([
       {
         timestamp: t(50),
         method: 'GET',
@@ -623,7 +634,7 @@ describe('UiTimelineService', () => {
         responseReceivedAt: t(100),
       },
     ]);
-    mockPrisma.databaseLog.findMany.mockResolvedValue([]);
+    mockLogs.databaseLog.findMany.mockResolvedValue([]);
 
     const result = await service.getTimeline('inst-null-sent');
 
@@ -633,7 +644,7 @@ describe('UiTimelineService', () => {
 
   it('treats in-flight HTTP (responseReceivedAt null) as POSITIVE_INFINITY window', async () => {
     // An in-flight outer call should still nest a later DB event by time enclosure.
-    mockPrisma.testExecutionLog.findMany.mockResolvedValue([
+    mockLogs.testExecutionLog.findMany.mockResolvedValue([
       uiEvent({ eventType: 'UI_SUBSTEP_STARTED', timestamp: t(0) }),
       uiEvent({
         eventType: 'UI_SUBSTEP_COMPLETED',
@@ -641,7 +652,7 @@ describe('UiTimelineService', () => {
         duration: 500,
       }),
     ]);
-    mockPrisma.httpLog.findMany.mockResolvedValue([
+    mockLogs.httpLog.findMany.mockResolvedValue([
       {
         timestamp: t(10),
         method: 'POST',
@@ -654,7 +665,7 @@ describe('UiTimelineService', () => {
         responseReceivedAt: null, // still in flight
       },
     ]);
-    mockPrisma.databaseLog.findMany.mockResolvedValue([
+    mockLogs.databaseLog.findMany.mockResolvedValue([
       {
         timestamp: t(100),
         databaseType: 'postgresql',
@@ -680,7 +691,7 @@ describe('UiTimelineService', () => {
   });
 
   it('propagates isMocked flag on HTTP logs', async () => {
-    mockPrisma.testExecutionLog.findMany.mockResolvedValue([
+    mockLogs.testExecutionLog.findMany.mockResolvedValue([
       uiEvent({ eventType: 'UI_SUBSTEP_STARTED', timestamp: t(0) }),
       uiEvent({
         eventType: 'UI_SUBSTEP_COMPLETED',
@@ -688,7 +699,7 @@ describe('UiTimelineService', () => {
         duration: 200,
       }),
     ]);
-    mockPrisma.httpLog.findMany.mockResolvedValue([
+    mockLogs.httpLog.findMany.mockResolvedValue([
       {
         timestamp: t(50),
         method: 'GET',
@@ -701,7 +712,7 @@ describe('UiTimelineService', () => {
         responseReceivedAt: t(60),
       },
     ]);
-    mockPrisma.databaseLog.findMany.mockResolvedValue([]);
+    mockLogs.databaseLog.findMany.mockResolvedValue([]);
 
     const result = await service.getTimeline('inst-mocked');
 
@@ -718,7 +729,7 @@ describe('UiTimelineService', () => {
 
   it('does not nest HTTP call with null origin under another HTTP call', async () => {
     // Two independent browser-originated calls (both origin: null).
-    mockPrisma.testExecutionLog.findMany.mockResolvedValue([
+    mockLogs.testExecutionLog.findMany.mockResolvedValue([
       uiEvent({ eventType: 'UI_SUBSTEP_STARTED', timestamp: t(0) }),
       uiEvent({
         eventType: 'UI_SUBSTEP_COMPLETED',
@@ -726,7 +737,7 @@ describe('UiTimelineService', () => {
         duration: 500,
       }),
     ]);
-    mockPrisma.httpLog.findMany.mockResolvedValue([
+    mockLogs.httpLog.findMany.mockResolvedValue([
       {
         timestamp: t(10),
         method: 'GET',
@@ -750,7 +761,7 @@ describe('UiTimelineService', () => {
         responseReceivedAt: t(200),
       },
     ]);
-    mockPrisma.databaseLog.findMany.mockResolvedValue([]);
+    mockLogs.databaseLog.findMany.mockResolvedValue([]);
 
     const result = await service.getTimeline('inst-null-origins');
 
@@ -762,7 +773,7 @@ describe('UiTimelineService', () => {
 
   it('does not nest HTTP under a DB node', async () => {
     // DB log spans time that encloses an HTTP log, but DB nodes can't be parents.
-    mockPrisma.testExecutionLog.findMany.mockResolvedValue([
+    mockLogs.testExecutionLog.findMany.mockResolvedValue([
       uiEvent({ eventType: 'UI_SUBSTEP_STARTED', timestamp: t(0) }),
       uiEvent({
         eventType: 'UI_SUBSTEP_COMPLETED',
@@ -770,7 +781,7 @@ describe('UiTimelineService', () => {
         duration: 500,
       }),
     ]);
-    mockPrisma.httpLog.findMany.mockResolvedValue([
+    mockLogs.httpLog.findMany.mockResolvedValue([
       {
         timestamp: t(50),
         method: 'GET',
@@ -783,7 +794,7 @@ describe('UiTimelineService', () => {
         responseReceivedAt: t(100),
       },
     ]);
-    mockPrisma.databaseLog.findMany.mockResolvedValue([
+    mockLogs.databaseLog.findMany.mockResolvedValue([
       {
         timestamp: t(10),
         databaseType: 'postgresql',
@@ -803,7 +814,7 @@ describe('UiTimelineService', () => {
   it('picks the most-deeply-nested (latest start) HTTP as parent', async () => {
     // Outer → Middle → Inner chain, but Inner's origin matches Middle's target.
     // Middle's origin matches Outer's target.
-    mockPrisma.testExecutionLog.findMany.mockResolvedValue([
+    mockLogs.testExecutionLog.findMany.mockResolvedValue([
       uiEvent({ eventType: 'UI_SUBSTEP_STARTED', timestamp: t(0) }),
       uiEvent({
         eventType: 'UI_SUBSTEP_COMPLETED',
@@ -811,7 +822,7 @@ describe('UiTimelineService', () => {
         duration: 500,
       }),
     ]);
-    mockPrisma.httpLog.findMany.mockResolvedValue([
+    mockLogs.httpLog.findMany.mockResolvedValue([
       {
         timestamp: t(10),
         method: 'GET',
@@ -846,7 +857,7 @@ describe('UiTimelineService', () => {
         responseReceivedAt: t(300),
       },
     ]);
-    mockPrisma.databaseLog.findMany.mockResolvedValue([]);
+    mockLogs.databaseLog.findMany.mockResolvedValue([]);
 
     const result = await service.getTimeline('inst-deepest');
 
@@ -874,7 +885,7 @@ describe('UiTimelineService', () => {
   });
 
   it('does not nest HTTP when target/origin do not match even with time enclosure', async () => {
-    mockPrisma.testExecutionLog.findMany.mockResolvedValue([
+    mockLogs.testExecutionLog.findMany.mockResolvedValue([
       uiEvent({ eventType: 'UI_SUBSTEP_STARTED', timestamp: t(0) }),
       uiEvent({
         eventType: 'UI_SUBSTEP_COMPLETED',
@@ -882,7 +893,7 @@ describe('UiTimelineService', () => {
         duration: 500,
       }),
     ]);
-    mockPrisma.httpLog.findMany.mockResolvedValue([
+    mockLogs.httpLog.findMany.mockResolvedValue([
       {
         timestamp: t(10),
         method: 'GET',
@@ -907,7 +918,7 @@ describe('UiTimelineService', () => {
         responseReceivedAt: t(100),
       },
     ]);
-    mockPrisma.databaseLog.findMany.mockResolvedValue([]);
+    mockLogs.databaseLog.findMany.mockResolvedValue([]);
 
     const result = await service.getTimeline('inst-mismatch');
 
@@ -918,7 +929,7 @@ describe('UiTimelineService', () => {
   });
 
   it('handles DB log with null duration (endMs = startMs)', async () => {
-    mockPrisma.testExecutionLog.findMany.mockResolvedValue([
+    mockLogs.testExecutionLog.findMany.mockResolvedValue([
       uiEvent({ eventType: 'UI_SUBSTEP_STARTED', timestamp: t(0) }),
       uiEvent({
         eventType: 'UI_SUBSTEP_COMPLETED',
@@ -926,8 +937,8 @@ describe('UiTimelineService', () => {
         duration: 200,
       }),
     ]);
-    mockPrisma.httpLog.findMany.mockResolvedValue([]);
-    mockPrisma.databaseLog.findMany.mockResolvedValue([
+    mockLogs.httpLog.findMany.mockResolvedValue([]);
+    mockLogs.databaseLog.findMany.mockResolvedValue([
       {
         timestamp: t(50),
         databaseType: 'redis',
@@ -954,7 +965,7 @@ describe('UiTimelineService', () => {
   // ---------------------------------------------------------------------------
 
   it('matches completion to correct sub-step when multiple steps exist', async () => {
-    mockPrisma.testExecutionLog.findMany.mockResolvedValue([
+    mockLogs.testExecutionLog.findMany.mockResolvedValue([
       uiEvent({
         eventType: 'UI_SUBSTEP_STARTED',
         timestamp: t(0),
@@ -989,8 +1000,8 @@ describe('UiTimelineService', () => {
         duration: 50,
       }),
     ]);
-    mockPrisma.httpLog.findMany.mockResolvedValue([]);
-    mockPrisma.databaseLog.findMany.mockResolvedValue([]);
+    mockLogs.httpLog.findMany.mockResolvedValue([]);
+    mockLogs.databaseLog.findMany.mockResolvedValue([]);
 
     const result = await service.getTimeline('inst-multi-key');
 
@@ -1009,18 +1020,18 @@ describe('UiTimelineService', () => {
   // ---------------------------------------------------------------------------
 
   it('getStepCallTree returns empty array when no boundary events exist', async () => {
-    mockPrisma.testExecutionLog.findMany.mockResolvedValue([]);
+    mockLogs.testExecutionLog.findMany.mockResolvedValue([]);
 
     const result = await service.getStepCallTree('inst-no-start', 0);
 
     expect(result).toEqual([]);
-    expect(mockPrisma.httpLog.findMany).not.toHaveBeenCalled();
+    expect(mockLogs.httpLog.findMany).not.toHaveBeenCalled();
   });
 
   it('getStepCallTree queries logs with timestamp buffer around step events', async () => {
     const startTs = t(1000);
     const endTs = t(2000);
-    mockPrisma.testExecutionLog.findMany.mockResolvedValue([
+    mockLogs.testExecutionLog.findMany.mockResolvedValue([
       {
         eventType: 'REQUEST_STARTED',
         timestamp: startTs,
@@ -1046,23 +1057,21 @@ describe('UiTimelineService', () => {
         message: '',
       },
     ]);
-    mockPrisma.httpLog.findMany.mockResolvedValue([]);
-    mockPrisma.databaseLog.findMany.mockResolvedValue([]);
+    mockLogs.httpLog.findMany.mockResolvedValue([]);
+    mockLogs.databaseLog.findMany.mockResolvedValue([]);
 
     await service.getStepCallTree('inst-buffer', 3);
 
     // The service adds a 100ms buffer on each side.
-    const httpCall = mockPrisma.httpLog.findMany.mock.calls[0][0];
-    expect(httpCall.where.timestamp.gte.getTime()).toBe(
-      startTs.getTime() - 100,
-    );
-    expect(httpCall.where.timestamp.lt.getTime()).toBe(endTs.getTime() + 100);
+    const httpCall = mockLogs.httpLog.findMany.mock.calls[0][0];
+    expect(httpCall.from).toBe(startTs.getTime() - 100);
+    expect(httpCall.to).toBe(endTs.getTime() + 100);
   });
 
   it('getStepCallTree uses Date.now() when no end event exists', async () => {
     const startTs = t(1000);
     const before = Date.now();
-    mockPrisma.testExecutionLog.findMany.mockResolvedValue([
+    mockLogs.testExecutionLog.findMany.mockResolvedValue([
       {
         eventType: 'REQUEST_STARTED',
         timestamp: startTs,
@@ -1076,21 +1085,21 @@ describe('UiTimelineService', () => {
         message: '',
       },
     ]);
-    mockPrisma.httpLog.findMany.mockResolvedValue([]);
-    mockPrisma.databaseLog.findMany.mockResolvedValue([]);
+    mockLogs.httpLog.findMany.mockResolvedValue([]);
+    mockLogs.databaseLog.findMany.mockResolvedValue([]);
 
     await service.getStepCallTree('inst-no-end', 0);
     const after = Date.now();
 
-    const httpCall = mockPrisma.httpLog.findMany.mock.calls[0][0];
-    const endTime = httpCall.where.timestamp.lt.getTime();
+    const httpCall = mockLogs.httpLog.findMany.mock.calls[0][0];
+    const endTime = httpCall.to;
     // Should be approximately Date.now() + 100ms buffer
     expect(endTime).toBeGreaterThanOrEqual(before + 100);
     expect(endTime).toBeLessThanOrEqual(after + 100);
   });
 
   it('getStepCallTree returns flat call forest as array of UiTimelineChild', async () => {
-    mockPrisma.testExecutionLog.findMany.mockResolvedValue([
+    mockLogs.testExecutionLog.findMany.mockResolvedValue([
       {
         eventType: 'REQUEST_STARTED',
         timestamp: t(0),
@@ -1116,7 +1125,7 @@ describe('UiTimelineService', () => {
         message: '',
       },
     ]);
-    mockPrisma.httpLog.findMany.mockResolvedValue([
+    mockLogs.httpLog.findMany.mockResolvedValue([
       {
         timestamp: t(10),
         method: 'POST',
@@ -1140,7 +1149,7 @@ describe('UiTimelineService', () => {
         responseReceivedAt: t(300),
       },
     ]);
-    mockPrisma.databaseLog.findMany.mockResolvedValue([]);
+    mockLogs.databaseLog.findMany.mockResolvedValue([]);
 
     const result = await service.getStepCallTree('inst-tree', 0);
 
@@ -1169,7 +1178,7 @@ describe('UiTimelineService', () => {
       error: null,
       message: '',
     });
-    mockPrisma.testExecutionLog.findMany.mockResolvedValue([
+    mockLogs.testExecutionLog.findMany.mockResolvedValue([
       event('REQUEST_STARTED', 0),
       event('REQUEST_COMPLETED', 500),
     ]);
@@ -1184,11 +1193,11 @@ describe('UiTimelineService', () => {
       requestSentAt: t(10),
       responseReceivedAt: t(300),
     });
-    mockPrisma.httpLog.findMany.mockResolvedValue([
+    mockLogs.httpLog.findMany.mockResolvedValue([
       call('/x-to-y', 'x', 'y'),
       call('/y-to-x', 'y', 'x'),
     ]);
-    mockPrisma.databaseLog.findMany.mockResolvedValue([]);
+    mockLogs.databaseLog.findMany.mockResolvedValue([]);
 
     const result = await service.getStepCallTree('inst-cycle', 0);
 
@@ -1203,7 +1212,7 @@ describe('UiTimelineService', () => {
   it('getStepCallTree uses REQUEST_FAILED as end event', async () => {
     const startTs = t(1000);
     const failTs = t(2000);
-    mockPrisma.testExecutionLog.findMany.mockResolvedValue([
+    mockLogs.testExecutionLog.findMany.mockResolvedValue([
       {
         eventType: 'REQUEST_STARTED',
         timestamp: startTs,
@@ -1229,19 +1238,19 @@ describe('UiTimelineService', () => {
         message: '',
       },
     ]);
-    mockPrisma.httpLog.findMany.mockResolvedValue([]);
-    mockPrisma.databaseLog.findMany.mockResolvedValue([]);
+    mockLogs.httpLog.findMany.mockResolvedValue([]);
+    mockLogs.databaseLog.findMany.mockResolvedValue([]);
 
     await service.getStepCallTree('inst-failed-step', 0);
 
-    const httpCall = mockPrisma.httpLog.findMany.mock.calls[0][0];
-    expect(httpCall.where.timestamp.lt.getTime()).toBe(failTs.getTime() + 100);
+    const httpCall = mockLogs.httpLog.findMany.mock.calls[0][0];
+    expect(httpCall.to).toBe(failTs.getTime() + 100);
   });
 
   it('getStepCallTree falls back to STEP_STARTED/STEP_COMPLETED when no REQUEST events', async () => {
     const startTs = t(1000);
     const endTs = t(3000);
-    mockPrisma.testExecutionLog.findMany.mockResolvedValue([
+    mockLogs.testExecutionLog.findMany.mockResolvedValue([
       {
         eventType: 'STEP_STARTED',
         timestamp: startTs,
@@ -1267,7 +1276,7 @@ describe('UiTimelineService', () => {
         message: 'Step 1.1 completed',
       },
     ]);
-    mockPrisma.httpLog.findMany.mockResolvedValue([
+    mockLogs.httpLog.findMany.mockResolvedValue([
       {
         timestamp: t(1100),
         method: 'POST',
@@ -1280,15 +1289,13 @@ describe('UiTimelineService', () => {
         responseReceivedAt: t(2500),
       },
     ]);
-    mockPrisma.databaseLog.findMany.mockResolvedValue([]);
+    mockLogs.databaseLog.findMany.mockResolvedValue([]);
 
     const result = await service.getStepCallTree('inst-step-fallback', 0);
 
-    const httpCall = mockPrisma.httpLog.findMany.mock.calls[0][0];
-    expect(httpCall.where.timestamp.gte.getTime()).toBe(
-      startTs.getTime() - 100,
-    );
-    expect(httpCall.where.timestamp.lt.getTime()).toBe(endTs.getTime() + 100);
+    const httpCall = mockLogs.httpLog.findMany.mock.calls[0][0];
+    expect(httpCall.from).toBe(startTs.getTime() - 100);
+    expect(httpCall.to).toBe(endTs.getTime() + 100);
     expect(result).toHaveLength(1);
     if (result[0].kind === 'http') {
       expect(result[0].url).toBe('/api/action');
@@ -1300,7 +1307,7 @@ describe('UiTimelineService', () => {
     const reqStart = t(1000);
     const reqEnd = t(2000);
     const stepEnd = t(2100);
-    mockPrisma.testExecutionLog.findMany.mockResolvedValue([
+    mockLogs.testExecutionLog.findMany.mockResolvedValue([
       {
         eventType: 'STEP_STARTED',
         timestamp: stepStart,
@@ -1350,16 +1357,14 @@ describe('UiTimelineService', () => {
         message: '',
       },
     ]);
-    mockPrisma.httpLog.findMany.mockResolvedValue([]);
-    mockPrisma.databaseLog.findMany.mockResolvedValue([]);
+    mockLogs.httpLog.findMany.mockResolvedValue([]);
+    mockLogs.databaseLog.findMany.mockResolvedValue([]);
 
     await service.getStepCallTree('inst-prefer-request', 0);
 
-    const httpCall = mockPrisma.httpLog.findMany.mock.calls[0][0];
-    expect(httpCall.where.timestamp.gte.getTime()).toBe(
-      reqStart.getTime() - 100,
-    );
-    expect(httpCall.where.timestamp.lt.getTime()).toBe(reqEnd.getTime() + 100);
+    const httpCall = mockLogs.httpLog.findMany.mock.calls[0][0];
+    expect(httpCall.from).toBe(reqStart.getTime() - 100);
+    expect(httpCall.to).toBe(reqEnd.getTime() + 100);
   });
 
   // ---------------------------------------------------------------------------
@@ -1367,7 +1372,7 @@ describe('UiTimelineService', () => {
   // ---------------------------------------------------------------------------
 
   it('extends last window to completion timestamp for last sub-step', async () => {
-    mockPrisma.testExecutionLog.findMany.mockResolvedValue([
+    mockLogs.testExecutionLog.findMany.mockResolvedValue([
       uiEvent({
         eventType: 'UI_SUBSTEP_STARTED',
         timestamp: t(0),
@@ -1381,7 +1386,7 @@ describe('UiTimelineService', () => {
       }),
     ]);
     // Log at t(250) should be included since the window is [0, 300).
-    mockPrisma.httpLog.findMany.mockResolvedValue([
+    mockLogs.httpLog.findMany.mockResolvedValue([
       {
         timestamp: t(250),
         method: 'GET',
@@ -1394,7 +1399,7 @@ describe('UiTimelineService', () => {
         responseReceivedAt: t(280),
       },
     ]);
-    mockPrisma.databaseLog.findMany.mockResolvedValue([]);
+    mockLogs.databaseLog.findMany.mockResolvedValue([]);
 
     const result = await service.getTimeline('inst-last-window');
 
@@ -1411,7 +1416,7 @@ describe('UiTimelineService', () => {
   it('uses last completion event when both COMPLETED and FAILED share a key', async () => {
     // In practice this shouldn't happen, but the Map overwrites with the latest
     // iteration order (which is insertion order = timestamp order).
-    mockPrisma.testExecutionLog.findMany.mockResolvedValue([
+    mockLogs.testExecutionLog.findMany.mockResolvedValue([
       uiEvent({
         eventType: 'UI_SUBSTEP_STARTED',
         timestamp: t(0),
@@ -1431,8 +1436,8 @@ describe('UiTimelineService', () => {
         error: 'retry failed',
       }),
     ]);
-    mockPrisma.httpLog.findMany.mockResolvedValue([]);
-    mockPrisma.databaseLog.findMany.mockResolvedValue([]);
+    mockLogs.httpLog.findMany.mockResolvedValue([]);
+    mockLogs.databaseLog.findMany.mockResolvedValue([]);
 
     const result = await service.getTimeline('inst-dup-complete');
 
@@ -1446,7 +1451,7 @@ describe('UiTimelineService', () => {
   // ---------------------------------------------------------------------------
 
   it('correctly windows logs across three consecutive sub-steps', async () => {
-    mockPrisma.testExecutionLog.findMany.mockResolvedValue([
+    mockLogs.testExecutionLog.findMany.mockResolvedValue([
       uiEvent({
         eventType: 'UI_SUBSTEP_STARTED',
         timestamp: t(0),
@@ -1475,7 +1480,7 @@ describe('UiTimelineService', () => {
         duration: 100,
       }),
     ]);
-    mockPrisma.httpLog.findMany.mockResolvedValue([
+    mockLogs.httpLog.findMany.mockResolvedValue([
       {
         timestamp: t(50),
         method: 'GET',
@@ -1510,7 +1515,7 @@ describe('UiTimelineService', () => {
         responseReceivedAt: t(260),
       },
     ]);
-    mockPrisma.databaseLog.findMany.mockResolvedValue([]);
+    mockLogs.databaseLog.findMany.mockResolvedValue([]);
 
     const result = await service.getTimeline('inst-three');
 

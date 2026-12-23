@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { InstanceStatus, RunStatus, NamespaceInstance } from '@prisma/client';
 import { RunStorageService } from '../storage/run-storage.service';
+import { LogStoreService } from '../log-store/log-store.service';
 import { NamespaceLifecycleService } from '../namespace-lifecycle/namespace-lifecycle.service';
 import { DockerRegistryService } from '../namespace-lifecycle/docker/docker-registry.service';
 import { DockerClientService } from '../namespace-lifecycle/docker/docker-client.service';
@@ -20,6 +21,7 @@ export class RunCleanupService {
     private readonly dockerClient: DockerClientService,
     private readonly runStorage: RunStorageService,
     private readonly registryService: DockerRegistryService,
+    private readonly logStore: LogStoreService,
   ) {}
 
   async stopInstances(instances: NamespaceInstance[]) {
@@ -101,6 +103,7 @@ export class RunCleanupService {
       );
 
       await this.prisma.run.delete({ where: { id: run.id } });
+      this.logStore.deleteInstances(run.instances.map((i) => i.id));
 
       if (run.projectPath) {
         await this.runStorage.deleteRunDir(run.projectPath, run.createdAt);

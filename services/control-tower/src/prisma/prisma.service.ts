@@ -49,11 +49,6 @@ export class PrismaService implements OnModuleInit, OnModuleDestroy {
 
   readonly namespaceInstance: PrismaClient['namespaceInstance'];
   readonly instanceItem: PrismaClient['instanceItem'];
-  readonly httpLog: PrismaClient['httpLog'];
-  readonly consoleLog: PrismaClient['consoleLog'];
-  readonly databaseLog: PrismaClient['databaseLog'];
-  readonly messageLog: PrismaClient['messageLog'];
-  readonly testExecutionLog: PrismaClient['testExecutionLog'];
   readonly assertionResult: PrismaClient['assertionResult'];
   readonly artifact: PrismaClient['artifact'];
   readonly run: PrismaClient['run'];
@@ -72,11 +67,6 @@ export class PrismaService implements OnModuleInit, OnModuleDestroy {
     });
     this.namespaceInstance = this.model('namespaceInstance');
     this.instanceItem = this.model('instanceItem');
-    this.httpLog = this.model('httpLog');
-    this.consoleLog = this.model('consoleLog');
-    this.databaseLog = this.model('databaseLog');
-    this.messageLog = this.model('messageLog');
-    this.testExecutionLog = this.model('testExecutionLog');
     this.assertionResult = this.model('assertionResult');
     this.artifact = this.model('artifact');
     this.run = this.model('run');

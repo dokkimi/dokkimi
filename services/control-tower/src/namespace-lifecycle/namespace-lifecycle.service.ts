@@ -4,6 +4,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { NamespaceInstanceService } from '../namespace/namespace-instance.service';
 import { InstanceItemService } from '../namespace/instance-item.service';
 import { DockerDeployerService } from './docker/docker-deployer.service';
+import { LogStoreService } from '../log-store/log-store.service';
 
 @Injectable()
 export class NamespaceLifecycleService {
@@ -14,6 +15,7 @@ export class NamespaceLifecycleService {
     private readonly prisma: PrismaService,
     private readonly namespaceInstanceService: NamespaceInstanceService,
     private readonly instanceItemService: InstanceItemService,
+    private readonly logStore: LogStoreService,
   ) {}
 
   async deployStage(instanceId: string, stage: number): Promise<void> {
@@ -37,6 +39,15 @@ export class NamespaceLifecycleService {
       await this.instanceItemService.markAllStopping(instanceId);
 
       await this.dockerDeployer.teardown(instanceId);
+
+      // Its senders are gone: once what they sent is written, the run's
+      // logs are complete when it's reported done
+      const { timedOut } = await this.logStore.flush();
+      if (timedOut) {
+        this.logger.warn(
+          `Logs of instance ${instanceId} are still being written; stopping it anyway`,
+        );
+      }
 
       // Docker teardown is synchronous (containers removed immediately),
       // so we can mark as STOPPED directly — no polling needed.

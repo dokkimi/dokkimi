@@ -10,6 +10,7 @@ import { ReadinessStatus, RunStatus } from '@prisma/client';
 import { ConfigService } from '@nestjs/config';
 import { Concurrency, DOKKIMI_VERSION } from '@dokkimi/config';
 import { HealthStatusDto } from './dto/health-status.dto';
+import { LogStoreService } from '../log-store/log-store.service';
 
 export interface HealthCheckResult {
   status: 'healthy' | 'unhealthy';
@@ -33,6 +34,8 @@ export interface HealthStatus {
    * window: anything that blocks it delays every request Control Tower serves
    */
   eventLoop: { p99Ms: number; maxMs: number };
+  /** Log storage; a backlog doesn't make Control Tower unhealthy */
+  logStore: ReturnType<LogStoreService['status']>;
   checks: {
     database: HealthCheckResult;
     prisma: HealthCheckResult;
@@ -52,6 +55,7 @@ export class HealthService implements OnModuleDestroy {
   constructor(
     private readonly prisma: PrismaService,
     private readonly config: ConfigService,
+    private readonly logStore: LogStoreService,
   ) {
     this.loopDelay.enable();
     this.windowTimer = setInterval(() => {
@@ -97,6 +101,7 @@ export class HealthService implements OnModuleDestroy {
         p99Ms: Math.max(this.lastWindow.p99Ms, current.p99Ms),
         maxMs: Math.max(this.lastWindow.maxMs, current.maxMs),
       },
+      logStore: this.logStore.status(),
       concurrency: {
         maxConcurrentTests: this.config.get<number>(
           'MAX_CONCURRENT_NAMESPACES',

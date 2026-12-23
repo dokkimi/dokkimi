@@ -106,6 +106,9 @@ export class WorkerClient {
           ready = true;
           resolve();
         } else if (msg.type === 'fatal') {
+          if (this.worker === worker) {
+            this.worker = null;
+          }
           reject(deserialize(msg.error as SerializedError));
           void worker.terminate();
         } else if (msg.type === 'log') {

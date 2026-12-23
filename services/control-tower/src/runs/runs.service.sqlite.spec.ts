@@ -24,6 +24,7 @@ describe('RunsService.handleValidationComplete (SQLite)', () => {
       {} as any,
       {} as any,
       scheduler as any,
+      {} as any,
     );
   }, 60000);
 
