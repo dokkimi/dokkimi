@@ -1,7 +1,6 @@
 package main
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -240,26 +239,8 @@ func (l *TestExecutionLogger) sendLog(message TestExecutionLogMessage) {
 		return // Drop log on marshal error
 	}
 
-	url := l.logEndpointURL + "/logs/test-execution"
-	req, err := http.NewRequest(http.MethodPost, url, bytes.NewBuffer(body))
-	if err != nil {
-		log.Printf("[TestExecutionLogger] Failed to create request to %s for instance %s: %v", url, message.InstanceID, err)
-		return
-	}
-
-	req.Header.Set("Content-Type", "application/json")
-	setCTAuth(req)
-
-	// Send with timeout, but don't block if it fails
-	resp, err := l.httpClient.Do(req)
-	if err != nil {
-		log.Printf("[TestExecutionLogger] Failed to send log to %s for instance %s (eventType: %s): %v", url, message.InstanceID, message.EventType, err)
-		return // Drop log on network error
-	}
-	defer resp.Body.Close()
-
-	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		log.Printf("[TestExecutionLogger] Control Tower returned non-success status for instance %s (eventType: %s, status: %d)", message.InstanceID, message.EventType, resp.StatusCode)
+	if err := postToControlTower(l.httpClient, l.logEndpointURL+"/logs/test-execution", body); err != nil {
+		log.Printf("[TestExecutionLogger] Failed to send log for instance %s (eventType: %s): %v", message.InstanceID, message.EventType, err)
 	}
 }
 

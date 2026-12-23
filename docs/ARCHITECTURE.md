@@ -316,8 +316,9 @@ Not every sender can resend. Console lines Control Tower collects itself (from t
 proxy containers) and the `REQUEST_SKIPPED` events it writes are counted per instance
 when the log store refuses them, as is a batch that fails to write; `GET
 /logs/drops/instance/:id` returns the counts, and `dokkimi dump` shows them as
-`logsDropped`. The test agent's GELF forwarder and its test-execution logger don't retry
-yet, and what they lose isn't counted.
+`logsDropped`. The test agent's GELF forwarder and its test-execution logger retry the same way as
+the sidecars (`test-agent/ct_post.go`); a record still refused after the third attempt
+is dropped and isn't counted.
 
 ---
 
