@@ -85,8 +85,12 @@ serve(
     await connectWithRetry();
     await verifySchema();
     if (sqlite) {
-      // Readers don't wait for a writer's commit. Persists in the file.
-      await prisma.$queryRawUnsafe('PRAGMA journal_mode=WAL');
+      // Not WAL: the CLI runs `prisma migrate deploy` before each command,
+      // while this connection is open, and Prisma's migration engine can't
+      // open a WAL database another connection holds ("database is locked").
+      // Set explicitly: the mode persists in the file. (logs.db is WAL;
+      // Prisma never opens it.)
+      await prisma.$queryRawUnsafe('PRAGMA journal_mode=DELETE');
     }
     return {
       model: ({

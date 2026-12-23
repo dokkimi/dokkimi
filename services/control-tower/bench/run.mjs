@@ -197,7 +197,26 @@ for (let i = 0; i < 30; i++) {
   await sleep(1000);
 }
 
-await api('DELETE', `/runs/${created.runId}`).catch(() => {});
+// 6. Delete the run (its logs go in the background, a chunk at a time, and
+// dokkimi.db is vacuumed) and keep measuring /health until they are gone
+const deleting = [];
+const deleteStart = Date.now();
+await api('DELETE', `/runs/all?projectPath=${encodeURIComponent(dir)}`).catch(
+  () => {},
+);
+let left = stored;
+while (left > 0 && Date.now() - deleteStart < 60_000) {
+  const t0 = performance.now();
+  const h = await api('GET', '/health');
+  deleting.push({ ms: performance.now() - t0, eventLoop: h.eventLoop });
+  const totals = await Promise.all(
+    ids.map((id) => api('GET', `${path_}/${id}?limit=1`)),
+  );
+  left = totals.reduce((n, t) => n + t.total, 0);
+  await sleep(250);
+}
+const deleteSec = (Date.now() - deleteStart) / 1000;
+
 ct.kill('SIGTERM');
 await ctExited;
 
@@ -218,6 +237,15 @@ const summary = {
     failures: healthFailures,
   },
   ...(loopP99.length ? { eventLoopP99MaxMs: Math.max(...loopP99) } : {}),
+  deleting: {
+    seconds: Number(deleteSec.toFixed(1)),
+    left,
+    healthMaxMs: Math.round(Math.max(0, ...deleting.map((h) => h.ms))),
+    eventLoopP99MaxMs: Math.max(
+      0,
+      ...deleting.map((h) => h.eventLoop?.p99Ms ?? 0),
+    ),
+  },
   ...(probeOut ? { containerProbe: probeOut.trim().split('\n').at(-1) } : {}),
 };
 console.log(JSON.stringify(summary, null, 2));

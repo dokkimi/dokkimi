@@ -36,7 +36,12 @@ What the result means:
   because Control Tower wasn't answering fast enough.
 - `stored`: records readable through the log endpoints afterwards.
 - `healthMs`: `/health` latency from the host, sampled every 250 ms.
+- `eventLoopP99MaxMs`: the worst main-thread event-loop delay (p99 over 10 s)
+  that `/health` reported during the trial.
 - `containerProbe`: `/health` calls from a container that succeeded or failed.
+- `deleting`: after the trial the run is deleted (its logs go in the
+  background, a chunk at a time) and `/health` is measured until they are
+  gone.
 
 ## Baseline (before the database workers)
 
@@ -52,3 +57,24 @@ Without disk pressure the same 1,000/s is delivered and stored in full, with
 health p99 84 ms. Every record is its own transaction and disk sync on Control
 Tower's main thread, so when the disk is busy each sync takes tens of
 milliseconds and Control Tower can't answer anything in between.
+
+## With the database workers
+
+Same machine and settings, `feature/ct-db-workers` (logs in `logs.db`,
+written in batches by the log worker; run state through the run-state
+worker):
+
+| Kind           | Offered/s | Delivered/s | Queue drops | Stored             | POST p50 / p99 | Health p50 / p99 / max | Event loop p99 | Container probe |
+| -------------- | --------- | ----------- | ----------- | ------------------ | -------------- | ---------------------- | -------------- | --------------- |
+| console        | 1,000     | 971         | 0           | 29,133 of 29,133   | 1 / 2 ms       | 2 / 12 / 28 ms         | 24 ms          | 224 of 224 OK   |
+| http           | 1,000     | 978         | 0           | 29,328 of 29,328   | 1 / 3 ms       | 2 / 5 / 15 ms          | 14 ms          | 221 of 221 OK   |
+| database       | 1,000     | 978         | 0           | 29,341 of 29,341   | 1 / 2 ms       | 2 / 4 / 5 ms           | 12 ms          | 219 of 219 OK   |
+| test-execution | 1,000     | 976         | 0           | 29,276 of 29,276   | 1 / 3 ms       | 2 / 6 / 45 ms          | 17 ms          | 224 of 224 OK   |
+| console        | 5,000     | 4,903       | 0           | 147,095 of 147,095 | 1 / 7 ms       | 2 / 39 / 65 ms         | 30–52 ms       | 221 of 221 OK   |
+
+Deleting the 5,000/s run's 147,095 log rows took 2.9 s; meanwhile `/health`
+answered within 2 ms and the event loop p99 stayed at 12 ms.
+
+At 5,000 one-record requests a second, what remains on the main thread is
+handling the requests themselves (HTTP, JSON, validation): no database or
+file access. Senders that batch their records would remove most of it.

@@ -245,7 +245,7 @@ Infrastructure lives in `services/broker-proxy/`:
 
 SQLite, two files in `~/.dokkimi/`:
 
-- `dokkimi.db`: run state (runs, instances, items, assertion results, artifacts), through Prisma. WAL.
+- `dokkimi.db`: run state (runs, instances, items, assertion results, artifacts), through Prisma. Rollback journal, not WAL: the CLI runs `prisma migrate deploy` while Control Tower has the file open, and Prisma's migration engine can't open a WAL database another connection holds.
 - `logs.db`: stored logs (HTTP, console, database, message, test-execution) and per-instance drop counts. Its schema is in `log-store/log-tables.ts`, migrated by the log worker (`PRAGMA user_version`), not by Prisma. WAL with `synchronous=NORMAL`: a commit survives a Control Tower crash; an OS crash or power loss can lose the last few batches.
 
 **Control Tower's main thread never runs a database statement.** The SQLite driver executes statements synchronously on the thread that calls it, and Control Tower shares its disk with the Docker VM's databases: under that contention a single commit takes tens of milliseconds to a second, and on the main thread every one froze health checks, sidecars and the CLI. Two worker threads own the databases instead:
