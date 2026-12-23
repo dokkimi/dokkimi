@@ -53,7 +53,6 @@ describe('NamespaceController', () => {
           id: 'instance-1',
           status: 'RUNNING',
           items: [],
-          testExecutionLogCount: 0,
         },
       ];
 

@@ -22,6 +22,8 @@ import { DockerRegistryService } from '../namespace-lifecycle/docker/docker-regi
 import { RegistryCredential } from '@dokkimi/config';
 import { RunCleanupService } from './run-cleanup.service';
 import { DeploymentSchedulerService } from './deployment-scheduler.service';
+import { LogStoreService } from '../log-store/log-store.service';
+import { testExecutionRow } from '../log-store/log-rows';
 import {
   stripInitFileContent,
   toDeployableDefinition,
@@ -49,6 +51,7 @@ export class RunsService implements OnApplicationBootstrap {
     private readonly telemetry: TelemetryService,
     private readonly cleanup: RunCleanupService,
     private readonly scheduler: DeploymentSchedulerService,
+    private readonly logStore: LogStoreService,
   ) {}
 
   async createRun(
@@ -162,31 +165,14 @@ export class RunsService implements OnApplicationBootstrap {
 
     const hasUi = usesBrowser(definition.tests);
 
-    await this.prisma.client.$transaction(async (tx) => {
-      for (const item of definition.items) {
-        await tx.instanceItem.create({
-          data: {
-            instanceId,
-            itemDefinitionName: item.name,
-          },
-        });
-      }
-
-      if (hasUi) {
-        await tx.instanceItem.create({
-          data: {
-            instanceId,
-            itemDefinitionName: 'chromium',
-          },
-        });
-      }
-
-      if (run.status === RunStatus.PENDING) {
-        await tx.run.update({
-          where: { id: runId },
-          data: { status: RunStatus.RUNNING },
-        });
-      }
+    await this.prisma.createInstanceItemsAndStartRun({
+      instanceId,
+      itemNames: [
+        ...definition.items.map((item) => item.name),
+        ...(hasUi ? ['chromium'] : []),
+      ],
+      runId,
+      startRun: run.status === RunStatus.PENDING,
     });
 
     await this.runStorage.writeDefinition(instanceId, snapshotDefinition);
@@ -434,6 +420,7 @@ export class RunsService implements OnApplicationBootstrap {
     await this.cleanup.stopInstances(run.instances);
 
     await this.prisma.run.delete({ where: { id: runId } });
+    this.logStore.deleteInstances(run.instances.map((i) => i.id));
 
     await this.deleteRunStorage(run);
 
@@ -452,11 +439,12 @@ export class RunsService implements OnApplicationBootstrap {
     for (const run of runs) {
       await this.cleanup.stopInstances(run.instances);
       await this.prisma.run.delete({ where: { id: run.id } });
+      this.logStore.deleteInstances(run.instances.map((i) => i.id));
       await this.deleteRunStorage(run);
       this.registryService.clearCredentials(run.id);
     }
 
-    await this.prisma.$queryRaw`VACUUM`;
+    await this.prisma.vacuum();
 
     this.logger.log(
       `Deleted ${runs.length} run(s)${projectPath ? ` for project ${projectPath}` : ' (all projects)'}`,
@@ -555,19 +543,14 @@ export class RunsService implements OnApplicationBootstrap {
             `Failed to store SKIPPED result: ${err instanceof Error ? err.message : String(err)}`,
           );
         }
-        try {
-          await this.prisma.testExecutionLog.create({
-            data: {
-              instanceId: instance.id,
-              eventType: 'REQUEST_SKIPPED',
-              message: `Step ${index} skipped — a previous step failed`,
-              stepIndex: index,
-            },
-          });
-        } catch (err) {
-          this.logger.warn(
-            `Failed to log step skip: ${err instanceof Error ? err.message : String(err)}`,
-          );
+        const skip = testExecutionRow({
+          instanceId: instance.id,
+          eventType: 'REQUEST_SKIPPED',
+          message: `Step ${index} skipped — a previous step failed`,
+          stepIndex: index,
+        });
+        if (this.logStore.enqueue('test-execution', [skip]) !== 'ok') {
+          this.logStore.countDrop(instance.id, 'test-execution');
         }
       }
     }

@@ -43,7 +43,6 @@ describe('NamespaceInstanceService', () => {
           id: 'instance-1',
           status: InstanceStatus.RUNNING,
           items: [],
-          _count: { testExecutionLogs: 0 },
         },
       ];
 
@@ -55,18 +54,11 @@ describe('NamespaceInstanceService', () => {
 
       expect(mockPrismaService.namespaceInstance.findMany).toHaveBeenCalledWith(
         {
-          include: {
-            items: true,
-            _count: {
-              select: {
-                testExecutionLogs: true,
-              },
-            },
-          },
+          include: { items: true },
           orderBy: { createdAt: 'desc' },
         },
       );
-      expect(result[0].testExecutionLogCount).toBe(0);
+      expect(result).toEqual(mockInstances);
     });
   });
 

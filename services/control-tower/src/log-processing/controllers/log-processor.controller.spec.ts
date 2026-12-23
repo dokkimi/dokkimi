@@ -4,19 +4,19 @@ describe('LogProcessorController', () => {
   let controller: LogProcessorController;
 
   const mockHttpLogProcessor: any = {
-    process: jest.fn().mockResolvedValue(undefined),
+    process: jest.fn().mockResolvedValue('ok'),
   };
 
   const mockConsoleLogProcessor: any = {
-    processRawLogs: jest.fn().mockResolvedValue(undefined),
+    processRawLogs: jest.fn().mockResolvedValue('ok'),
   };
 
   const mockDatabaseLogProcessor: any = {
-    process: jest.fn().mockResolvedValue(undefined),
+    process: jest.fn().mockResolvedValue('ok'),
   };
 
   const mockTestExecutionLogProcessor: any = {
-    process: jest.fn().mockResolvedValue(undefined),
+    process: jest.fn().mockResolvedValue('ok'),
   };
 
   const mockTestValidationLogProcessor: any = {
@@ -24,11 +24,16 @@ describe('LogProcessorController', () => {
   };
 
   const mockMessageLogProcessor: any = {
-    process: jest.fn().mockResolvedValue(undefined),
+    process: jest.fn().mockResolvedValue('ok'),
   };
 
   const mockTelemetry: any = {
     track: jest.fn(),
+  };
+
+  const res: any = {
+    status: jest.fn().mockReturnThis(),
+    setHeader: jest.fn().mockReturnThis(),
   };
 
   beforeEach(() => {
@@ -42,13 +47,55 @@ describe('LogProcessorController', () => {
       mockTelemetry,
     );
     jest.clearAllMocks();
+    for (const p of [
+      mockHttpLogProcessor,
+      mockDatabaseLogProcessor,
+      mockMessageLogProcessor,
+      mockTestExecutionLogProcessor,
+    ]) {
+      p.process.mockResolvedValue('ok');
+    }
+    mockConsoleLogProcessor.processRawLogs.mockResolvedValue('ok');
+  });
+
+  describe('when logs are not accepted', () => {
+    it.each([
+      ['busy', 429],
+      ['unavailable', 503],
+    ])(
+      'answers %s with %i and Retry-After, and counts nothing',
+      async (result, status) => {
+        mockHttpLogProcessor.process.mockResolvedValue(result);
+
+        expect(
+          await controller.receiveHttpLog({ instanceId: 'inst-1' } as any, res),
+        ).toEqual({ received: false });
+        expect(res.status).toHaveBeenCalledWith(status);
+        expect(res.setHeader).toHaveBeenCalledWith('Retry-After', '1');
+
+        controller.onModuleDestroy();
+        expect(mockTelemetry.track).not.toHaveBeenCalled();
+      },
+    );
+
+    it('answers a skipped record (unknown instance) as received', async () => {
+      mockConsoleLogProcessor.processRawLogs.mockResolvedValue('skipped');
+
+      expect(
+        await controller.receiveConsoleLog(
+          { log: 'x', instanceId: 'gone' } as any,
+          res,
+        ),
+      ).toEqual({ received: true });
+      expect(res.status).not.toHaveBeenCalled();
+    });
   });
 
   describe('receiveHttpLog', () => {
     it('processes via httpLogProcessor and returns received', async () => {
       const message = { instanceId: 'inst-1', method: 'GET', url: '/api' };
 
-      const result = await controller.receiveHttpLog(message as any);
+      const result = await controller.receiveHttpLog(message as any, res);
 
       expect(mockHttpLogProcessor.process).toHaveBeenCalledWith(
         message,
@@ -62,7 +109,7 @@ describe('LogProcessorController', () => {
     it('processes single message via consoleLogProcessor', async () => {
       const message = { log: 'hello', instanceId: 'inst-1' };
 
-      const result = await controller.receiveConsoleLog(message as any);
+      const result = await controller.receiveConsoleLog(message as any, res);
 
       expect(mockConsoleLogProcessor.processRawLogs).toHaveBeenCalledWith(
         message,
@@ -76,7 +123,7 @@ describe('LogProcessorController', () => {
         { log: 'line2', instanceId: 'inst-1' },
       ];
 
-      const result = await controller.receiveConsoleLog(messages as any);
+      const result = await controller.receiveConsoleLog(messages as any, res);
 
       expect(mockConsoleLogProcessor.processRawLogs).toHaveBeenCalledWith(
         messages,
@@ -98,7 +145,7 @@ describe('LogProcessorController', () => {
         timestamp: '2026-01-01T00:00:00Z',
       };
 
-      const result = await controller.receiveDatabaseLog(body);
+      const result = await controller.receiveDatabaseLog(body, res);
 
       expect(mockDatabaseLogProcessor.process).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -127,7 +174,7 @@ describe('LogProcessorController', () => {
         timestamp: '2026-01-01T00:00:00Z',
       };
 
-      await controller.receiveDatabaseLog(body);
+      await controller.receiveDatabaseLog(body, res);
 
       const call = mockDatabaseLogProcessor.process.mock.calls[0][0];
       expect(call.params).toEqual({ '0': 'a', '1': 'b' });
@@ -144,7 +191,10 @@ describe('LogProcessorController', () => {
         message: 'Running test',
       };
 
-      const result = await controller.receiveTestExecutionLog(message as any);
+      const result = await controller.receiveTestExecutionLog(
+        message as any,
+        res,
+      );
 
       expect(mockTestExecutionLogProcessor.process).toHaveBeenCalledWith(
         message,
@@ -196,7 +246,7 @@ describe('LogProcessorController', () => {
       jest.useFakeTimers();
       controller.onModuleInit();
 
-      await controller.receiveHttpLog({ instanceId: 'inst-1' } as any);
+      await controller.receiveHttpLog({ instanceId: 'inst-1' } as any, res);
       controller.onModuleDestroy();
 
       expect(mockTelemetry.track).toHaveBeenCalledWith(
@@ -218,23 +268,32 @@ describe('LogProcessorController', () => {
     });
 
     it('counts log types correctly across multiple calls', async () => {
-      await controller.receiveHttpLog({ instanceId: 'inst-1' } as any);
-      await controller.receiveHttpLog({ instanceId: 'inst-1' } as any);
-      await controller.receiveConsoleLog({
-        log: 'x',
-        instanceId: 'inst-1',
-      } as any);
-      await controller.receiveDatabaseLog({
-        instanceId: 'inst-1',
-        databaseType: 'pg',
-        databaseName: 'db',
-        query: 'q',
-        success: true,
-      });
-      await controller.receiveTestExecutionLog({
-        instanceId: 'inst-1',
-        eventType: 'E',
-      } as any);
+      await controller.receiveHttpLog({ instanceId: 'inst-1' } as any, res);
+      await controller.receiveHttpLog({ instanceId: 'inst-1' } as any, res);
+      await controller.receiveConsoleLog(
+        {
+          log: 'x',
+          instanceId: 'inst-1',
+        } as any,
+        res,
+      );
+      await controller.receiveDatabaseLog(
+        {
+          instanceId: 'inst-1',
+          databaseType: 'pg',
+          databaseName: 'db',
+          query: 'q',
+          success: true,
+        },
+        res,
+      );
+      await controller.receiveTestExecutionLog(
+        {
+          instanceId: 'inst-1',
+          eventType: 'E',
+        } as any,
+        res,
+      );
 
       controller.onModuleDestroy();
 
@@ -255,7 +314,7 @@ describe('LogProcessorController', () => {
         { log: 'b', instanceId: 'inst-1' },
         { log: 'c', instanceId: 'inst-1' },
       ];
-      await controller.receiveConsoleLog(messages as any);
+      await controller.receiveConsoleLog(messages as any, res);
 
       controller.onModuleDestroy();
 
@@ -271,7 +330,7 @@ describe('LogProcessorController', () => {
       jest.useFakeTimers();
       controller.onModuleInit();
 
-      await controller.receiveHttpLog({ instanceId: 'inst-1' } as any);
+      await controller.receiveHttpLog({ instanceId: 'inst-1' } as any, res);
 
       jest.advanceTimersByTime(30000);
 

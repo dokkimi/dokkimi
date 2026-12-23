@@ -1,11 +1,9 @@
 package main
 
 import (
-	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"log"
 	"net"
 	"net/http"
@@ -167,21 +165,9 @@ func (gr *GelfReceiver) forwardToControlTower(consoleLog ConsoleLogMessage) {
 		return
 	}
 
-	url := gr.controlTowerURL + "/logs/console"
-	req, err := http.NewRequest(http.MethodPost, url, bytes.NewReader(body))
-	if err != nil {
-		return
-	}
-	req.Header.Set("Content-Type", "application/json")
-	setCTAuth(req)
-
-	resp, err := gr.httpClient.Do(req)
-	if err != nil {
+	if err := postToControlTower(gr.httpClient, gr.controlTowerURL+"/logs/console", body); err != nil {
 		log.Printf("[GelfReceiver] Failed to forward console log to CT: %v", err)
-		return
 	}
-	io.Copy(io.Discard, resp.Body)
-	resp.Body.Close()
 }
 
 // parseLogLevel extracts the log level from a log message prefix.

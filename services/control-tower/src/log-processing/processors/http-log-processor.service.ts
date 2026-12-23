@@ -1,36 +1,30 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { HttpLogMessage } from '../../types/messages';
-import { StorageService } from '../storage.service';
 import { NamespaceValidationService } from '../namespace-validation/namespace-validation.service';
+import {
+  EnqueueResult,
+  LogStoreService,
+} from '../../log-store/log-store.service';
+import { httpRow } from '../../log-store/log-rows';
 
 @Injectable()
 export class HttpLogProcessorService {
   private readonly logger = new Logger(HttpLogProcessorService.name);
 
   constructor(
-    private readonly storage: StorageService,
+    private readonly logStore: LogStoreService,
     private readonly namespaceValidation: NamespaceValidationService,
   ) {}
 
-  /**
-   * Processes an HTTP log message
-   */
-  async process(message: HttpLogMessage, instanceId: string): Promise<void> {
-    try {
-      // Validate instance exists
-      const isValid =
-        await this.namespaceValidation.validateInstance(instanceId);
-      if (!isValid) {
-        this.logger.warn(
-          `Skipping HTTP log for invalid instance: ${instanceId}`,
-        );
-        return;
-      }
-
-      await this.storage.storeHttpLog(message);
-    } catch (error) {
-      this.logger.error(`Error processing HTTP log:`, error);
-      throw error;
+  /** Queues an HTTP log for storage; `skipped` for an unknown instance */
+  async process(
+    message: HttpLogMessage,
+    instanceId: string,
+  ): Promise<EnqueueResult | 'skipped'> {
+    if (!(await this.namespaceValidation.validateInstance(instanceId))) {
+      this.logger.warn(`Skipping HTTP log for invalid instance: ${instanceId}`);
+      return 'skipped';
     }
+    return this.logStore.enqueue('http', [httpRow(message)]);
   }
 }

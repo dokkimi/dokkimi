@@ -8,13 +8,26 @@ import {
 } from '@nestjs/common';
 import { LogQueryService } from './log-query.service';
 import { UiTimelineService } from '../log-processing/ui-timeline.service';
+import { LogStoreService } from '../log-store/log-store.service';
 
 @Controller('logs')
 export class LogQueryController {
   constructor(
     private readonly logQueryService: LogQueryService,
     private readonly uiTimeline: UiTimelineService,
+    private readonly logStore: LogStoreService,
   ) {}
+
+  /**
+   * GET /logs/drops/instance/:instanceId
+   * Log lines of the instance that were lost, by kind ({} when none): lines
+   * Control Tower collected itself and couldn't store, or a batch that
+   * failed to write
+   */
+  @Get('drops/instance/:instanceId')
+  async getDroppedLogs(@Param('instanceId') instanceId: string) {
+    return this.logStore.dropped(instanceId);
+  }
 
   /**
    * GET /logs/http/instance/:instanceId

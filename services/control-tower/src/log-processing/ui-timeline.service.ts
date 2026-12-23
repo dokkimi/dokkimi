@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { PrismaService } from '../prisma/prisma.service';
+import { LogStoreService } from '../log-store/log-store.service';
 
 /**
  * A single UI sub-step and all the downstream HTTP/DB/console activity that
@@ -71,22 +71,17 @@ export type UiTimelineChild = (
  */
 @Injectable()
 export class UiTimelineService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly logStore: LogStoreService) {}
 
   async getTimeline(instanceId: string): Promise<UiTimelineEntry[]> {
     // 1. All UI sub-step events for this instance, in timestamp order.
-    const uiEvents = await this.prisma.testExecutionLog.findMany({
-      where: {
-        instanceId,
-        eventType: {
-          in: [
-            'UI_SUBSTEP_STARTED',
-            'UI_SUBSTEP_COMPLETED',
-            'UI_SUBSTEP_FAILED',
-          ],
-        },
-      },
-      orderBy: { timestamp: 'asc' },
+    const uiEvents = await this.logStore.find('test-execution', {
+      instanceId,
+      eventTypes: [
+        'UI_SUBSTEP_STARTED',
+        'UI_SUBSTEP_COMPLETED',
+        'UI_SUBSTEP_FAILED',
+      ],
     });
 
     if (uiEvents.length === 0) {
@@ -129,15 +124,14 @@ export class UiTimelineService {
     // Query downstream logs once, covering the entire span. We'll bucket them
     // in memory — avoids N DB round-trips for N sub-steps.
     const spanEnd = windowEndsAt[windowEndsAt.length - 1] ?? new Date();
+    const span = {
+      instanceId,
+      from: earliestStart.getTime(),
+      to: spanEnd.getTime(),
+    };
     const [httpLogs, dbLogs] = await Promise.all([
-      this.prisma.httpLog.findMany({
-        where: { instanceId, timestamp: { gte: earliestStart, lt: spanEnd } },
-        orderBy: { timestamp: 'asc' },
-      }),
-      this.prisma.databaseLog.findMany({
-        where: { instanceId, timestamp: { gte: earliestStart, lt: spanEnd } },
-        orderBy: { timestamp: 'asc' },
-      }),
+      this.logStore.find('http', span),
+      this.logStore.find('database', span),
     ]);
 
     // 4. Bucket each downstream log into the latest window whose start <= ts.
@@ -189,22 +183,17 @@ export class UiTimelineService {
     instanceId: string,
     stepIndex: number,
   ): Promise<UiTimelineChild[]> {
-    const stepEvents = await this.prisma.testExecutionLog.findMany({
-      where: {
-        instanceId,
-        stepIndex,
-        eventType: {
-          in: [
-            'REQUEST_STARTED',
-            'REQUEST_COMPLETED',
-            'REQUEST_FAILED',
-            'STEP_STARTED',
-            'STEP_COMPLETED',
-            'STEP_FAILED',
-          ],
-        },
-      },
-      orderBy: { timestamp: 'asc' },
+    const stepEvents = await this.logStore.find('test-execution', {
+      instanceId,
+      stepIndex,
+      eventTypes: [
+        'REQUEST_STARTED',
+        'REQUEST_COMPLETED',
+        'REQUEST_FAILED',
+        'STEP_STARTED',
+        'STEP_COMPLETED',
+        'STEP_FAILED',
+      ],
     });
     let startEvent = stepEvents.find((e) => e.eventType === 'REQUEST_STARTED');
     let endEvent = stepEvents.find(
@@ -232,15 +221,14 @@ export class UiTimelineService {
       (endEvent?.timestamp.getTime() ?? Date.now()) + TIMESTAMP_BUFFER_MS,
     );
 
+    const window = {
+      instanceId,
+      from: startTime.getTime(),
+      to: endTime.getTime(),
+    };
     const [httpLogs, dbLogs] = await Promise.all([
-      this.prisma.httpLog.findMany({
-        where: { instanceId, timestamp: { gte: startTime, lt: endTime } },
-        orderBy: { timestamp: 'asc' },
-      }),
-      this.prisma.databaseLog.findMany({
-        where: { instanceId, timestamp: { gte: startTime, lt: endTime } },
-        orderBy: { timestamp: 'asc' },
-      }),
+      this.logStore.find('http', window),
+      this.logStore.find('database', window),
     ]);
 
     return buildCallForest(httpLogs, dbLogs).map((n) => n.child);

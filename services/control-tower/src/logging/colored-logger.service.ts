@@ -33,8 +33,11 @@ function getFileWriter(): RotatingFileWriter {
   }
   const logFile = process.env.LOG_FILE || DEFAULT_LOG_FILE;
   fs.mkdirSync(path.dirname(logFile), { recursive: true });
-  fileWriter = new RotatingFileWriter(logFile);
-  return fileWriter;
+  const writer = new RotatingFileWriter(logFile);
+  // Lines still queued for the file are written before the process ends
+  process.on('exit', () => writer.close());
+  fileWriter = writer;
+  return writer;
 }
 
 @Injectable()

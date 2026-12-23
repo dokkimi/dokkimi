@@ -31,8 +31,10 @@ CT's internal feature modules:
 | ------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
 | `namespace/` + `namespace-lifecycle/` | Docker orchestration (create networks, start/stop containers)                                              |
 | `runs/`                               | Run creation, deployment, status, stop/delete, staged deployment (`POST /instances/:id/run-stage`)         |
-| `log-processing/` (formerly LPS)      | Log ingestion (`POST /logs/*`), writes to DB                                                               |
+| `log-processing/` (formerly LPS)      | Log ingestion (`POST /logs/*`): hands records to the log store, answers 429 when it is full                |
 | `log-query/`                          | Log read path (`GET /logs/*/instance/:id`)                                                                 |
+| `log-store/`                          | Stored logs: a log worker thread owns `logs.db` and writes in batches (see Database)                       |
+| `prisma/`                             | Run state: `PrismaService` forwards every call to the run-state worker thread (see Database)               |
 | `test-validation/` (formerly TVS)     | Receives and stores assertion results from test-agent, updates test status, calls `RunsService` in-process |
 | `health/`                             | Single aggregated `/health`; readiness updates from sidecars via `POST /health/status`                     |
 | `auth/`                               | Who may call Control Tower: the daemon token, instance tokens and the `Host` check (see below)             |
@@ -115,7 +117,8 @@ User runs: dokkimi run [target]
 ┌─ Control Tower: log-processing module ────┐
 │ 1. Receives HTTP/console/DB/message/      │
 │    test-exec logs on /logs/*              │
-│ 2. Writes to database                     │
+│ 2. Queues them for the log worker         │
+│    (logs.db, written in batches)          │
 └───────────────┬───────────────────────────┘
                 │
                 ▼
@@ -240,7 +243,21 @@ Infrastructure lives in `services/broker-proxy/`:
 
 ## Database
 
-SQLite, single file at `~/.dokkimi/dokkimi.db`. A PostgreSQL Prisma schema also exists for when Control Tower runs inside a Docker image (tested by Dokkimi's own definitions), but normal usage is always SQLite.
+SQLite, two files in `~/.dokkimi/`:
+
+- `dokkimi.db`: run state (runs, instances, items, assertion results, artifacts), through Prisma. Rollback journal, not WAL: the CLI runs `prisma migrate deploy` while Control Tower has the file open, and Prisma's migration engine can't open a WAL database another connection holds.
+- `logs.db`: stored logs (HTTP, console, database, message, test-execution) and per-instance drop counts. Its schema is in `log-store/log-tables.ts`, migrated by the log worker (`PRAGMA user_version`), not by Prisma. WAL with `synchronous=NORMAL`: a commit survives a Control Tower crash; an OS crash or power loss can lose the last few batches.
+
+**Control Tower's main thread never runs a database statement.** The SQLite driver executes statements synchronously on the thread that calls it, and Control Tower shares its disk with the Docker VM's databases: under that contention a single commit takes tens of milliseconds to a second, and on the main thread every one froze health checks, sidecars and the CLI. Two worker threads own the databases instead:
+
+- **Run-state worker** (`prisma/run-state.worker.ts`) holds the `PrismaClient`. `PrismaService` keeps Prisma's model API (`prisma.run.update(...)`) and forwards each call; results cross by structured clone (Dates and JSON survive; errors keep message, `code` and `meta`, not their class). The one multi-statement transaction and raw SQL (`ping`, `vacuum`) are named operations of the worker.
+- **Log worker** (`log-store/log.worker.ts`) owns `logs.db` and uses `libsql` directly (Prisma's batch insert resets `synchronous` to FULL and is about half as fast). `LogStoreService.enqueue` hands it rows and returns; it commits per kind every 500 rows or 100 ms. Reads, flushes and deletes run between batches, in order. In flight is bounded (10,000 rows per kind, 50,000 console, 256 MB): past it, ingestion answers `429` with `Retry-After`, and `503` while the store is unavailable or shutting down.
+
+Logs and run state are separate files so a long log batch never holds up a run-state write. There are no foreign keys between them: deleting a run deletes its instances' logs through the log worker, in chunks between writes, and the space is returned with incremental vacuum; at startup, logs of instances that no longer exist are deleted. Teardown waits (up to 10 s) for everything the instance's senders delivered to be written before marking it STOPPED, so a finished run's logs are complete. Control Tower's shutdown writes everything it accepted before closing `logs.db` (also up to 10 s; `dokkimi shutdown` sends SIGKILL after 3 s, so a large backlog can be cut short).
+
+Control Tower's own log file is written asynchronously for the same reason (`logging/rotating-file-writer.ts`).
+
+A PostgreSQL Prisma schema also exists for when Control Tower runs inside a Docker image (tested by Dokkimi's own definitions), but normal usage is always SQLite. On Postgres the same two workers run: the log worker writes the log tables of the Postgres database with the same SQL (`log-store/log-writer.ts`; only the connection adapter differs), so the self-tests exercise the code users run. The log tables exist only in the Postgres Prisma schema, which keeps them for that database's schema.
 
 Log ingestion is HTTP-only — interceptors, DB Proxy, Broker Proxy and the test agent (for GELF console logs) POST to Control Tower. Console logs of databases and brokers are streamed from the Docker API.
 
@@ -264,7 +281,8 @@ Log ingestion is HTTP-only — interceptors, DB Proxy, Broker Proxy and the test
 | Test Agent      | Control Tower `/instances/:id/run-stage`      | HTTP POST            | Deploy a stage, or wait for stage 0                                                    |
 | Test Agent      | Control Tower `/logs/test-validation`         | HTTP POST            | Assertion results (validated inline by test-agent, stored by CT)                       |
 | Test Agent      | Control Tower `/test-complete`                | HTTP POST            | Test completion notification                                                           |
-| CT modules      | DB                                            | Prisma               | Store logs and assertion results                                                       |
+| CT modules      | Run-state worker → `dokkimi.db`               | Prisma (forwarded)   | Run state and assertion results                                                        |
+| CT modules      | Log worker → `logs.db`                        | `LogStoreService`    | Store and read logs                                                                    |
 | test-validation | RunsService (in-process)                      | direct injected call | Signal validation complete → CT updates run status                                     |
 
 ### Who may call Control Tower
@@ -283,15 +301,24 @@ Sidecars add the token only to requests bound for Control Tower, never to the te
 Sidecars (interceptor, db-proxy, broker-proxy) dual-write every captured log: to Control
 Tower `/logs/*` (the durable record) and to the test-agent (the copy assertions read).
 Both writes are at-least-once: each send retries up to 3 attempts with backoff
-(transport errors and 5xx only — a 4xx is a deterministic validation reject and is
-never retried). To make retries safe, every log is stamped with a random `logId` at
+(transport errors, 5xx and 429 — any other 4xx is a deterministic validation reject and is
+never retried). Control Tower answers 429 when its log store has too much waiting to be
+written, so a sender holds the record and sends it again. To make retries safe, every log is stamped with a random `logId` at
 capture time; the test-agent's step log buffer drops IDs it has already seen during the
 run (the seen-set survives window flushes, since a retry can straddle a step boundary),
-and CT enforces a `[logId, timestamp]` unique constraint, treating the
-violation as success. The constraint is composite so it remains valid if the log
+and CT's log store has a `[logId, timestamp]` unique index and inserts with
+`ON CONFLICT DO NOTHING`, so a second copy is skipped. The constraint is composite so it remains valid if the log
 tables ever become TimescaleDB hypertables (unique indexes there must include the
 partitioning column) — and it works because retries reuse the capture-time timestamp.
 Logs without a `logId` (older sidecars) skip dedup and behave as before.
+
+Not every sender can resend. Console lines Control Tower collects itself (from the
+proxy containers) and the `REQUEST_SKIPPED` events it writes are counted per instance
+when the log store refuses them, as is a batch that fails to write; `GET
+/logs/drops/instance/:id` returns the counts, and `dokkimi dump` shows them as
+`logsDropped`. The test agent's GELF forwarder and its test-execution logger retry the same way as
+the sidecars (`test-agent/ct_post.go`); a record still refused after the third attempt
+is dropped and isn't counted.
 
 ---
 
@@ -308,7 +335,7 @@ The CLI uses `@dokkimi/service-manager` to manage Control Tower as a background 
 
    A PID identifies a process only together with its start time: a PID is reused once its process ends, often after a reboot. The CLI only kills, or waits on, a PID from `daemon.json` or `daemon.lock` whose process started at the recorded time.
 
-2. **Health checks**: Control Tower's `GET /health` is open, but without the daemon token returns only `{ status, service }`. With it, it returns `{ status, service, version, activeRun, concurrency, checks }`, which the restart check above reads, so the service manager sends the token. `status` is `unhealthy` (still HTTP 200) when its database fails, and counts as not ready.
+2. **Health checks**: Control Tower's `GET /health` is open, but without the daemon token returns only `{ status, service }`. With it, it returns `{ status, service, version, activeRun, eventLoop, logStore, concurrency, checks }` (`eventLoop`: how long the main thread was held up over the last 10 s; `logStore`: rows waiting to be written, refused and dropped), which the restart check above reads, so the service manager sends the token. `status` is `unhealthy` (still HTTP 200) when its database fails, and counts as not ready.
 
 3. **Logs**: Each service writes to `~/.dokkimi/logs/{service}.log` via a rotating file writer (10 MB max, 1 backup).
 

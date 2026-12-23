@@ -1,9 +1,13 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { LogStoreService } from '../log-store/log-store.service';
 
 @Injectable()
 export class LogQueryService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly logStore: LogStoreService,
+  ) {}
 
   /**
    * Gets HTTP logs, optionally filtered by instanceId
@@ -13,17 +17,13 @@ export class LogQueryService {
     limit: number = 100,
     offset: number = 0,
   ) {
-    const where = instanceId ? { instanceId } : {};
-
-    const [logs, total] = await Promise.all([
-      this.prisma.httpLog.findMany({
-        where,
-        orderBy: { requestSentAt: 'desc' },
-        take: limit,
-        skip: offset,
-      }),
-      this.prisma.httpLog.count({ where }),
-    ]);
+    const { logs, total } = await this.logStore.query('http', {
+      instanceId: instanceId || undefined,
+      orderBy: 'requestSentAt',
+      order: 'desc',
+      limit,
+      offset,
+    });
 
     // Calculate duration for each log
     const logsWithDuration = logs.map((log) => ({
@@ -52,27 +52,13 @@ export class LogQueryService {
     limit: number = 100,
     offset: number = 0,
   ) {
-    const where: {
-      instanceId?: string;
-      instanceItemId?: string;
-    } = {};
-
-    if (instanceId) {
-      where.instanceId = instanceId;
-    }
-    if (instanceItemId) {
-      where.instanceItemId = instanceItemId;
-    }
-
-    const [logs, total] = await Promise.all([
-      this.prisma.consoleLog.findMany({
-        where,
-        orderBy: { timestamp: 'desc' },
-        take: limit,
-        skip: offset,
-      }),
-      this.prisma.consoleLog.count({ where }),
-    ]);
+    const { logs, total } = await this.logStore.query('console', {
+      instanceId: instanceId || undefined,
+      instanceItemId: instanceItemId || undefined,
+      order: 'desc',
+      limit,
+      offset,
+    });
 
     return {
       logs,
@@ -90,17 +76,12 @@ export class LogQueryService {
     limit: number = 500,
     offset: number = 0,
   ) {
-    const where = instanceId ? { instanceId } : {};
-
-    const [logs, total] = await Promise.all([
-      this.prisma.databaseLog.findMany({
-        where,
-        orderBy: { timestamp: 'desc' },
-        take: limit,
-        skip: offset,
-      }),
-      this.prisma.databaseLog.count({ where }),
-    ]);
+    const { logs, total } = await this.logStore.query('database', {
+      instanceId: instanceId || undefined,
+      order: 'desc',
+      limit,
+      offset,
+    });
 
     return {
       logs,
@@ -118,17 +99,12 @@ export class LogQueryService {
     limit: number = 1000,
     offset: number = 0,
   ) {
-    const where = instanceId ? { instanceId } : {};
-
-    const [logs, total] = await Promise.all([
-      this.prisma.testExecutionLog.findMany({
-        where,
-        orderBy: { timestamp: 'asc' }, // Chronological order for execution timeline
-        take: limit,
-        skip: offset,
-      }),
-      this.prisma.testExecutionLog.count({ where }),
-    ]);
+    const { logs, total } = await this.logStore.query('test-execution', {
+      instanceId: instanceId || undefined,
+      order: 'asc', // chronological, for the execution timeline
+      limit,
+      offset,
+    });
 
     return {
       logs,
@@ -146,17 +122,12 @@ export class LogQueryService {
     limit: number = 500,
     offset: number = 0,
   ) {
-    const where = instanceId ? { instanceId } : {};
-
-    const [logs, total] = await Promise.all([
-      this.prisma.messageLog.findMany({
-        where,
-        orderBy: { timestamp: 'desc' },
-        take: limit,
-        skip: offset,
-      }),
-      this.prisma.messageLog.count({ where }),
-    ]);
+    const { logs, total } = await this.logStore.query('message', {
+      instanceId: instanceId || undefined,
+      order: 'desc',
+      limit,
+      offset,
+    });
 
     return {
       logs,

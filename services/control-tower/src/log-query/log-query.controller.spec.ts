@@ -2,12 +2,14 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { LogQueryController } from './log-query.controller';
 import { LogQueryService } from './log-query.service';
 import { UiTimelineService } from '../log-processing/ui-timeline.service';
+import { LogStoreService } from '../log-store/log-store.service';
 import { LogLevel } from '@prisma/client';
 
 describe('LogQueryController', () => {
   let controller: LogQueryController;
   let mockLogQueryService: jest.Mocked<LogQueryService>;
   let mockUiTimelineService: jest.Mocked<UiTimelineService>;
+  const mockLogStore = { dropped: jest.fn() };
 
   beforeEach(async () => {
     mockLogQueryService = {
@@ -32,6 +34,7 @@ describe('LogQueryController', () => {
           provide: UiTimelineService,
           useValue: mockUiTimelineService,
         },
+        { provide: LogStoreService, useValue: mockLogStore },
       ],
     }).compile();
 
@@ -239,6 +242,15 @@ describe('LogQueryController', () => {
         instanceId,
       );
       expect(result).toBe(timeline);
+    });
+  });
+
+  describe('getDroppedLogs', () => {
+    it("returns the instance's drop counts by kind", async () => {
+      mockLogStore.dropped.mockResolvedValue({ console: 4 });
+
+      expect(await controller.getDroppedLogs('inst-1')).toEqual({ console: 4 });
+      expect(mockLogStore.dropped).toHaveBeenCalledWith('inst-1');
     });
   });
 });

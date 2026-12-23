@@ -126,17 +126,13 @@ export class DockerLogCollectorService {
     // timestamp: "2026-06-12T15:29:02.213456789Z <log content>"
     const { timestamp, message } = this.parseDockerTimestamp(line);
 
-    this.consoleLogProcessor
-      .processRawLogs({
-        log: message,
-        stream,
-        time: timestamp,
-        instanceId,
-        instanceItemId,
-      })
-      .catch((err) => {
-        this.logger.warn(`Failed to process log line: ${err}`);
-      });
+    this.consoleLogProcessor.collect({
+      log: message,
+      stream,
+      time: timestamp,
+      instanceId,
+      instanceItemId,
+    });
   }
 
   private parseDockerTimestamp(line: string): {

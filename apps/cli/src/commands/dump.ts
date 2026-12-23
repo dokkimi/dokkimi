@@ -336,6 +336,7 @@ async function dumpInstance(
     execRes,
     assertions,
     artifactsRes,
+    drops,
   ] = await Promise.all([
     // An instance that was never submitted has no definition
     get<DefinitionSnapshot>(
@@ -362,6 +363,9 @@ async function dumpInstance(
       `${ctUrl}/logs/assertion-results/instance/${instance.id}`,
     ),
     get<ArtifactsResponse>(`${ctUrl}/artifacts/instance/${instance.id}`),
+    get<Partial<Record<string, number>>>(
+      `${ctUrl}/logs/drops/instance/${instance.id}`,
+    ),
   ]);
 
   // Name each list the server cut off, with its full count
@@ -375,6 +379,14 @@ async function dumpInstance(
   })) {
     if (res && res.total > res.logs.length) {
       truncated[key] = { included: res.logs.length, total: res.total };
+    }
+  }
+
+  // Lines Control Tower lost (couldn't store), by list
+  const logsDropped: Record<string, number> = {};
+  for (const [kind, key] of Object.entries(LIST_OF_KIND)) {
+    if (drops?.[kind]) {
+      logsDropped[key] = drops[kind];
     }
   }
 
@@ -396,8 +408,17 @@ async function dumpInstance(
       opts.inlineArtifacts,
     ),
     ...(Object.keys(truncated).length > 0 ? { truncated } : {}),
+    ...(Object.keys(logsDropped).length > 0 ? { logsDropped } : {}),
   };
 }
+
+const LIST_OF_KIND: Record<string, string> = {
+  http: 'httpLogs',
+  console: 'consoleLogs',
+  database: 'databaseLogs',
+  message: 'messageLogs',
+  'test-execution': 'testExecutionLogs',
+};
 
 /**
  * Artifact URIs are absolute paths. When `inline` is true, embed text

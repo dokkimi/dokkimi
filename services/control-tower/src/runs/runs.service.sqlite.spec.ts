@@ -24,6 +24,7 @@ describe('RunsService.handleValidationComplete (SQLite)', () => {
       {} as any,
       {} as any,
       scheduler as any,
+      {} as any,
     );
   }, 60000);
 
@@ -54,7 +55,9 @@ describe('RunsService.handleValidationComplete (SQLite)', () => {
 
     const row = await stored(instance.id);
     expect(row.testStatus).toBe('PASSED');
-    expect(row.testCompletedAt).toBeInstanceOf(Date);
+    expect(Object.prototype.toString.call(row.testCompletedAt)).toBe(
+      '[object Date]',
+    );
     expect(row.errorMessage).toBeNull();
     expect(lifecycle.stopInstance).toHaveBeenCalledWith(instance.id);
   });

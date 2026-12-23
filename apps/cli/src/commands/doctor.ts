@@ -216,6 +216,37 @@ function formatSize(bytes: number): string {
   return kb < 1024 ? `${kb} KB` : `${(kb / 1024).toFixed(1)} MB`;
 }
 
+/**
+ * logs.db: the logs Control Tower stores, apart from run state. Created on
+ * the first run; with its write-ahead log, it can grow large between runs.
+ */
+function checkLogDatabase(): Check {
+  const dbPath = path.join(os.homedir(), '.dokkimi', 'logs.db');
+  if (!existsSync(dbPath)) {
+    return {
+      name: 'Log Database',
+      pass: true,
+      detail: 'not yet created (created on first run)',
+    };
+  }
+  let size = 0;
+  for (const f of [dbPath, `${dbPath}-wal`]) {
+    try {
+      size += statSync(f).size;
+    } catch {}
+  }
+  const large = size / (1024 * 1024) > 1024;
+  return {
+    name: 'Log Database',
+    pass: !large,
+    warning: large,
+    detail: large
+      ? `${formatSize(size)} — consider running \`dokkimi clean\` or reducing maxRunHistory`
+      : formatSize(size),
+    fix: large ? 'dokkimi clean --all' : undefined,
+  };
+}
+
 function checkRunStorage(): Check {
   const runsDir = path.join(os.homedir(), '.dokkimi', 'runs');
   if (!existsSync(runsDir)) {
@@ -343,6 +374,9 @@ export async function doctor(args: string[]): Promise<void> {
 
   // Dokkimi database (schema + migration state)
   checks.push(checkDatabase());
+
+  // Stored logs (~/.dokkimi/logs.db)
+  checks.push(checkLogDatabase());
 
   // Run storage (~/.dokkimi/runs/)
   checks.push(checkRunStorage());

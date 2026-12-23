@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { APP_INTERCEPTOR } from '@nestjs/core';
 import { PrismaModule } from './prisma/prisma.module';
+import { LogStoreModule } from './log-store/log-store.module';
 import { LoggingModule } from './logging/logging.module';
 import { LoggingInterceptor } from './logging/logging.interceptor';
 import { TelemetryModule } from './telemetry/telemetry.module';
@@ -40,6 +41,7 @@ import { getConfig, resolveConcurrency } from '@dokkimi/config';
       ],
     }),
     PrismaModule,
+    LogStoreModule,
     AuthModule,
     LoggingModule.forRoot({ serviceName: 'CT', serviceColor: '\x1b[36m' }),
     TelemetryModule.forRoot({ serviceName: 'control-tower' }),

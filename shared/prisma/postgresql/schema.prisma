@@ -110,11 +110,6 @@ model NamespaceInstance {
   // Relations
   run               Run?                 @relation(fields: [runId], references: [id], onDelete: Cascade)
   items             InstanceItem[]
-  httpLogs          HttpLog[]
-  consoleLogs       ConsoleLog[]
-  databaseLogs      DatabaseLog[]
-  messageLogs       MessageLog[]
-  testExecutionLogs TestExecutionLog[]
   assertionResults  AssertionResult[]
   artifacts         Artifact[]
 
@@ -148,6 +143,10 @@ model InstanceItem {
 
 // ============================================
 // RUNTIME DATA (logs, metrics)
+// Only in this schema: on SQLite the log worker keeps logs in logs.db.
+// Here (Control Tower's self-tests) it writes these tables with SQL, so they
+// have no relations: logs are deleted with their run by the log worker.
+// Column names must match services/control-tower/src/log-store/log-tables.ts.
 // ============================================
 
 // HTTP request/response logs
@@ -171,9 +170,6 @@ model HttpLog {
   timestamp        DateTime  @default(now())
   logId          String?   // Sidecar-stamped delivery-dedup id (nullable: older sidecars omit it)
 
-  // Relations
-  instance NamespaceInstance? @relation(fields: [instanceId], references: [id], onDelete: Cascade)
-
   @@index([instanceId])
   @@index([instanceItemId])
   @@index([timestamp])
@@ -192,9 +188,6 @@ model ConsoleLog {
   level          LogLevel
   message        String
   timestamp      DateTime @default(now())
-
-  // Relations
-  instance NamespaceInstance? @relation(fields: [instanceId], references: [id], onDelete: Cascade)
 
   @@index([instanceId])
   @@index([instanceItemId])
@@ -220,9 +213,6 @@ model DatabaseLog {
   timestamp      DateTime @default(now())
   logId          String?   // Sidecar-stamped delivery-dedup id (nullable: older sidecars omit it)
 
-  // Relations
-  instance NamespaceInstance? @relation(fields: [instanceId], references: [id], onDelete: Cascade)
-
   @@index([instanceId])
   @@index([instanceItemId])
   @@index([databaseName])
@@ -245,8 +235,6 @@ model MessageLog {
   metadata       Json?  // Protocol-specific fields (e.g. exchange/routingKey for AMQP, topic/partition for Kafka)
   timestamp      DateTime @default(now())
   logId          String?   // Sidecar-stamped delivery-dedup id (nullable: older sidecars omit it)
-
-  instance NamespaceInstance? @relation(fields: [instanceId], references: [id], onDelete: Cascade)
 
   @@index([instanceId])
   @@index([instanceItemId])
@@ -273,15 +261,22 @@ model TestExecutionLog {
   variables      Json     @default("{}") // SQLite uses dbgenerated("'{}'") — intentional divergence
   timestamp      DateTime @default(now())
 
-  // Relations
-  instance NamespaceInstance? @relation(fields: [instanceId], references: [id], onDelete: Cascade)
-
   @@index([instanceId])
   @@index([eventType])
   @@index([timestamp])
   @@index([stepIndex, subActionIndex]) // For correlating requests
   @@index([instanceId, timestamp]) // For windowing downstream logs into UI sub-steps
   @@map("test_execution_logs")
+}
+
+// Log lines lost per instance and kind (dropped under overload)
+model LogDrop {
+  instanceId String
+  kind       String
+  count      Int
+
+  @@id([instanceId, kind])
+  @@map("log_drops")
 }
 
 // ============================================

@@ -184,6 +184,26 @@ describe('doctor', () => {
     expect(allLogs).toContain('initialized');
   });
 
+  it('a large logs.db (with its write-ahead log) is a warning, never a failure', async () => {
+    setupAllPassing();
+    mockStatSync.mockImplementation((p: string) => ({
+      size:
+        p.endsWith('logs.db') || p.endsWith('logs.db-wal')
+          ? 600 * 1024 * 1024
+          : 4096,
+    }));
+
+    await doctor(['--json']);
+
+    expect(exitSpy).not.toHaveBeenCalled();
+    const output = JSON.parse(consoleSpy.mock.calls[0][0] as string);
+    const check = output.checks.find(
+      (c: { name: string }) => c.name === 'Log Database',
+    );
+    expect(check).toMatchObject({ passed: false, warning: true });
+    expect(check.detail).toContain('1200.0 MB');
+  });
+
   it('tracks telemetry with per-check results', async () => {
     setupAllPassing();
 

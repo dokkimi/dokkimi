@@ -2,9 +2,12 @@ import {
   Controller,
   Post,
   Body,
+  Res,
   OnModuleInit,
   OnModuleDestroy,
 } from '@nestjs/common';
+import type { Response } from 'express';
+import type { EnqueueResult } from '../../log-store/log-store.service';
 import { SidecarRoute } from '../../auth/auth.decorators';
 import { TelemetryService } from '../../telemetry/telemetry.service';
 import { HttpLogProcessorService } from '../processors/http-log-processor.service';
@@ -21,6 +24,18 @@ import { MessageLogMessageDto } from '../dto/message-log-message.dto';
 import { TestValidationLogMessageDto } from '../dto/test-validation-log-message.dto';
 
 const BATCH_INTERVAL_MS = 30_000; // 30 seconds
+
+/**
+ * The reply to a sender: 429 when too much is waiting to be written, 503 when
+ * logs can't be stored now. Both carry Retry-After; the sidecars retry them.
+ */
+function reply(res: Response, result: EnqueueResult | 'skipped') {
+  if (result === 'busy' || result === 'unavailable') {
+    res.status(result === 'busy' ? 429 : 503).setHeader('Retry-After', '1');
+    return { received: false };
+  }
+  return { received: true };
+}
 
 @Controller('logs')
 export class LogProcessorController implements OnModuleInit, OnModuleDestroy {
@@ -90,44 +105,79 @@ export class LogProcessorController implements OnModuleInit, OnModuleDestroy {
 
   @SidecarRoute({ instanceField: 'instanceId' })
   @Post('http')
-  async receiveHttpLog(@Body() message: HttpLogMessageDto) {
-    await this.httpLogProcessor.process(message, message.instanceId);
-    this.httpLogCount++;
-    return { received: true };
+  async receiveHttpLog(
+    @Body() message: HttpLogMessageDto,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const result = await this.httpLogProcessor.process(
+      message,
+      message.instanceId,
+    );
+    if (result === 'ok') {
+      this.httpLogCount++;
+    }
+    return reply(res, result);
   }
 
   @SidecarRoute({ instanceField: 'instanceId' })
   @Post('console')
   async receiveConsoleLog(
     @Body() message: RawConsoleLogDto | RawConsoleLogDto[],
+    @Res({ passthrough: true }) res: Response,
   ) {
-    await this.consoleLogProcessor.processRawLogs(message);
-    this.consoleLogCount += Array.isArray(message) ? message.length : 1;
-    return { received: true };
+    const result = await this.consoleLogProcessor.processRawLogs(message);
+    if (result === 'ok') {
+      this.consoleLogCount += Array.isArray(message) ? message.length : 1;
+    }
+    return reply(res, result);
   }
 
   @SidecarRoute({ instanceField: 'instanceId' })
   @Post('database')
-  async receiveDatabaseLog(@Body() message: DatabaseLogMessageDto) {
-    await this.databaseLogProcessor.process(message, message.instanceId);
-    this.databaseLogCount++;
-    return { received: true };
+  async receiveDatabaseLog(
+    @Body() message: DatabaseLogMessageDto,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const result = await this.databaseLogProcessor.process(
+      message,
+      message.instanceId,
+    );
+    if (result === 'ok') {
+      this.databaseLogCount++;
+    }
+    return reply(res, result);
   }
 
   @SidecarRoute({ instanceField: 'instanceId' })
   @Post('message')
-  async receiveMessageLog(@Body() message: MessageLogMessageDto) {
-    await this.messageLogProcessor.process(message, message.instanceId);
-    this.messageLogCount++;
-    return { received: true };
+  async receiveMessageLog(
+    @Body() message: MessageLogMessageDto,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const result = await this.messageLogProcessor.process(
+      message,
+      message.instanceId,
+    );
+    if (result === 'ok') {
+      this.messageLogCount++;
+    }
+    return reply(res, result);
   }
 
   @SidecarRoute({ instanceField: 'instanceId' })
   @Post('test-execution')
-  async receiveTestExecutionLog(@Body() message: TestExecutionLogMessageDto) {
-    await this.testExecutionLogProcessor.process(message, message.instanceId);
-    this.testExecutionLogCount++;
-    return { received: true };
+  async receiveTestExecutionLog(
+    @Body() message: TestExecutionLogMessageDto,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const result = await this.testExecutionLogProcessor.process(
+      message,
+      message.instanceId,
+    );
+    if (result === 'ok') {
+      this.testExecutionLogCount++;
+    }
+    return reply(res, result);
   }
 
   @SidecarRoute({ instanceField: 'instanceId' })
