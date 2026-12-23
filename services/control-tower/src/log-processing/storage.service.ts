@@ -18,13 +18,11 @@ export class StorageService {
    * insert of the same log. The [logId, timestamp] unique constraint catches
    * it; treat the violation as success. Kept observable at debug level so a
    * nonzero dedup rate outside retries (a genuine double-insert bug) can
-   * still be spotted.
+   * still be spotted. (By code: errors from the run-state worker don't keep
+   * their class.)
    */
   private isDuplicateLog(error: unknown): boolean {
-    return (
-      error instanceof Prisma.PrismaClientKnownRequestError &&
-      error.code === 'P2002'
-    );
+    return (error as { code?: unknown } | null)?.code === 'P2002';
   }
 
   /**

@@ -22,6 +22,9 @@ node bench/run.mjs --kind console --rate 1000 --seconds 30 --pressure 4 --probe
 | `--port`      | `19101`   | Control Tower's port for the trial                                                                  |
 | `--keep`      | off       | keep the temp directory (database, `ct.log`)                                                        |
 
+`BENCH_LOG_FILE=/dev/null` sends Control Tower's own log elsewhere, to tell
+its log writes apart from its database writes.
+
 The senders behave like the test agent's forwarder: 8 per instance, a
 256-record queue that drops when full, and a retry after `Retry-After` on 429
 or 503.

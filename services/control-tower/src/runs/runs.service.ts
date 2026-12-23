@@ -162,31 +162,14 @@ export class RunsService implements OnApplicationBootstrap {
 
     const hasUi = usesBrowser(definition.tests);
 
-    await this.prisma.client.$transaction(async (tx) => {
-      for (const item of definition.items) {
-        await tx.instanceItem.create({
-          data: {
-            instanceId,
-            itemDefinitionName: item.name,
-          },
-        });
-      }
-
-      if (hasUi) {
-        await tx.instanceItem.create({
-          data: {
-            instanceId,
-            itemDefinitionName: 'chromium',
-          },
-        });
-      }
-
-      if (run.status === RunStatus.PENDING) {
-        await tx.run.update({
-          where: { id: runId },
-          data: { status: RunStatus.RUNNING },
-        });
-      }
+    await this.prisma.createInstanceItemsAndStartRun({
+      instanceId,
+      itemNames: [
+        ...definition.items.map((item) => item.name),
+        ...(hasUi ? ['chromium'] : []),
+      ],
+      runId,
+      startRun: run.status === RunStatus.PENDING,
     });
 
     await this.runStorage.writeDefinition(instanceId, snapshotDefinition);
@@ -456,7 +439,7 @@ export class RunsService implements OnApplicationBootstrap {
       this.registryService.clearCredentials(run.id);
     }
 
-    await this.prisma.$queryRaw`VACUUM`;
+    await this.prisma.vacuum();
 
     this.logger.log(
       `Deleted ${runs.length} run(s)${projectPath ? ` for project ${projectPath}` : ' (all projects)'}`,

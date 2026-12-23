@@ -72,6 +72,39 @@ describe('RotatingFileWriter', () => {
     expect(backup).toContain('b'.repeat(40));
   });
 
+  it('writes asynchronously, off the calling thread', async () => {
+    const filePath = path.join(tempDir, 'app.log');
+    const writer = new RotatingFileWriter(filePath);
+
+    writer.write('line one');
+    expect(fs.readFileSync(filePath, 'utf-8')).toBe('');
+
+    for (let i = 0; i < 50 && !fs.readFileSync(filePath, 'utf-8'); i++) {
+      await new Promise((r) => setTimeout(r, 10));
+    }
+    expect(fs.readFileSync(filePath, 'utf-8')).toBe('line one\n');
+    writer.close();
+  });
+
+  it('rotates asynchronously too', async () => {
+    const filePath = path.join(tempDir, 'app.log');
+    const writer = new RotatingFileWriter(filePath, 50);
+
+    writer.write('a'.repeat(40));
+    writer.write('b'.repeat(40));
+    for (let i = 0; i < 50 && !fs.existsSync(filePath + '.1'); i++) {
+      await new Promise((r) => setTimeout(r, 10));
+    }
+    for (let i = 0; i < 50 && !fs.readFileSync(filePath, 'utf-8'); i++) {
+      await new Promise((r) => setTimeout(r, 10));
+    }
+    expect(fs.readFileSync(filePath + '.1', 'utf-8')).toBe(
+      'a'.repeat(40) + '\n',
+    );
+    expect(fs.readFileSync(filePath, 'utf-8')).toBe('b'.repeat(40) + '\n');
+    writer.close();
+  });
+
   it('should close file descriptor without error', () => {
     const filePath = path.join(tempDir, 'app.log');
     const writer = new RotatingFileWriter(filePath);

@@ -10,9 +10,7 @@ describe('HealthService', () => {
   let service: HealthService;
 
   const mockPrismaService = {
-    client: {
-      $queryRaw: jest.fn(),
-    },
+    ping: jest.fn(),
     run: {
       findFirst: jest.fn(),
     },
@@ -53,7 +51,7 @@ describe('HealthService', () => {
 
   describe('getHealthStatus', () => {
     it('should return healthy status when all checks pass', async () => {
-      mockPrismaService.client.$queryRaw.mockResolvedValue([{ '1': 1 }]);
+      mockPrismaService.ping.mockResolvedValue([{ '1': 1 }]);
       mockPrismaService.run.findFirst.mockResolvedValue(null);
 
       const result = await service.getHealthStatus();
@@ -69,7 +67,7 @@ describe('HealthService', () => {
 
     // The CLI compares it with what it resolves, to apply a change
     it('reports the concurrency it runs with', async () => {
-      mockPrismaService.client.$queryRaw.mockResolvedValue([{ '1': 1 }]);
+      mockPrismaService.ping.mockResolvedValue([{ '1': 1 }]);
       mockPrismaService.run.findFirst.mockResolvedValue(null);
 
       expect((await service.getHealthStatus()).concurrency).toEqual({
@@ -79,7 +77,7 @@ describe('HealthService', () => {
     });
 
     it('should return unhealthy status when database check fails', async () => {
-      mockPrismaService.client.$queryRaw.mockRejectedValue(
+      mockPrismaService.ping.mockRejectedValue(
         new Error('Database connection failed'),
       );
       mockPrismaService.run.findFirst.mockResolvedValue(null);
@@ -92,7 +90,7 @@ describe('HealthService', () => {
     });
 
     it('should return unhealthy status when Prisma check fails', async () => {
-      mockPrismaService.client.$queryRaw.mockResolvedValue([{ '1': 1 }]);
+      mockPrismaService.ping.mockResolvedValue([{ '1': 1 }]);
       mockPrismaService.run.findFirst.mockRejectedValue(
         new Error('Prisma connection failed'),
       );
@@ -107,7 +105,7 @@ describe('HealthService', () => {
     it('reports the code version, not the image tag', async () => {
       const originalVersion = process.env.DOKKIMI_APP_VERSION;
       process.env.DOKKIMI_APP_VERSION = 'latest';
-      mockPrismaService.client.$queryRaw.mockResolvedValue([{ '1': 1 }]);
+      mockPrismaService.ping.mockResolvedValue([{ '1': 1 }]);
       mockPrismaService.run.findFirst.mockResolvedValue(null);
 
       const result = await service.getHealthStatus();
@@ -121,7 +119,7 @@ describe('HealthService', () => {
     });
 
     it('reports whether a run is active', async () => {
-      mockPrismaService.client.$queryRaw.mockResolvedValue([{ '1': 1 }]);
+      mockPrismaService.ping.mockResolvedValue([{ '1': 1 }]);
       mockPrismaService.run.findFirst.mockResolvedValue(null);
       expect((await service.getHealthStatus()).activeRun).toBe(false);
 
@@ -134,9 +132,7 @@ describe('HealthService', () => {
     });
 
     it('should return unhealthy when all checks fail', async () => {
-      mockPrismaService.client.$queryRaw.mockRejectedValue(
-        new Error('DB down'),
-      );
+      mockPrismaService.ping.mockRejectedValue(new Error('DB down'));
       mockPrismaService.run.findFirst.mockRejectedValue(
         new Error('Prisma down'),
       );
@@ -149,7 +145,7 @@ describe('HealthService', () => {
     });
 
     it('should include service name as control-tower', async () => {
-      mockPrismaService.client.$queryRaw.mockResolvedValue([{ '1': 1 }]);
+      mockPrismaService.ping.mockResolvedValue([{ '1': 1 }]);
       mockPrismaService.run.findFirst.mockResolvedValue(null);
 
       const result = await service.getHealthStatus();
@@ -158,7 +154,7 @@ describe('HealthService', () => {
     });
 
     it('should handle non-Error objects thrown by database check', async () => {
-      mockPrismaService.client.$queryRaw.mockRejectedValue('string error');
+      mockPrismaService.ping.mockRejectedValue('string error');
       mockPrismaService.run.findFirst.mockResolvedValue(null);
 
       const result = await service.getHealthStatus();
@@ -169,7 +165,7 @@ describe('HealthService', () => {
     });
 
     it('should handle non-Error objects thrown by prisma check', async () => {
-      mockPrismaService.client.$queryRaw.mockResolvedValue([{ '1': 1 }]);
+      mockPrismaService.ping.mockResolvedValue([{ '1': 1 }]);
       mockPrismaService.run.findFirst.mockRejectedValue(42);
 
       const result = await service.getHealthStatus();

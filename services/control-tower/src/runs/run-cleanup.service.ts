@@ -110,7 +110,7 @@ export class RunCleanupService {
     }
 
     if (runsToDelete.length > 0) {
-      await this.prisma.$queryRaw`VACUUM`;
+      await this.prisma.vacuum();
       this.logger.log(
         `Pruned ${runsToDelete.length} old run(s) for project ${projectPath ?? '(global)'}`,
       );

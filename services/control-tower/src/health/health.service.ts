@@ -1,4 +1,10 @@
-import { BadRequestException, Injectable, Logger } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  Logger,
+  OnModuleDestroy,
+} from '@nestjs/common';
+import { monitorEventLoopDelay } from 'node:perf_hooks';
 import { PrismaService } from '../prisma/prisma.service';
 import { ReadinessStatus, RunStatus } from '@prisma/client';
 import { ConfigService } from '@nestjs/config';
@@ -22,21 +28,52 @@ export interface HealthStatus {
   activeRun: boolean;
   /** What it runs with: the CLI restarts it, when idle, to apply a change */
   concurrency: Concurrency;
+  /**
+   * How long the main thread's event loop was held up, over the last 10 s
+   * window: anything that blocks it delays every request Control Tower serves
+   */
+  eventLoop: { p99Ms: number; maxMs: number };
   checks: {
     database: HealthCheckResult;
     prisma: HealthCheckResult;
   };
 }
 
+const EVENT_LOOP_WINDOW_MS = 10_000;
+
 @Injectable()
-export class HealthService {
+export class HealthService implements OnModuleDestroy {
   private readonly logger = new Logger(HealthService.name);
   private readonly startTime = Date.now();
+  private readonly loopDelay = monitorEventLoopDelay({ resolution: 10 });
+  private lastWindow = { p99Ms: 0, maxMs: 0 };
+  private readonly windowTimer: NodeJS.Timeout;
 
   constructor(
     private readonly prisma: PrismaService,
     private readonly config: ConfigService,
-  ) {}
+  ) {
+    this.loopDelay.enable();
+    this.windowTimer = setInterval(() => {
+      this.lastWindow = this.currentWindow();
+      this.loopDelay.reset();
+    }, EVENT_LOOP_WINDOW_MS).unref();
+  }
+
+  onModuleDestroy() {
+    clearInterval(this.windowTimer);
+    this.loopDelay.disable();
+  }
+
+  private currentWindow() {
+    const ms = (ns: number) => Math.round(ns / 1e6);
+    return this.loopDelay.count
+      ? {
+          p99Ms: ms(this.loopDelay.percentile(99)),
+          maxMs: ms(this.loopDelay.max),
+        }
+      : { p99Ms: 0, maxMs: 0 };
+  }
 
   async getHealthStatus(): Promise<HealthStatus> {
     const [database, { result: prisma, activeRun }] = await Promise.all([
@@ -44,6 +81,7 @@ export class HealthService {
       this.checkPrisma(),
     ]);
 
+    const current = this.currentWindow();
     const allHealthy =
       database.status === 'healthy' && prisma.status === 'healthy';
 
@@ -54,6 +92,11 @@ export class HealthService {
       uptime: Math.floor((Date.now() - this.startTime) / 1000),
       version: DOKKIMI_VERSION,
       activeRun,
+      // The worse of the last full window and the current one
+      eventLoop: {
+        p99Ms: Math.max(this.lastWindow.p99Ms, current.p99Ms),
+        maxMs: Math.max(this.lastWindow.maxMs, current.maxMs),
+      },
       concurrency: {
         maxConcurrentTests: this.config.get<number>(
           'MAX_CONCURRENT_NAMESPACES',
@@ -70,7 +113,7 @@ export class HealthService {
   private async checkDatabase(): Promise<HealthCheckResult> {
     const startTime = Date.now();
     try {
-      await this.prisma.client.$queryRaw`SELECT 1`;
+      await this.prisma.ping();
       const latency = Date.now() - startTime;
 
       return {

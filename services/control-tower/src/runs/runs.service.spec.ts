@@ -33,9 +33,7 @@ describe('RunsService', () => {
     testExecutionLog: {
       create: jest.fn(),
     },
-    client: {
-      $transaction: jest.fn((fn: (tx: any) => Promise<any>) => fn(mockPrisma)),
-    },
+    createInstanceItemsAndStartRun: jest.fn(),
   };
 
   const mockRunStorage = {
@@ -231,9 +229,6 @@ describe('RunsService', () => {
         runId: 'run-1',
         status: InstanceStatus.PENDING,
       });
-      mockPrisma.instanceItem.create
-        .mockResolvedValueOnce({ id: 'item-1' })
-        .mockResolvedValueOnce({ id: 'item-2' });
     });
 
     it('should create instance items and return PENDING (no deployment)', async () => {
@@ -243,13 +238,12 @@ describe('RunsService', () => {
       expect(result.status).toBe('PENDING');
 
       // Should create InstanceItem records
-      expect(mockPrisma.instanceItem.create).toHaveBeenCalledTimes(2);
-      expect(mockPrisma.instanceItem.create).toHaveBeenCalledWith({
-        data: { instanceId: 'inst-1', itemDefinitionName: 'api-service' },
-      });
-      expect(mockPrisma.instanceItem.create).toHaveBeenCalledWith({
-        data: { instanceId: 'inst-1', itemDefinitionName: 'users-db' },
-      });
+      expect(mockPrisma.createInstanceItemsAndStartRun).toHaveBeenCalledWith(
+        expect.objectContaining({
+          instanceId: 'inst-1',
+          itemNames: ['api-service', 'users-db'],
+        }),
+      );
 
       // Deployment is triggered by status polling, not on submit
     });
@@ -266,10 +260,9 @@ describe('RunsService', () => {
     it('should update run status to RUNNING on first submission', async () => {
       await service.submitInstance('run-1', 'inst-1', baseDto);
 
-      expect(mockPrisma.run.update).toHaveBeenCalledWith({
-        where: { id: 'run-1' },
-        data: { status: RunStatus.RUNNING },
-      });
+      expect(mockPrisma.createInstanceItemsAndStartRun).toHaveBeenCalledWith(
+        expect.objectContaining({ runId: 'run-1', startRun: true }),
+      );
     });
 
     it('should not update run status if already RUNNING', async () => {
@@ -280,10 +273,8 @@ describe('RunsService', () => {
 
       await service.submitInstance('run-1', 'inst-1', baseDto);
 
-      expect(mockPrisma.run.update).not.toHaveBeenCalledWith(
-        expect.objectContaining({
-          data: expect.objectContaining({ status: RunStatus.RUNNING }),
-        }),
+      expect(mockPrisma.createInstanceItemsAndStartRun).toHaveBeenCalledWith(
+        expect.objectContaining({ startRun: false }),
       );
     });
 
@@ -297,7 +288,7 @@ describe('RunsService', () => {
       const result = await service.submitInstance('run-1', 'inst-1', baseDto);
 
       expect(result.status).toBe(InstanceStatus.RUNNING);
-      expect(mockPrisma.instanceItem.create).not.toHaveBeenCalled();
+      expect(mockPrisma.createInstanceItemsAndStartRun).not.toHaveBeenCalled();
     });
 
     it('should throw if run not found', async () => {
@@ -339,8 +330,6 @@ describe('RunsService', () => {
           ],
         },
       };
-
-      mockPrisma.instanceItem.create.mockResolvedValue({ id: 'item-1' });
 
       await service.submitInstance('run-1', 'inst-1', dtoWithInitFiles);
 

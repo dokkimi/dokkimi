@@ -1,157 +1,116 @@
-import {
-  Injectable,
-  Logger,
-  OnModuleInit,
-  OnModuleDestroy,
-} from '@nestjs/common';
+import { Injectable, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { Pool } from 'pg';
-import { PrismaClient, Prisma } from '@prisma/client';
-import { PrismaLibSql } from '@prisma/adapter-libsql';
-import { PrismaPg } from '@prisma/adapter-pg';
+import type { PrismaClient } from '@prisma/client';
+import { WorkerClient } from '../workers/worker-client';
 
+export interface RunStateWorkerData {
+  databaseUrl: string;
+}
+
+export interface StartRunArgs {
+  instanceId: string;
+  itemNames: string[];
+  runId: string;
+  /** Also set the run RUNNING */
+  startRun: boolean;
+}
+
+// Model methods Control Tower calls; each is forwarded to the worker as is
+const METHODS = [
+  'findUnique',
+  'findUniqueOrThrow',
+  'findFirst',
+  'findFirstOrThrow',
+  'findMany',
+  'create',
+  'createMany',
+  'update',
+  'updateMany',
+  'upsert',
+  'delete',
+  'deleteMany',
+  'count',
+] as const;
+
+/**
+ * Control Tower's database access, with the same model API as Prisma
+ * (`prisma.run.update(...)`), but every call runs in the run-state worker
+ * (run-state.worker.ts): the SQLite driver blocks the thread it runs on, and
+ * the main thread must keep answering health checks, sidecars and the CLI.
+ *
+ * Arguments and results cross threads by structured clone: Dates, JSON and
+ * plain objects survive; errors keep their message, Prisma `code` and `meta`
+ * but not their class. Multi-statement transactions and raw SQL are named
+ * operations of the worker instead.
+ */
 @Injectable()
 export class PrismaService implements OnModuleInit, OnModuleDestroy {
-  private readonly logger = new Logger(PrismaService.name);
-  private prisma: PrismaClient;
+  private readonly worker: WorkerClient;
 
-  constructor(private configService: ConfigService) {
-    const databaseUrl = this.configService.get<string>('DATABASE_URL');
+  readonly namespaceInstance: PrismaClient['namespaceInstance'];
+  readonly instanceItem: PrismaClient['instanceItem'];
+  readonly httpLog: PrismaClient['httpLog'];
+  readonly consoleLog: PrismaClient['consoleLog'];
+  readonly databaseLog: PrismaClient['databaseLog'];
+  readonly messageLog: PrismaClient['messageLog'];
+  readonly testExecutionLog: PrismaClient['testExecutionLog'];
+  readonly assertionResult: PrismaClient['assertionResult'];
+  readonly artifact: PrismaClient['artifact'];
+  readonly run: PrismaClient['run'];
+
+  constructor(configService: ConfigService) {
+    const databaseUrl = configService.get<string>('DATABASE_URL');
     if (!databaseUrl) {
       throw new Error(
         'DATABASE_URL is not set. Make sure it is configured in ConfigModule.',
       );
     }
-
-    if (databaseUrl.startsWith('file:')) {
-      const adapter = new PrismaLibSql({ url: databaseUrl });
-      this.prisma = new PrismaClient({ adapter });
-    } else {
-      const pool = new Pool({ connectionString: databaseUrl });
-      pool.on('error', (err: Error) => {
-        this.logger.warn(`pg pool background error: ${err.message}`);
-      });
-      const adapter = new PrismaPg(pool);
-      this.prisma = new PrismaClient({ adapter });
-    }
+    this.worker = new WorkerClient('RunStateWorker', {
+      dir: __dirname,
+      entry: 'run-state.worker',
+      workerData: { databaseUrl } satisfies RunStateWorkerData,
+    });
+    this.namespaceInstance = this.model('namespaceInstance');
+    this.instanceItem = this.model('instanceItem');
+    this.httpLog = this.model('httpLog');
+    this.consoleLog = this.model('consoleLog');
+    this.databaseLog = this.model('databaseLog');
+    this.messageLog = this.model('messageLog');
+    this.testExecutionLog = this.model('testExecutionLog');
+    this.assertionResult = this.model('assertionResult');
+    this.artifact = this.model('artifact');
+    this.run = this.model('run');
   }
 
-  get client(): PrismaClient {
-    return this.prisma;
-  }
-
-  // Instance layer models
-  get namespaceInstance(): PrismaClient['namespaceInstance'] {
-    return this.prisma.namespaceInstance;
-  }
-
-  get instanceItem(): PrismaClient['instanceItem'] {
-    return this.prisma.instanceItem;
-  }
-
-  // Log/metric models
-  get httpLog(): PrismaClient['httpLog'] {
-    return this.prisma.httpLog;
-  }
-
-  get consoleLog(): PrismaClient['consoleLog'] {
-    return this.prisma.consoleLog;
-  }
-
-  get databaseLog(): PrismaClient['databaseLog'] {
-    return this.prisma.databaseLog;
-  }
-
-  get messageLog(): PrismaClient['messageLog'] {
-    return this.prisma.messageLog;
-  }
-
-  get testExecutionLog(): PrismaClient['testExecutionLog'] {
-    return this.prisma.testExecutionLog;
-  }
-
-  // Validation models
-  get assertionResult(): PrismaClient['assertionResult'] {
-    return this.prisma.assertionResult;
-  }
-
-  // Artifact storage (UI-test screenshots, diffs, failure HTML)
-  get artifact(): PrismaClient['artifact'] {
-    return this.prisma.artifact;
-  }
-
-  // Run model
-  get run(): PrismaClient['run'] {
-    return this.prisma.run;
-  }
-
-  // Raw query execution
-  $queryRaw<T = unknown>(
-    query: TemplateStringsArray | Prisma.Sql,
-    ...values: unknown[]
-  ): Prisma.PrismaPromise<T> {
-    return this.prisma.$queryRaw(query, ...values);
-  }
-
+  /** Connects, checks the schema, and fails startup with the reason if either fails */
   async onModuleInit() {
-    await this.connectWithRetry();
-    await this.verifySchema();
-  }
-
-  private async connectWithRetry(
-    maxAttempts = 10,
-    delayMs = 2000,
-  ): Promise<void> {
-    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
-      try {
-        await this.prisma.$connect();
-        await this.prisma.$queryRawUnsafe('SELECT 1');
-        return;
-      } catch (err) {
-        if (attempt === maxAttempts) {
-          throw err;
-        }
-        this.logger.warn(
-          `Database connection attempt ${attempt}/${maxAttempts} failed, retrying in ${delayMs}ms...`,
-        );
-        await new Promise((resolve) => setTimeout(resolve, delayMs));
-      }
-    }
+    await this.worker.start();
   }
 
   async onModuleDestroy() {
-    await this.prisma.$disconnect();
+    await this.worker.stop();
   }
 
-  /**
-   * Verifies that the database has been migrated. Prisma creates the
-   * `_prisma_migrations` table on first `migrate deploy`; its absence means
-   * migrations never ran — which produces a flurry of confusing
-   * "table does not exist" errors later. Detect it early and surface a
-   * clear remediation message instead.
-   */
-  private async verifySchema(): Promise<void> {
-    try {
-      await this.prisma.$queryRawUnsafe(
-        'SELECT 1 FROM _prisma_migrations LIMIT 1',
-      );
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
-      // SQLite: "no such table", Postgres: "does not exist"
-      if (/no such table|does not exist/i.test(msg)) {
-        throw new Error(
-          'Dokkimi database schema is not initialized — no migrations have been applied.\n' +
-            '\n' +
-            'To fix (desktop / SQLite):\n' +
-            '  1. dokkimi shutdown\n' +
-            '  2. rm ~/.dokkimi/dokkimi.db\n' +
-            '  3. dokkimi run\n' +
-            '\n' +
-            'If that still fails, reinstall: npm install -g dokkimi',
-          { cause: err },
-        );
-      }
-      throw err;
+  /** A trivial query: the database answers */
+  ping(): Promise<void> {
+    return this.worker.call('ping');
+  }
+
+  vacuum(): Promise<void> {
+    return this.worker.call('vacuum');
+  }
+
+  /** Creates the instance's items and (if `startRun`) sets the run RUNNING, in one transaction */
+  createInstanceItemsAndStartRun(args: StartRunArgs): Promise<void> {
+    return this.worker.call('createInstanceItemsAndStartRun', args);
+  }
+
+  private model<T>(model: string): T {
+    const forwarded: Record<string, (args?: unknown) => Promise<unknown>> = {};
+    for (const method of METHODS) {
+      forwarded[method] = (args) =>
+        this.worker.call('model', { model, method, args });
     }
+    return forwarded as T;
   }
 }

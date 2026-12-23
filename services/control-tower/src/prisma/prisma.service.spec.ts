@@ -1,211 +1,128 @@
+import * as fs from 'fs';
+import * as os from 'os';
+import * as path from 'path';
 import { PrismaService } from './prisma.service';
+import { openSqliteTestDb } from './sqlite-test-db';
 
-jest.mock('@prisma/client', () => {
-  const mockClient = {
-    $connect: jest.fn().mockResolvedValue(undefined),
-    $disconnect: jest.fn().mockResolvedValue(undefined),
-    $queryRaw: jest.fn().mockResolvedValue([]),
-    $queryRawUnsafe: jest.fn().mockResolvedValue([{ '1': 1 }]),
-    namespaceInstance: {},
-    instanceItem: {},
-    httpLog: {},
-    consoleLog: {},
-    databaseLog: {},
-    testExecutionLog: {},
-    assertionResult: {},
-    artifact: {},
-    run: {},
-  };
-
-  return {
-    PrismaClient: jest.fn(() => mockClient),
-    Prisma: { Sql: class {} },
-    __mockClient: mockClient,
-  };
-});
-
-jest.mock('@prisma/adapter-libsql', () => ({
-  PrismaLibSql: jest.fn(),
-}));
-
-jest.mock('@prisma/adapter-pg', () => ({
-  PrismaPg: jest.fn(),
-}));
-
-const { __mockClient } = jest.requireMock('@prisma/client');
-
+// The forwarding layer against a real run-state worker on SQLite
 describe('PrismaService', () => {
-  const makeConfigService = (dbUrl?: string): any => ({
-    get: jest.fn((key: string) => {
-      if (key === 'DATABASE_URL') {
-        return dbUrl;
-      }
-      return undefined;
-    }),
+  let db: Awaited<ReturnType<typeof openSqliteTestDb>>;
+  let prisma: PrismaService;
+
+  beforeAll(async () => {
+    db = await openSqliteTestDb();
+    prisma = db.prisma;
+  }, 60000);
+
+  afterAll(async () => {
+    await db?.close();
   });
 
-  beforeEach(() => {
-    jest.clearAllMocks();
-    __mockClient.$connect.mockResolvedValue(undefined);
-    __mockClient.$queryRawUnsafe.mockResolvedValue([{ '1': 1 }]);
+  beforeEach(async () => {
+    await prisma.run.deleteMany();
   });
 
-  describe('constructor', () => {
-    it('throws if DATABASE_URL is not set', () => {
-      expect(() => new PrismaService(makeConfigService(undefined))).toThrow(
-        'DATABASE_URL is not set',
-      );
-    });
-
-    it('creates service with SQLite URL (file: prefix)', () => {
-      const { PrismaLibSql } = jest.requireMock('@prisma/adapter-libsql');
-      const service = new PrismaService(
-        makeConfigService('file:~/.dokkimi/dokkimi.db'),
-      );
-      expect(service).toBeDefined();
-      expect(PrismaLibSql).toHaveBeenCalledWith({
-        url: 'file:~/.dokkimi/dokkimi.db',
-      });
-    });
-
-    it('creates service with PostgreSQL URL', () => {
-      const { PrismaPg } = jest.requireMock('@prisma/adapter-pg');
-      const service = new PrismaService(
-        makeConfigService('postgres://localhost:5432/dokkimi'),
-      );
-      expect(service).toBeDefined();
-      expect(PrismaPg).toHaveBeenCalledWith(
-        expect.objectContaining({
-          options: expect.objectContaining({
-            connectionString: 'postgres://localhost:5432/dokkimi',
-          }),
-        }),
-      );
-    });
+  it('throws if DATABASE_URL is not set', () => {
+    expect(() => new PrismaService({ get: () => undefined } as any)).toThrow(
+      'DATABASE_URL is not set',
+    );
   });
 
-  describe('model accessors', () => {
-    it('exposes all model accessors', () => {
-      const service = new PrismaService(makeConfigService('file:test.db'));
-      expect(service.client).toBeDefined();
-      expect(service.namespaceInstance).toBeDefined();
-      expect(service.instanceItem).toBeDefined();
-      expect(service.httpLog).toBeDefined();
-      expect(service.consoleLog).toBeDefined();
-      expect(service.databaseLog).toBeDefined();
-      expect(service.testExecutionLog).toBeDefined();
-      expect(service.assertionResult).toBeDefined();
-      expect(service.artifact).toBeDefined();
-      expect(service.run).toBeDefined();
+  it('returns results with their Dates', async () => {
+    const run = await prisma.run.create({
+      data: {
+        status: 'PENDING',
+        instances: { create: [{ name: 'api-tests', status: 'PENDING' }] },
+      },
+      include: { instances: true },
     });
+
+    const found = await prisma.run.findUnique({
+      where: { id: run.id },
+      include: { instances: true },
+    });
+
+    // (A Date from the worker isn't one of jest's sandbox Dates, so no toBeInstanceOf)
+    expect(found?.createdAt.getTime()).toBe(run.createdAt.getTime());
+    expect(found?.instances.map((i) => i.name)).toEqual(['api-tests']);
   });
 
-  describe('onModuleInit', () => {
-    it('connects and verifies schema', async () => {
-      const service = new PrismaService(makeConfigService('file:test.db'));
+  it("rejects with Prisma's error code", async () => {
+    const run = await prisma.run.create({ data: { status: 'PENDING' } });
 
-      await service.onModuleInit();
-
-      expect(__mockClient.$connect).toHaveBeenCalled();
-      expect(__mockClient.$queryRawUnsafe).toHaveBeenCalledWith(
-        'SELECT 1 FROM _prisma_migrations LIMIT 1',
-      );
-    });
+    await expect(
+      prisma.run.create({ data: { id: run.id, status: 'PENDING' } }),
+    ).rejects.toMatchObject({ code: 'P2002' });
+    await expect(
+      prisma.run.findUniqueOrThrow({ where: { id: 'missing' } }),
+    ).rejects.toMatchObject({ code: 'P2025' });
   });
 
-  describe('connectWithRetry', () => {
-    beforeEach(() => jest.useFakeTimers());
-    afterEach(() => jest.useRealTimers());
+  it("creates an instance's items and starts the run", async () => {
+    const run = await prisma.run.create({
+      data: {
+        status: 'PENDING',
+        instances: { create: [{ name: 'api-tests', status: 'PENDING' }] },
+      },
+      include: { instances: true },
+    });
+    const instanceId = run.instances[0].id;
 
-    it('retries on connection failure', async () => {
-      __mockClient.$connect
-        .mockRejectedValueOnce(new Error('ECONNREFUSED'))
-        .mockRejectedValueOnce(new Error('ECONNREFUSED'))
-        .mockResolvedValueOnce(undefined);
-
-      const service = new PrismaService(makeConfigService('file:test.db'));
-
-      const initPromise = service.onModuleInit();
-      await jest.advanceTimersByTimeAsync(2000);
-      await jest.advanceTimersByTimeAsync(2000);
-      await initPromise;
-
-      expect(__mockClient.$connect).toHaveBeenCalledTimes(3);
+    await prisma.createInstanceItemsAndStartRun({
+      instanceId,
+      itemNames: ['users-api', 'users-db'],
+      runId: run.id,
+      startRun: true,
     });
 
-    it('throws after max attempts exhausted', async () => {
-      __mockClient.$connect.mockRejectedValue(new Error('ECONNREFUSED'));
-
-      const service = new PrismaService(makeConfigService('file:test.db'));
-
-      const initPromise = service.onModuleInit().catch((e: Error) => e);
-      for (let i = 0; i < 9; i++) {
-        await jest.advanceTimersByTimeAsync(2000);
-      }
-      const err = await initPromise;
-      expect(err).toBeInstanceOf(Error);
-      expect((err as Error).message).toBe('ECONNREFUSED');
+    const items = await prisma.instanceItem.findMany({
+      where: { instanceId },
+      orderBy: { itemDefinitionName: 'asc' },
     });
+    expect(items.map((i) => i.itemDefinitionName)).toEqual([
+      'users-api',
+      'users-db',
+    ]);
+    expect(
+      (await prisma.run.findUniqueOrThrow({ where: { id: run.id } })).status,
+    ).toBe('RUNNING');
   });
 
-  describe('verifySchema', () => {
-    it('throws descriptive error when migrations table missing (SQLite)', async () => {
-      __mockClient.$queryRawUnsafe
-        .mockResolvedValueOnce([{ '1': 1 }])
-        .mockRejectedValue(new Error('no such table: _prisma_migrations'));
+  it('leaves nothing behind when the transaction fails', async () => {
+    const run = await prisma.run.create({ data: { status: 'PENDING' } });
 
-      const service = new PrismaService(makeConfigService('file:test.db'));
+    await expect(
+      prisma.createInstanceItemsAndStartRun({
+        instanceId: 'no-such-instance',
+        itemNames: ['users-api'],
+        runId: run.id,
+        startRun: true,
+      }),
+    ).rejects.toThrow();
 
-      await expect(service.onModuleInit()).rejects.toThrow(
+    expect(await prisma.instanceItem.count()).toBe(0);
+    expect(
+      (await prisma.run.findUniqueOrThrow({ where: { id: run.id } })).status,
+    ).toBe('PENDING');
+  });
+
+  it('pings and vacuums', async () => {
+    await expect(prisma.ping()).resolves.toBeNull();
+    await expect(prisma.vacuum()).resolves.toBeNull();
+  });
+
+  it('fails startup with the fix when migrations never ran', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dokkimi-ct-spec-'));
+    const empty = new PrismaService({
+      get: () => `file:${path.join(dir, 'empty.db')}`,
+    } as any);
+    try {
+      await expect(empty.onModuleInit()).rejects.toThrow(
         'Dokkimi database schema is not initialized',
       );
-    });
-
-    it('throws descriptive error when migrations table missing (PostgreSQL)', async () => {
-      __mockClient.$queryRawUnsafe
-        .mockResolvedValueOnce([{ '1': 1 }])
-        .mockRejectedValue(
-          new Error('relation "_prisma_migrations" does not exist'),
-        );
-
-      const service = new PrismaService(
-        makeConfigService('postgres://localhost/db'),
-      );
-
-      await expect(service.onModuleInit()).rejects.toThrow(
-        'Dokkimi database schema is not initialized',
-      );
-    });
-
-    it('re-throws non-schema errors', async () => {
-      __mockClient.$queryRawUnsafe
-        .mockResolvedValueOnce([{ '1': 1 }])
-        .mockRejectedValue(new Error('permission denied'));
-
-      const service = new PrismaService(makeConfigService('file:test.db'));
-
-      await expect(service.onModuleInit()).rejects.toThrow('permission denied');
-    });
-  });
-
-  describe('onModuleDestroy', () => {
-    it('disconnects', async () => {
-      const service = new PrismaService(makeConfigService('file:test.db'));
-
-      await service.onModuleDestroy();
-
-      expect(__mockClient.$disconnect).toHaveBeenCalled();
-    });
-  });
-
-  describe('$queryRaw', () => {
-    it('delegates to prisma.$queryRaw', () => {
-      const service = new PrismaService(makeConfigService('file:test.db'));
-
-      // eslint-disable-next-line @typescript-eslint/no-unused-expressions
-      service.$queryRaw`SELECT 1`;
-
-      expect(__mockClient.$queryRaw).toHaveBeenCalled();
-    });
-  });
+    } finally {
+      await empty.onModuleDestroy();
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  }, 30000);
 });

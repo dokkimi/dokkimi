@@ -25,11 +25,11 @@ export async function openSqliteTestDb(): Promise<{
     { env: { ...process.env, DATABASE_URL: url }, stdio: 'pipe' },
   );
   const prisma = new PrismaService({ get: () => url } as any);
-  await prisma.client.$connect();
+  await prisma.onModuleInit();
   return {
     prisma,
     close: async () => {
-      await prisma.client.$disconnect();
+      await prisma.onModuleDestroy();
       fs.rmSync(dir, { recursive: true, force: true });
     },
   };

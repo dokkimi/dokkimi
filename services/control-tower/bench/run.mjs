@@ -97,7 +97,7 @@ const ct = spawn(process.execPath, ['dist/main.js'], {
     DOKKIMI_DATABASE_URL: dbUrl,
     CONTROL_TOWER_PORT: String(PORT),
     DOKKIMI_CT_TOKEN: token,
-    LOG_FILE: path.join(dir, 'ct.log'),
+    LOG_FILE: process.env.BENCH_LOG_FILE ?? path.join(dir, 'ct.log'),
     DO_NOT_TRACK: '1',
   },
   stdio: ['ignore', fs.openSync(path.join(dir, 'ct.stdout'), 'w'), 'inherit'],
