@@ -42,6 +42,24 @@ describe('get_console_logs', () => {
     expect(data.logs[1].message).toBe('Connection refused');
   });
 
+  it("says how many lines Control Tower couldn't store", async () => {
+    const { server, call } = createMockServer();
+    registerGetConsoleLogs(server);
+
+    mockCtFetch.mockImplementation(async (path: string) =>
+      path.startsWith('/logs/drops/')
+        ? { console: 7 }
+        : { logs: [], total: 0, limit: 1000, offset: 0 },
+    );
+
+    const data = parseContent(
+      await call('get_console_logs', { instanceId: 'i1' }),
+    );
+
+    expect(data.dropped).toBe(7);
+    expect(mockCtFetch).toHaveBeenCalledWith('/logs/drops/instance/i1');
+  });
+
   it('filters by service name', async () => {
     const { server, call } = createMockServer();
     registerGetConsoleLogs(server);

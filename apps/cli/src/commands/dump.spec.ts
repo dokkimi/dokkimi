@@ -288,6 +288,41 @@ describe('dump', () => {
     });
   });
 
+  it('names the lists Control Tower lost lines of, with how many', async () => {
+    setupFetchJsonForDump();
+    mockFetchStrict.mockImplementation(async (url: string) => {
+      if (url.includes('/logs/drops/')) {
+        return { console: 12, 'test-execution': 1 };
+      }
+      return mockFetchJson(url);
+    });
+    const { stream, chunks } = makeMockStream();
+    mockCreateWriteStream.mockReturnValue(stream as unknown as fs.WriteStream);
+
+    await dump(['-o', '/tmp/d.json']);
+
+    const parsed = JSON.parse(chunks.join(''));
+    expect(parsed.instances[0].logsDropped).toEqual({
+      consoleLogs: 12,
+      testExecutionLogs: 1,
+    });
+  });
+
+  it('leaves logsDropped out when nothing was lost', async () => {
+    setupFetchJsonForDump();
+    mockFetchStrict.mockImplementation(async (url: string) =>
+      url.includes('/logs/drops/') ? {} : mockFetchJson(url),
+    );
+    const { stream, chunks } = makeMockStream();
+    mockCreateWriteStream.mockReturnValue(stream as unknown as fs.WriteStream);
+
+    await dump(['-o', '/tmp/d.json']);
+
+    expect(JSON.parse(chunks.join('')).instances[0]).not.toHaveProperty(
+      'logsDropped',
+    );
+  });
+
   it('handles no latest run gracefully', async () => {
     mockFetchJson.mockResolvedValue(null);
 

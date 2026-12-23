@@ -60,14 +60,19 @@ export function registerGetConsoleLogs(server: McpServer): void {
           params.instanceItemId = item.id;
         }
 
-        const response = await ctFetch<PaginatedResponse<ConsoleLog>>(
-          `/logs/console/instance/${instanceId}`,
-          params,
-        );
+        const [response, drops] = await Promise.all([
+          ctFetch<PaginatedResponse<ConsoleLog>>(
+            `/logs/console/instance/${instanceId}`,
+            params,
+          ),
+          ctFetch<{ console?: number }>(`/logs/drops/instance/${instanceId}`),
+        ]);
 
         const result = {
           total: response.total,
           returned: response.logs.length,
+          // Lines of the instance Control Tower couldn't store (all services)
+          ...(drops?.console ? { dropped: drops.console } : {}),
           logs: response.logs.map((l) => ({
             level: l.level,
             message: l.message,

@@ -2276,7 +2276,7 @@ dokkimi dump --run                     # Pick a run from the history
 
 If a specified definition wasn't part of the last run, a warning is printed to stderr.
 
-Each instance includes up to 500 HTTP, database and message logs and 1000 console and test execution logs. A list cut off at its limit is named under the instance's `truncated`, with its full count (`"truncated": { "httpLogs": { "included": 500, "total": 812 } }`). If any data can't be fetched, the command prints why, exits 1 and writes no file.
+Each instance includes up to 500 HTTP, database and message logs and 1000 console and test execution logs. A list cut off at its limit is named under the instance's `truncated`, with its full count (`"truncated": { "httpLogs": { "included": 500, "total": 812 } }`). Lines Control Tower lost (it couldn't store them) are counted under the instance's `logsDropped`, by list (`"logsDropped": { "consoleLogs": 12 }`); it is left out when nothing was lost. If any data can't be fetched, the command prints why, exits 1 and writes no file.
 
 ### `dokkimi baselines`
 
